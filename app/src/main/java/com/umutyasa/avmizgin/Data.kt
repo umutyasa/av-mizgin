@@ -2,6 +2,8 @@ package com.umutyasa.avmizgin
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 
@@ -19,12 +21,27 @@ data class Madde(
 @Entity(tableName = "favori", primaryKeys = ["kod", "no"])
 data class Favori(val kod: String, val no: String, val baslik: String, val eklenme: Long)
 
+@Entity(tableName = "karar_kayit")
+data class KararKayit(
+    @PrimaryKey val id: String, val daire: String, val esas: String, val karar: String, val tarih: String,
+    val mahkeme: String, val sonuc: String, val tur: String, val metin: String, val eklenme: Long,
+)
+
 data class KanunSayi(val kod: String, val sayi: Int)
 
 @Dao
 interface MaddeDao {
     @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde ORDER BY rowid")
     suspend fun hepsi(): List<Madde>
+
+    @Query("SELECT * FROM karar_kayit ORDER BY eklenme DESC")
+    fun kararlar(): Flow<List<KararKayit>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun kararKaydet(k: KararKayit)
+
+    @Query("DELETE FROM karar_kayit WHERE id = :id")
+    suspend fun kararSil(id: String)
 
     @Query("SELECT kanunKodu AS kod, COUNT(*) AS sayi FROM madde GROUP BY kanunKodu")
     suspend fun sayilar(): List<KanunSayi>
@@ -54,7 +71,17 @@ interface MaddeDao {
     suspend fun ekle(m: List<Madde>)
 }
 
-@Database(entities = [Madde::class, Favori::class], version = 2, exportSchema = false)
+val M2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `karar_kayit` (`id` TEXT NOT NULL, `daire` TEXT NOT NULL, `esas` TEXT NOT NULL, " +
+                "`karar` TEXT NOT NULL, `tarih` TEXT NOT NULL, `mahkeme` TEXT NOT NULL, `sonuc` TEXT NOT NULL, " +
+                "`tur` TEXT NOT NULL, `metin` TEXT NOT NULL, `eklenme` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+    }
+}
+
+@Database(entities = [Madde::class, Favori::class, KararKayit::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
 
@@ -62,7 +89,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .fallbackToDestructiveMigration().build().also { inst = it }
+                .addMigrations(M2_3).fallbackToDestructiveMigration().build().also { inst = it }
         }
     }
 }

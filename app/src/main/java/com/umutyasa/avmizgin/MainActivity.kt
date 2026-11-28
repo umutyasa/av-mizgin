@@ -62,6 +62,19 @@ class VM(app: Application) : AndroidViewModel(app) {
     var aktif by mutableIntStateOf(-1)
     private var disaridan = false
     var punto by mutableIntStateOf(17)
+    var sekme by mutableIntStateOf(0)
+
+    var kSorgu by mutableStateOf("")
+    var kSonuc by mutableStateOf<List<Karar>>(emptyList())
+    var kToplam by mutableIntStateOf(0)
+    private var kSayfa = 0
+    var kYukleniyor by mutableStateOf(false)
+    var kHata by mutableStateOf<String?>(null)
+    var kAranan by mutableStateOf("")
+    var acik by mutableStateOf<KararDetay?>(null)
+    var acikGoster by mutableStateOf(false)
+    var acikYukleniyor by mutableStateOf(false)
+    var acikHata by mutableStateOf<String?>(null)
 
     var aramaMetni by mutableStateOf("")
     var sonuc by mutableStateOf<List<Madde>>(emptyList())
@@ -73,6 +86,39 @@ class VM(app: Application) : AndroidViewModel(app) {
     var indeksHazir by mutableStateOf(false)
 
     val favoriler = dao.favoriler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val kayitlar = dao.kararlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun kararAra(q: String, devam: Boolean = false) {
+        if (q.isBlank() || kYukleniyor) return
+        viewModelScope.launch {
+            kYukleniyor = true; kHata = null
+            if (!devam) { kSayfa = 0; kSonuc = emptyList(); kToplam = 0; kAranan = q.trim() }
+            runCatching { yargitayAra(kAranan, kSayfa) }
+                .onSuccess { (liste, toplam) -> kSonuc = kSonuc + liste; kToplam = toplam; kSayfa++ }
+                .onFailure { kHata = "Yargıtay sistemine ulaşılamadı" }
+            kYukleniyor = false
+        }
+    }
+
+    fun ictihatAra(q: String) { geri(); kSorgu = q; sekme = 2; kararAra(q) }
+
+    fun kararAc(k: Karar) {
+        acikGoster = true; acik = null; acikHata = null; acikYukleniyor = true
+        viewModelScope.launch {
+            runCatching { yargitayGetir(k) }.onSuccess { acik = it }.onFailure { acikHata = "Karar metni alınamadı" }
+            acikYukleniyor = false
+        }
+    }
+
+    fun kayitAc(k: KararKayit) { acik = k.detay(); acikGoster = true; acikHata = null; acikYukleniyor = false }
+
+    fun kararKapat() { acikGoster = false; acik = null }
+
+    fun kararKaydetDegistir(d: KararDetay, kayitli: Boolean) = viewModelScope.launch {
+        if (kayitli) dao.kararSil(d.id)
+        else dao.kararKaydet(KararKayit(d.id, d.daire, d.esas, d.karar, d.tarih, d.mahkeme, d.sonuc, d.tur, d.metin, System.currentTimeMillis()))
+    }
 
     init {
         viewModelScope.launch { guncel = runCatching { yeniSurumVarMi() }.getOrNull() }
@@ -146,9 +192,11 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Uygulama(vm: VM = viewModel()) {
-    var sekme by rememberSaveable { mutableIntStateOf(0) }
+    val sekme = vm.sekme
     val aktifMadde = vm.maddeler.getOrNull(vm.aktif)
-    BackHandler(enabled = vm.aktif >= 0 || (sekme == 0 && vm.kanunKod != null)) { vm.geri() }
+    BackHandler(enabled = vm.acikGoster || vm.aktif >= 0 || (sekme == 0 && vm.kanunKod != null)) {
+        if (vm.acikGoster) vm.kararKapat() else vm.geri()
+    }
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -158,10 +206,11 @@ fun Uygulama(vm: VM = viewModel()) {
                     listOf(
                         Triple("Kanunlar", Icons.Filled.LibraryBooks, 0),
                         Triple("Ara", Icons.Filled.Search, 1),
-                        Triple("Favoriler", Icons.Filled.Star, 2),
+                        Triple("İçtihat", Icons.Filled.Gavel, 2),
+                        Triple("Favoriler", Icons.Filled.Star, 3),
                     ).forEach { (ad, ikon, i) ->
                         NavigationBarItem(
-                            selected = sekme == i, onClick = { sekme = i },
+                            selected = sekme == i, onClick = { vm.sekme = i },
                             icon = { Icon(ikon, ad) }, label = { Text(ad) },
                         )
                     }
@@ -172,11 +221,13 @@ fun Uygulama(vm: VM = viewModel()) {
                 when (sekme) {
                     0 -> if (vm.kanunKod != null) KanunEkrani(vm) else AnaEkran(vm)
                     1 -> AramaEkrani(vm)
+                    2 -> IctihatEkrani(vm)
                     else -> FavoriEkrani(vm)
                 }
             }
         }
         if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
+        if (vm.acikGoster) KararEkrani(vm)
     }
 }
 
@@ -388,6 +439,10 @@ fun OkumaEkrani(vm: VM, m: Madde) {
             UstBar(
                 "${k?.kisa ?: m.kanunKodu} · ${maddeEtiket(m.maddeNo)}", k?.ad, geri = { vm.geri() },
             ) {
+                IconButton(onClick = {
+                    val sorgu = (k?.ad ?: "") + if (m.maddeNo.firstOrNull()?.isDigit() == true) " ${m.maddeNo}. madde" else ""
+                    vm.ictihatAra(sorgu)
+                }) { Icon(Icons.Filled.Gavel, "İlgili kararlar") }
                 IconButton(onClick = { vm.favoriDegistir(m, favori) }) {
                     Icon(if (favori) Icons.Filled.Star else Icons.Filled.StarBorder, "Favori", tint = if (favori) Altin else Color.White)
                 }
@@ -509,36 +564,6 @@ fun AramaEkrani(vm: VM) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun FavoriEkrani(vm: VM) {
-    val liste = vm.favoriler.collectAsState().value
-    Column(Modifier.fillMaxSize()) {
-        UstBar("Favoriler", "${liste.size} madde")
-        if (liste.isEmpty()) BosDurum(Icons.Filled.StarBorder, "Henüz favori yok", "Madde ekranındaki yıldıza basarak sık baktığın maddeleri buraya ekle.")
-        else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(liste) { f ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.maddeAc(f.kod, f.no) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                KanunEtiketi(f.kod)
-                                Spacer(Modifier.width(8.dp))
-                                Text(maddeEtiket(f.no), fontWeight = FontWeight.SemiBold)
-                            }
-                            if (f.baslik.isNotBlank()) Text(f.baslik, Modifier.padding(top = 4.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(Icons.Filled.Star, null, tint = Altin)
                     }
                 }
             }
