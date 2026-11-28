@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -71,6 +72,12 @@ class VM(app: Application) : AndroidViewModel(app) {
     var kYukleniyor by mutableStateOf(false)
     var kHata by mutableStateOf<String?>(null)
     var kAranan by mutableStateOf("")
+    var kYapildi by mutableStateOf(false)
+    var f by mutableStateOf(Filtre())
+    var daireler by mutableStateOf<List<Secenek>>(emptyList())
+    var sonuclar by mutableStateOf<List<Secenek>>(emptyList())
+    private val prefs = app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE)
+    var son by mutableStateOf(prefs.getString("son", "")!!.split(",").filter { it.contains("|") })
     var acik by mutableStateOf<KararDetay?>(null)
     var acikGoster by mutableStateOf(false)
     var acikYukleniyor by mutableStateOf(false)
@@ -90,18 +97,46 @@ class VM(app: Application) : AndroidViewModel(app) {
     val kayitlar = dao.kararlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun kararAra(q: String, devam: Boolean = false) {
-        if (q.isBlank() || kYukleniyor) return
+        val t = q.trim()
+        if (kYukleniyor) return
+        if (!devam) {
+            if (t.isEmpty() && !f.aktif) return
+            if (t.isNotEmpty() && t.length < 3) { kHata = "En az 3 harf yaz"; kYapildi = true; kSonuc = emptyList(); return }
+        }
         viewModelScope.launch {
             kYukleniyor = true; kHata = null
-            if (!devam) { kSayfa = 0; kSonuc = emptyList(); kToplam = 0; kAranan = q.trim() }
-            runCatching { yargitayAra(kAranan, kSayfa) }
+            if (!devam) { kSayfa = 0; kSonuc = emptyList(); kToplam = 0; kAranan = t; kYapildi = true }
+            val fl = if (kAranan.isBlank() && f.sira == "relevance") f.copy(sira = "tarih_desc") else f
+            runCatching { yargitayAra(kAranan, kSayfa, fl) }
                 .onSuccess { (liste, toplam) -> kSonuc = kSonuc + liste; kToplam = toplam; kSayfa++ }
                 .onFailure { kHata = "Yargıtay sistemine ulaşılamadı" }
             kYukleniyor = false
         }
     }
 
-    fun ictihatAra(q: String) { geri(); kSorgu = q; sekme = 2; kararAra(q) }
+    fun filtreUygula(yeni: Filtre) {
+        f = yeni
+        if (kSorgu.isBlank() && !yeni.aktif) { kSonuc = emptyList(); kYapildi = false; kAranan = ""; kHata = null; return }
+        kararAra(kSorgu)
+    }
+
+    fun daireSec(id: String) { kSorgu = ""; f = Filtre(daireIds = setOf(id), sira = "tarih_desc"); kararAra("") }
+
+    fun lookupYukle() {
+        if (daireler.isNotEmpty() && sonuclar.isNotEmpty()) return
+        viewModelScope.launch {
+            runCatching { daireler = yargitayListe("/api/daireler/all") }
+            runCatching { sonuclar = yargitayListe("/api/ust-karar-turleri/all") }
+        }
+    }
+
+    fun sonEkle(kod: String, no: String) {
+        val a = "$kod|$no"
+        son = (listOf(a) + son.filter { it != a }).take(8)
+        prefs.edit().putString("son", son.joinToString(",")).apply()
+    }
+
+    fun ictihatAra(q: String) { geri(); kSorgu = q; sekme = 2; f = Filtre(); kararAra(q) }
 
     fun kararAc(k: Karar) {
         acikGoster = true; acik = null; acikHata = null; acikYukleniyor = true
@@ -121,6 +156,7 @@ class VM(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        lookupYukle()
         viewModelScope.launch { guncel = runCatching { yeniSurumVarMi() }.getOrNull() }
         viewModelScope.launch {
             runCatching {
@@ -194,6 +230,9 @@ class MainActivity : ComponentActivity() {
 fun Uygulama(vm: VM = viewModel()) {
     val sekme = vm.sekme
     val aktifMadde = vm.maddeler.getOrNull(vm.aktif)
+    LaunchedEffect(aktifMadde?.kanunKodu, aktifMadde?.maddeNo) {
+        aktifMadde?.let { vm.sonEkle(it.kanunKodu, it.maddeNo) }
+    }
     BackHandler(enabled = vm.acikGoster || vm.aktif >= 0 || (sekme == 0 && vm.kanunKod != null)) {
         if (vm.acikGoster) vm.kararKapat() else vm.geri()
     }
@@ -253,7 +292,34 @@ fun AnaEkran(vm: VM) {
                 }
             }
         }
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+                    .clickable { vm.sekme = 1 }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                Text("Madde veya kelime ara (örn. tck 81)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
+        if (vm.son.isNotEmpty()) {
+            item { BolumBasligi("🕘 Son bakılanlar", Altin) }
+            item {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    vm.son.forEach { a ->
+                        val (kod, no) = a.split("|", limit = 2)
+                        val etiket = (kanunBul(kod)?.kisa ?: kod) + " " + (if (no.firstOrNull()?.isDigit() == true) "m.$no" else no)
+                        EmojiCipi(kanunBul(kod)?.emoji ?: "📄", etiket) { vm.maddeAc(kod, no) }
+                    }
+                }
+            }
+        }
         if (!vm.hazir) item {
             Column(Modifier.padding(16.dp)) {
                 Text("Mevzuat hazırlanıyor…", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -263,23 +329,25 @@ fun AnaEkran(vm: VM) {
         }
         vm.hata?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
         GRUPLAR.forEach { g ->
-            item { BolumBasligi(g.baslik, g.renk) }
+            item { BolumBasligi("${g.emoji} ${g.baslik}", g.renk) }
             items(g.kanunlar) { k -> KanunKart(k, g.renk, vm.sayilar[k.kod]) { vm.kanunAc(k.kod) } }
         }
-        item { BolumBasligi("İçtihat", Altin) }
+        item { BolumBasligi("📚 İçtihat", Altin) }
         item {
             Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.sekme = 2 },
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IkonKutu(Icons.Filled.Schedule, Altin)
+                    EmojiKutu("⚖️", Altin)
                     Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text("Yargıtay ve emsal kararlar", fontWeight = FontWeight.SemiBold)
-                        Text("Çok yakında", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text("Yargıtay kararları", fontWeight = FontWeight.SemiBold)
+                        Text("Daire ve yıla göre canlı arama", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -293,6 +361,14 @@ fun BolumBasligi(ad: String, renk: Color) {
         Spacer(Modifier.width(8.dp))
         Text(ad, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground)
     }
+}
+
+@Composable
+fun EmojiKutu(emoji: String, renk: Color) {
+    Box(
+        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(renk.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) { Text(emoji, fontSize = 22.sp) }
 }
 
 @Composable
@@ -312,7 +388,7 @@ fun KanunKart(k: Kanun, renk: Color, sayi: Int?, tikla: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IkonKutu(k.ikon, renk)
+            EmojiKutu(k.emoji, renk)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(k.ad, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -543,7 +619,7 @@ fun AramaEkrani(vm: VM) {
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         when {
-            vm.aramaMetni.isBlank() -> BosDurum(Icons.Filled.Search, "Kanunlarda ara", "Kelime yazdıkça tüm kanunların maddelerinde sonuç listelenir.")
+            vm.aramaMetni.isBlank() -> AramaOnerileri(vm)
             vm.sonuc.isEmpty() -> BosDurum(Icons.Filled.SearchOff, "Sonuç bulunamadı", "Farklı bir kelime deneyin.")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(vm.sonuc) { m ->
@@ -567,6 +643,31 @@ fun AramaEkrani(vm: VM) {
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun AramaOnerileri(vm: VM) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        BolumBasligi("🔥 Sık aranlar", Altin)
+        FlowRow(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                "🔪" to "kasten öldürme", "🔢" to "tck 81", "💼" to "kıdem tazminatı", "💔" to "boşanma",
+                "🏠" to "kira artışı", "📜" to "zamanaşımı", "🔒" to "haciz", "👷" to "işe iade",
+            ).forEach { (e, q) -> EmojiCipi(e, q) { vm.ara(q) } }
+        }
+        BolumBasligi("💡 İpuçları", Altin)
+        listOf(
+            "🔢 Kanun kısaltması ve madde numarası yaz: tck 81, tbk 49",
+            "✍️ Yazım hatası olsa da bulur, öneri sunar",
+            "🗣️ Günlük dille yaz: cinayet, kefil, boşanma",
+        ).forEach {
+            Text(it, Modifier.padding(horizontal = 20.dp, vertical = 3.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
