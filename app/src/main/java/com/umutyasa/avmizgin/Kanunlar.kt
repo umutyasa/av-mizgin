@@ -16,6 +16,7 @@ val GRUPLAR = listOf(
     Grup("Medeni ve Borçlar Hukuku", "🏠", Color(0xFF2E7D5B), listOf(
         Kanun("TMK", "TMK", "Türk Medeni Kanunu", "4721", "👨‍👩‍👧"),
         Kanun("TBK", "TBK", "Türk Borçlar Kanunu", "6098", "🤝"),
+        Kanun("KMK", "KMK", "Kat Mülkiyeti Kanunu", "634", "🏘️"),
     )),
     Grup("Ticaret Hukuku", "🏢", Color(0xFF0E7C86), listOf(
         Kanun("TTK", "TTK", "Türk Ticaret Kanunu", "6102", "🏢"),
