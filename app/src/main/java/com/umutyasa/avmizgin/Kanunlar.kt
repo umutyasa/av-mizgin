@@ -12,6 +12,7 @@ val GRUPLAR = listOf(
     Grup("Ceza Hukuku", "⚖️", Color(0xFF1F5FA8), listOf(
         Kanun("TCK", "TCK", "Türk Ceza Kanunu", "5237", "🔨"),
         Kanun("CMK", "CMK", "Ceza Muhakemesi Kanunu", "5271", "📋"),
+        Kanun("INFAZ", "CGTİK", "Ceza ve Güvenlik Tedbirlerinin İnfazı Hakkında Kanun", "5275", "⛓️"),
     )),
     Grup("Medeni ve Borçlar Hukuku", "🏠", Color(0xFF2E7D5B), listOf(
         Kanun("TMK", "TMK", "Türk Medeni Kanunu", "4721", "👨‍👩‍👧"),
@@ -37,9 +38,12 @@ val GRUPLAR = listOf(
     Grup("Usul ve İcra Hukuku", "📜", Color(0xFF7A4FB0), listOf(
         Kanun("HMK", "HMK", "Hukuk Muhakemeleri Kanunu", "6100", "📑"),
         Kanun("IIK", "İİK", "İcra ve İflas Kanunu", "2004", "💰"),
+        Kanun("ARABULUCULUK", "Arabuluculuk", "Hukuk Uyuşmazlıklarında Arabuluculuk Kanunu", "6325", "🕊️"),
     )),
     Grup("İş Hukuku", "👷", Color(0xFFC46A1A), listOf(
         Kanun("ISK", "İş K.", "İş Kanunu", "4857", "🧰"),
+        Kanun("IMK", "İş Mah. K.", "İş Mahkemeleri Kanunu", "7036", "🏭"),
+        Kanun("SGK", "5510", "Sosyal Sigortalar ve Genel Sağlık Sigortası Kanunu", "5510", "🛡️"),
     )),
 )
 
