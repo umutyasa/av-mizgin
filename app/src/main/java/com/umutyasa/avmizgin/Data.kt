@@ -26,6 +26,9 @@ interface MaddeDao {
     @Query("SELECT COUNT(*) FROM madde")
     suspend fun sayi(): Int
 
+    @Query("DELETE FROM madde")
+    suspend fun sil()
+
     @Insert
     suspend fun ekle(m: List<Madde>)
 }
@@ -44,7 +47,9 @@ abstract class AppDb : RoomDatabase() {
 }
 
 suspend fun ilkYukleme(c: Context, dao: MaddeDao) {
-    if (dao.sayi() > 0) return
+    val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
+    if (dao.sayi() > 0 && pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return
+    dao.sil()
     val json = c.assets.open("mevzuat.json").bufferedReader().readText()
     val arr = JSONArray(json)
     val list = mutableListOf<Madde>()
@@ -60,5 +65,6 @@ suspend fun ilkYukleme(c: Context, dao: MaddeDao) {
             )
         }
     }
-    dao.ekle(list)
+    list.chunked(200).forEach { dao.ekle(it) }
+    pref.edit().putInt("surum", BuildConfig.VERSION_CODE).apply()
 }
