@@ -19,7 +19,7 @@ for page in txt.split("\f"):
         pl = pl[:cut]
     lines += pl + [""]
 
-M = re.compile(r"^\s*((?:Ge[çÇ][iİ]c[iİ]|Ek)\s+)?(?:Madde|MADDE)\s+(\d+(?:/[A-ZÇĞİÖŞÜ])?)\s*([-–.]*)\s*(.*)")
+M = re.compile(r"^\s*((?:Ge[çÇ][iİ]c[iİ]|Ek)\s+)?(?:Madde|MADDE)\s+(\d+(?:/[A-Za-zÇĞİÖŞÜçğıöşü])?)\s*([-–.]*)\s*(.*)")
 idx = []
 _son = 0
 for i, l in enumerate(lines):
