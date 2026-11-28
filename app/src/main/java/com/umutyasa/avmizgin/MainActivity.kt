@@ -686,7 +686,6 @@ fun OkumaEkrani(vm: VM, m: Madde) {
         text = {
             OutlinedTextField(
                 atlaNo, { atlaNo = it.take(12) }, singleLine = true, label = { Text("Madde numarası") },
-                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text),
             )
         },
         confirmButton = {
