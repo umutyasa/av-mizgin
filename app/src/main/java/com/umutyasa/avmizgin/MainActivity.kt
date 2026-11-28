@@ -373,18 +373,6 @@ fun AnaEkran(vm: VM) {
                 Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF5C1030), Color(0xFFE91E63)))).clickable { vm.ask = true }.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("💗", fontSize = 18.sp)
-                Spacer(Modifier.width(10.dp))
-                Text("Mizgin'e", Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Medium)
-                Text("❤️", fontSize = 16.sp)
-            }
-        }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
         if (vm.son.isNotEmpty()) {
             item {
