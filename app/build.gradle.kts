@@ -9,7 +9,7 @@ android {
     compileSdk = 34
     defaultConfig {
         applicationId = "com.umutyasa.avmizgin"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 34
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = run
