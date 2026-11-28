@@ -5,3 +5,4 @@ local.properties
 .idea/
 *.apk
 *.keystore
+!app/dev.keystore
