@@ -85,6 +85,8 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
     val acikIds = acik.map { it.id }.toSet()
     val gelecek = durusmalar.filter { it.zaman >= simdi && it.dosyaId in acikIds }
     val hafta = gelecek.count { it.zaman - simdi < 7L * 86_400_000 }
+    var sablonDlg by remember { mutableStateOf(false) }
+    var sablon by remember { mutableStateOf<Sablon?>(null) }
     val bakiye = acik.sumOf { x -> x.ucret - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar } }.coerceAtLeast(0.0)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -113,6 +115,9 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert),
             ) {
                 Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Yeni dosya", fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedButton(onClick = { sablonDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("📄 Dilekçe şablonları")
             }
         }
         if (gelecek.isNotEmpty()) {
@@ -167,6 +172,8 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
             }
         }
     }
+    if (sablonDlg) SablonSecici({ sablonDlg = false }) { sablon = it; sablonDlg = false }
+    sablon?.let { DilekceEkrani(Dosya(muvekkil = ""), it) { sablon = null } }
 }
 
 @Composable
