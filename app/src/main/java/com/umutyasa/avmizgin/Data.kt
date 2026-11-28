@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.room.*
 import org.json.JSONArray
 
-@Fts4
+@Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "madde")
 data class Madde(
     @PrimaryKey @ColumnInfo(name = "rowid") val id: Int = 0,
@@ -37,7 +37,7 @@ abstract class AppDb : RoomDatabase() {
     companion object {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
-            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat.db")
+            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
                 .build().also { inst = it }
         }
     }
