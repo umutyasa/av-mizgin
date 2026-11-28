@@ -38,6 +38,7 @@ val GRUPLAR = listOf(
     Grup("Usul ve İcra Hukuku", "📜", Color(0xFF7A4FB0), listOf(
         Kanun("HMK", "HMK", "Hukuk Muhakemeleri Kanunu", "6100", "📑"),
         Kanun("IIK", "İİK", "İcra ve İflas Kanunu", "2004", "💰"),
+        Kanun("TEBLIGAT", "Tebligat K.", "Tebligat Kanunu", "7201", "✉️"),
         Kanun("ARABULUCULUK", "Arabuluculuk", "Hukuk Uyuşmazlıklarında Arabuluculuk Kanunu", "6325", "🕊️"),
     )),
     Grup("İş Hukuku", "👷", Color(0xFFC46A1A), listOf(
