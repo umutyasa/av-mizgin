@@ -43,11 +43,26 @@ data class Tahsilat(
     val zaman: Long, val aciklama: String = "",
 )
 
+@Entity(tableName = "masraf")
+data class Masraf(@PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double, val zaman: Long, val aciklama: String = "")
+
+@Entity(tableName = "belge")
+data class Belge(@PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val ad: String, val dosyaAdi: String, val zaman: Long)
+
 @Entity(tableName = "madde_not", primaryKeys = ["kod", "no"])
 data class MaddeNot(val kod: String, val no: String, val metin: String, val renk: Int, val guncelleme: Long)
 
 @Dao
 interface DosyaDao {
+    @Query("SELECT * FROM masraf ORDER BY zaman DESC") fun masraflar(): Flow<List<Masraf>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun masrafEkle(m: Masraf): Long
+    @Query("DELETE FROM masraf WHERE id = :id") suspend fun masrafSil(id: Long)
+    @Query("DELETE FROM masraf WHERE dosyaId = :id") suspend fun dosyaMasrafSil(id: Long)
+    @Query("SELECT * FROM belge ORDER BY zaman DESC") fun belgeler(): Flow<List<Belge>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun belgeEkle(b: Belge): Long
+    @Query("DELETE FROM belge WHERE id = :id") suspend fun belgeSil(id: Long)
+    @Query("SELECT * FROM belge WHERE dosyaId = :id") suspend fun dosyaBelgeleri(id: Long): List<Belge>
+    @Query("DELETE FROM belge WHERE dosyaId = :id") suspend fun dosyaBelgeSil(id: Long)
     @Query("SELECT * FROM madde_not") fun notlar(): Flow<List<MaddeNot>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun notKaydet(n: MaddeNot)
     @Query("DELETE FROM madde_not WHERE kod = :kod AND no = :no") suspend fun notSil(kod: String, no: String)
@@ -132,7 +147,14 @@ val M4_5 = object : Migration(4, 5) {
     }
 }
 
-@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class], version = 5, exportSchema = false)
+val M5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `masraf` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dosyaId` INTEGER NOT NULL, `tutar` REAL NOT NULL, `zaman` INTEGER NOT NULL, `aciklama` TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `belge` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dosyaId` INTEGER NOT NULL, `ad` TEXT NOT NULL, `dosyaAdi` TEXT NOT NULL, `zaman` INTEGER NOT NULL)")
+    }
+}
+
+@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class], version = 6, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
     abstract fun dosyaDao(): DosyaDao
@@ -141,7 +163,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .addMigrations(M2_3, M3_4, M4_5).fallbackToDestructiveMigration().build().also { inst = it }
+                .addMigrations(M2_3, M3_4, M4_5, M5_6).fallbackToDestructiveMigration().build().also { inst = it }
         }
     }
 }

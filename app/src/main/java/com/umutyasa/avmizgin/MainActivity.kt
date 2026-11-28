@@ -71,6 +71,8 @@ class VM(app: Application) : AndroidViewModel(app) {
     var tema by mutableIntStateOf(app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE).getInt("tema", 0))
     var ayarGoster by mutableStateOf(false)
     var bildirim by mutableStateOf<String?>(null)
+    val masraflar = ddao.masraflar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val belgeler = ddao.belgeler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val notlar = ddao.notlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     fun kaydetPunto() { prefs.edit().putInt("punto", punto).apply() }
     fun temaSec(i: Int) { tema = i; prefs.edit().putInt("tema", i).apply() }
@@ -85,6 +87,7 @@ class VM(app: Application) : AndroidViewModel(app) {
             o.put("dosya", org.json.JSONArray().also { a -> dosyalar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme).put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)) } })
             o.put("durusma", org.json.JSONArray().also { a -> durusmalar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
             o.put("tahsilat", org.json.JSONArray().also { a -> tahsilatlar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
+            o.put("masraf", org.json.JSONArray().also { a -> masraflar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
             o.put("notlar", org.json.JSONArray().also { a -> notlar.value.forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("metin", it.metin).put("renk", it.renk).put("guncelleme", it.guncelleme)) } })
             o.put("favori", org.json.JSONArray().also { a -> favoriler.value.forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("baslik", it.baslik).put("eklenme", it.eklenme)) } })
             getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { it.write(o.toString().toByteArray()) }
@@ -98,6 +101,7 @@ class VM(app: Application) : AndroidViewModel(app) {
             o.optJSONArray("dosya")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.dosyaKaydet(Dosya(it.getLong("id"), it.getString("muvekkil"), it.optString("karsiTaraf"), it.optString("mahkeme"), it.optString("esas"), it.optString("konu"), it.optDouble("ucret"), it.optBoolean("kapali"), it.optString("notlar"), it.optLong("eklenme"))) } }
             o.optJSONArray("durusma")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.durusmaEkle(Durusma(it.getLong("id"), it.getLong("dosyaId"), it.getLong("zaman"), it.optString("aciklama"))) } }
             o.optJSONArray("tahsilat")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.tahsilatEkle(Tahsilat(it.getLong("id"), it.getLong("dosyaId"), it.getDouble("tutar"), it.getLong("zaman"), it.optString("aciklama"))) } }
+            o.optJSONArray("masraf")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.masrafEkle(Masraf(it.getLong("id"), it.getLong("dosyaId"), it.getDouble("tutar"), it.getLong("zaman"), it.optString("aciklama"))) } }
             o.optJSONArray("notlar")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.notKaydet(MaddeNot(it.getString("kod"), it.getString("no"), it.optString("metin"), it.optInt("renk"), it.optLong("guncelleme"))) } }
             o.optJSONArray("favori")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { dao.favoriEkle(Favori(it.getString("kod"), it.getString("no"), it.optString("baslik"), it.optLong("eklenme"))) } }
             "Yedek geri yüklendi"
@@ -287,7 +291,7 @@ fun Uygulama(vm: VM = viewModel()) {
                         Triple("Kanunlar", Icons.Filled.LibraryBooks, 0),
                         Triple("Ara", Icons.Filled.Search, 1),
                         Triple("İçtihat", Icons.Filled.Gavel, 2),
-                        Triple("Süre", Icons.Filled.Event, 4),
+                        Triple("Hesap", Icons.Filled.Event, 4),
                         Triple("Dosyalar", Icons.Filled.Folder, 5),
                     ).forEach { (ad, ikon, i) ->
                         NavigationBarItem(
@@ -303,7 +307,7 @@ fun Uygulama(vm: VM = viewModel()) {
                     0 -> if (vm.kanunKod != null) KanunEkrani(vm) else AnaEkran(vm)
                     1 -> AramaEkrani(vm)
                     2 -> IctihatEkrani(vm)
-                    4 -> SureEkrani(vm)
+                    4 -> SureAraclari(vm)
                     5 -> DosyaEkrani(vm)
                     else -> FavoriEkrani(vm)
                 }

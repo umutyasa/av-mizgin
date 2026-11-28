@@ -1,6 +1,7 @@
 package com.umutyasa.avmizgin
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -80,6 +81,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
     val dosyalar = vm.dosyalar.collectAsState().value
     val durusmalar = vm.durusmalar.collectAsState().value
     val tahsilatlar = vm.tahsilatlar.collectAsState().value
+    val masraflar = vm.masraflar.collectAsState().value
     val simdi = System.currentTimeMillis()
     val acik = dosyalar.filter { !it.kapali }
     val acikIds = acik.map { it.id }.toSet()
@@ -87,7 +89,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
     val hafta = gelecek.count { it.zaman - simdi < 7L * 86_400_000 }
     var sablonDlg by remember { mutableStateOf(false) }
     var sablon by remember { mutableStateOf<Sablon?>(null) }
-    val bakiye = acik.sumOf { x -> x.ucret - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar } }.coerceAtLeast(0.0)
+    val bakiye = acik.sumOf { x -> x.ucret + masraflar.filter { it.dosyaId == x.id }.sumOf { it.tutar } - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar } }.coerceAtLeast(0.0)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -143,7 +145,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
             Text("Henüz dosya yok. \"Yeni dosya\" ile başla.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(dosyalar, key = { it.id }) { x ->
-            val kalan = x.ucret - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar }
+            val kalan = x.ucret + masraflar.filter { it.dosyaId == x.id }.sumOf { it.tutar } - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar }
             val sonraki = durusmalar.firstOrNull { it.dosyaId == x.id && it.zaman >= simdi }
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { ac(x.id) },
@@ -159,7 +161,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
                             val alt = listOf(x.mahkeme, x.esas).filter { it.isNotBlank() }.joinToString(" · ")
                             if (alt.isNotEmpty()) Text(alt, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (x.ucret > 0) Text(
+                        if (x.ucret > 0 || kalan > 0) Text(
                             if (kalan > 0) para(kalan) else "Ödendi",
                             color = if (kalan > 0) KIRMIZI else YESIL, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                         )
@@ -194,8 +196,23 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
     val scope = rememberCoroutineScope()
     val durusmalar = vm.durusmalar.collectAsState().value.filter { it.dosyaId == d.id }
     val tahsilatlar = vm.tahsilatlar.collectAsState().value.filter { it.dosyaId == d.id }
+    val masraflar = vm.masraflar.collectAsState().value.filter { it.dosyaId == d.id }
+    val belgeler = vm.belgeler.collectAsState().value.filter { it.dosyaId == d.id }
     val toplam = tahsilatlar.sumOf { it.tutar }
-    val kalan = d.ucret - toplam
+    val masrafToplam = masraflar.sumOf { it.tutar }
+    val kalan = d.ucret + masrafToplam - toplam
+    var masrafDlg by remember { mutableStateOf(false) }
+    val dosyaSec = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
+        u?.let { scope.launch { belgeKopyala(ctx, it)?.let { (ad, dn) -> vm.ddao.belgeEkle(Belge(dosyaId = d.id, ad = ad, dosyaAdi = dn, zaman = System.currentTimeMillis())) } } }
+    }
+    var bekleyenFoto by remember { mutableStateOf<String?>(null) }
+    val fotoCek = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val dn = bekleyenFoto; bekleyenFoto = null
+        if (dn != null) {
+            if (ok) scope.launch { vm.ddao.belgeEkle(Belge(dosyaId = d.id, ad = "Fotoğraf " + gunYaz(System.currentTimeMillis()), dosyaAdi = dn, zaman = System.currentTimeMillis())) }
+            else java.io.File(belgeKlasor(ctx), dn).delete()
+        }
+    }
     var durusmaDlg by remember { mutableStateOf(false) }
     var odemeDlg by remember { mutableStateOf(false) }
     var silDlg by remember { mutableStateOf(false) }
@@ -236,16 +253,39 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
             Column(Modifier.padding(16.dp)) {
                 Text("KALAN BAKİYE", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    if (d.ucret <= 0) "Ücret girilmedi" else if (kalan > 0) para(kalan) else "Tamamı ödendi",
+                    if (d.ucret + masrafToplam <= 0) "Ücret girilmedi" else if (kalan > 0) para(kalan) else "Tamamı ödendi",
                     color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif,
                 )
-                if (d.ucret > 0) Text("Ücret ${para(d.ucret)} · Tahsil edilen ${para(toplam)}", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                if (d.ucret + masrafToplam > 0) Text("Ücret ${para(d.ucret)} · Masraf ${para(masrafToplam)} · Tahsil ${para(toplam)}", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             }
         }
         BaslikSatir("Ödemeler") { odemeDlg = true }
         if (tahsilatlar.isEmpty()) Text("Ödeme kaydı yok", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         tahsilatlar.forEach { t ->
             KayitSatir("${para(t.tutar)}  ${t.aciklama}".trim(), gunYaz(t.zaman)) { scope.launch { vm.ddao.tahsilatSil(t.id) } }
+        }
+
+        BaslikSatir("🧾 Masraflar") { masrafDlg = true }
+        if (masraflar.isEmpty()) Text("Masraf kaydı yok", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        masraflar.forEach { t ->
+            KayitSatir("${para(t.tutar)}  ${t.aciklama}".trim(), gunYaz(t.zaman)) { scope.launch { vm.ddao.masrafSil(t.id) } }
+        }
+
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("📎 Belgeler", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Altin)
+            TextButton({ dosyaSec.launch("*/*") }) { Text("Dosya") }
+            TextButton({
+                val dn = "foto_${System.currentTimeMillis()}.jpg"
+                val f = java.io.File(belgeKlasor(ctx), dn)
+                bekleyenFoto = dn
+                fotoCek.launch(androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f))
+            }) { Text("Fotoğraf") }
+        }
+        if (belgeler.isEmpty()) Text("Belge eklenmedi", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        belgeler.forEach { b ->
+            KayitSatir(b.ad, gunYaz(b.zaman), tikla = { belgeAc(ctx, b) }) {
+                scope.launch { java.io.File(belgeKlasor(ctx), b.dosyaAdi).delete(); vm.ddao.belgeSil(b.id) }
+            }
         }
 
         BaslikSatir("📅 Duruşmalar") { durusmaDlg = true }
@@ -255,6 +295,14 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         }
 
         Spacer(Modifier.height(16.dp))
+        OutlinedButton(
+            onClick = {
+                val dokum = hesapDokumu(d, masraflar, tahsilatlar, kalan)
+                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, dokum), null))
+            },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) { Text("🧾 Hesap dökümünü paylaş") }
+        Spacer(Modifier.height(8.dp))
         Button(
             onClick = { sablonDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert),
@@ -282,13 +330,19 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         scope.launch { vm.ddao.tahsilatEkle(Tahsilat(dosyaId = d.id, tutar = tutar, zaman = System.currentTimeMillis(), aciklama = acik)) }
         odemeDlg = false
     }
+    if (masrafDlg) OdemeDialog({ masrafDlg = false }, "Masraf ekle") { tutar, acik ->
+        scope.launch { vm.ddao.masrafEkle(Masraf(dosyaId = d.id, tutar = tutar, zaman = System.currentTimeMillis(), aciklama = acik)) }
+        masrafDlg = false
+    }
     if (silDlg) AlertDialog(
         onDismissRequest = { silDlg = false },
         title = { Text("Dosya silinsin mi?") },
         text = { Text("${d.muvekkil} dosyası, duruşmaları ve ödemeleriyle birlikte kalıcı olarak silinir.") },
         confirmButton = {
             TextButton({
-                scope.launch { vm.ddao.dosyaDurusmaSil(d.id); vm.ddao.dosyaTahsilatSil(d.id); vm.ddao.dosyaSil(d.id) }
+                scope.launch { vm.ddao.dosyaBelgeleri(d.id).forEach { java.io.File(belgeKlasor(ctx), it.dosyaAdi).delete() }
+                    vm.ddao.dosyaBelgeSil(d.id); vm.ddao.dosyaMasrafSil(d.id)
+                    vm.ddao.dosyaDurusmaSil(d.id); vm.ddao.dosyaTahsilatSil(d.id); vm.ddao.dosyaSil(d.id) }
                 silDlg = false; geri()
             }) { Text("Sil", color = KIRMIZI) }
         },
@@ -311,10 +365,10 @@ private fun BaslikSatir(ad: String, ekle: () -> Unit) {
 }
 
 @Composable
-private fun KayitSatir(ust: String, alt: String, gecmis: Boolean = false, sil: () -> Unit) {
+private fun KayitSatir(ust: String, alt: String, gecmis: Boolean = false, tikla: (() -> Unit)? = null, sil: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface).padding(start = 12.dp),
+            .background(MaterialTheme.colorScheme.surface).then(if (tikla != null) Modifier.clickable { tikla() } else Modifier).padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -416,12 +470,12 @@ private fun DurusmaDialog(kapat: () -> Unit, tamam: (Long, String) -> Unit) {
 }
 
 @Composable
-private fun OdemeDialog(kapat: () -> Unit, tamam: (Double, String) -> Unit) {
+private fun OdemeDialog(kapat: () -> Unit, baslik: String = "Ödeme ekle", tamam: (Double, String) -> Unit) {
     var tutar by remember { mutableStateOf("") }
     var acik by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = kapat,
-        title = { Text("Ödeme ekle") },
+        title = { Text(baslik) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Alan("Tutar (₺)", tutar, KeyboardType.Number) { tutar = it.filter(Char::isDigit) }
@@ -433,4 +487,52 @@ private fun OdemeDialog(kapat: () -> Unit, tamam: (Double, String) -> Unit) {
         },
         dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
     )
+}
+
+fun belgeKlasor(ctx: android.content.Context): java.io.File =
+    java.io.File(ctx.filesDir, "belgeler").also { it.mkdirs() }
+
+/** Seçilen dosyayı uygulamanın kendi klasörüne kopyalar. (görünen ad, saklanan ad) döner. */
+fun belgeKopyala(ctx: android.content.Context, uri: android.net.Uri): Pair<String, String>? = try {
+    var ad = "Belge"
+    ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+        val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+        if (i >= 0 && c.moveToFirst()) ad = c.getString(i) ?: ad
+    }
+    val dn = "${System.currentTimeMillis()}_" + ad.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    ctx.contentResolver.openInputStream(uri)!!.use { gir -> java.io.File(belgeKlasor(ctx), dn).outputStream().use { gir.copyTo(it) } }
+    ad to dn
+} catch (e: Exception) {
+    Toast.makeText(ctx, "Belge eklenemedi", Toast.LENGTH_SHORT).show(); null
+}
+
+fun belgeAc(ctx: android.content.Context, b: Belge) {
+    try {
+        val f = java.io.File(belgeKlasor(ctx), b.dosyaAdi)
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        val tur = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, tur).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    } catch (e: Exception) {
+        Toast.makeText(ctx, "Bu belgeyi açacak uygulama bulunamadı", Toast.LENGTH_SHORT).show()
+    }
+}
+
+fun hesapDokumu(d: Dosya, masraflar: List<Masraf>, tahsilatlar: List<Tahsilat>, kalan: Double): String {
+    val sb = StringBuilder()
+    sb.append("HESAP DÖKÜMÜ\n").append(d.muvekkil).append("\n")
+    val dosya = listOf(d.mahkeme, d.esas).filter { it.isNotBlank() }.joinToString(" ")
+    if (dosya.isNotBlank()) sb.append(dosya).append("\n")
+    sb.append("\nVekâlet ücreti: ").append(para(d.ucret)).append("\n")
+    if (masraflar.isNotEmpty()) {
+        sb.append("\nMasraflar:\n")
+        masraflar.sortedBy { it.zaman }.forEach { sb.append("- ").append(gunYaz(it.zaman)).append(" ").append(para(it.tutar)).append(" ").append(it.aciklama).append("\n") }
+        sb.append("Masraf toplamı: ").append(para(masraflar.sumOf { it.tutar })).append("\n")
+    }
+    if (tahsilatlar.isNotEmpty()) {
+        sb.append("\nÖdemeler:\n")
+        tahsilatlar.sortedBy { it.zaman }.forEach { sb.append("- ").append(gunYaz(it.zaman)).append(" ").append(para(it.tutar)).append(" ").append(it.aciklama).append("\n") }
+        sb.append("Ödenen toplam: ").append(para(tahsilatlar.sumOf { it.tutar })).append("\n")
+    }
+    sb.append("\nKALAN BAKİYE: ").append(if (kalan > 0) para(kalan) else "Yok (tamamı ödendi)")
+    return sb.toString()
 }

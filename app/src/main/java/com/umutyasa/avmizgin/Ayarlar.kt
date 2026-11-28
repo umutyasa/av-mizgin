@@ -37,7 +37,7 @@ fun AyarEkrani(vm: VM) {
                     Slider(vm.punto.toFloat(), { vm.punto = it.toInt() }, valueRange = 13f..28f, onValueChangeFinished = { vm.kaydetPunto() })
                 }
                 Kart("💾 Yedekleme") {
-                    Text("Dosyalar, duruşmalar, ödemeler, madde notları ve favoriler tek bir dosyaya aktarılır.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Dosyalar, duruşmalar, ödemeler, masraflar, madde notları ve favoriler tek bir dosyaya aktarılır. Dosyaya eklenen belge ve fotoğraflar yedeğe dahil değildir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ yaz.launch("av-mizgin-yedek.json") }, colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert)) { Text("Dışa aktar") }
