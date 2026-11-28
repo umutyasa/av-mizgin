@@ -192,6 +192,8 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
     var durusmaDlg by remember { mutableStateOf(false) }
     var odemeDlg by remember { mutableStateOf(false) }
     var silDlg by remember { mutableStateOf(false) }
+    var sablonDlg by remember { mutableStateOf(false) }
+    var sablon by remember { mutableStateOf<Sablon?>(null) }
     val izin = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val simdi = System.currentTimeMillis()
 
@@ -246,6 +248,11 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         }
 
         Spacer(Modifier.height(16.dp))
+        Button(
+            onClick = { sablonDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert),
+        ) { Text("📄 Dilekçe hazırla", fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { scope.launch { vm.ddao.dosyaKaydet(d.copy(kapali = !d.kapali)) } },
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -253,6 +260,8 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         Spacer(Modifier.height(24.dp))
     }
 
+    if (sablonDlg) SablonSecici({ sablonDlg = false }) { sablon = it; sablonDlg = false }
+    sablon?.let { DilekceEkrani(d, it) { sablon = null } }
     if (durusmaDlg) DurusmaDialog({ durusmaDlg = false }) { zaman, acik ->
         scope.launch { vm.ddao.durusmaEkle(Durusma(dosyaId = d.id, zaman = zaman, aciklama = acik)) }
         if (Build.VERSION.SDK_INT >= 33 &&
