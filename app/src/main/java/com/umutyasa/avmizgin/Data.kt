@@ -2,6 +2,7 @@ package com.umutyasa.avmizgin
 
 import android.content.Context
 import androidx.room.*
+import kotlinx.coroutines.flow.Flow
 import org.json.JSONArray
 
 @Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
@@ -15,12 +16,29 @@ data class Madde(
     val metin: String,
 )
 
+@Entity(tableName = "favori", primaryKeys = ["kod", "no"])
+data class Favori(val kod: String, val no: String, val baslik: String, val eklenme: Long)
+
+data class KanunSayi(val kod: String, val sayi: Int)
+
 @Dao
 interface MaddeDao {
+    @Query("SELECT kanunKodu AS kod, COUNT(*) AS sayi FROM madde GROUP BY kanunKodu")
+    suspend fun sayilar(): List<KanunSayi>
+
+    @Query("SELECT * FROM favori ORDER BY eklenme DESC")
+    fun favoriler(): Flow<List<Favori>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun favoriEkle(f: Favori)
+
+    @Query("DELETE FROM favori WHERE kod = :kod AND no = :no")
+    suspend fun favoriSil(kod: String, no: String)
+
     @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE madde MATCH :q LIMIT 100")
     suspend fun ara(q: String): List<Madde>
 
-    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE kanunKodu = :kod")
+    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE kanunKodu = :kod ORDER BY rowid")
     suspend fun kanunMaddeleri(kod: String): List<Madde>
 
     @Query("SELECT COUNT(*) FROM madde")
@@ -33,7 +51,7 @@ interface MaddeDao {
     suspend fun ekle(m: List<Madde>)
 }
 
-@Database(entities = [Madde::class], version = 1, exportSchema = false)
+@Database(entities = [Madde::class, Favori::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
 
@@ -41,7 +59,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .build().also { inst = it }
+                .fallbackToDestructiveMigration().build().also { inst = it }
         }
     }
 }
