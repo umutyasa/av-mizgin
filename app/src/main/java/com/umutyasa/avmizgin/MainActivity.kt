@@ -269,7 +269,15 @@ class VM(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { val vm: VM = viewModel(); AvTema(vm.tema) { Uygulama(vm) } }
+        setContent {
+            val vm: VM = viewModel()
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val g = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.acilis = true }
+                lifecycle.addObserver(g)
+                onDispose { lifecycle.removeObserver(g) }
+            }
+            AvTema(vm.tema) { Uygulama(vm) }
+        }
     }
 }
 
@@ -373,6 +381,7 @@ fun AnaEkran(vm: VM) {
                 Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        item { GunlukKartlar() }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
         if (vm.son.isNotEmpty()) {
             item {
