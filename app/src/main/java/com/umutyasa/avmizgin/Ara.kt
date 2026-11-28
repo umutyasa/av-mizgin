@@ -21,7 +21,7 @@ private val DURAK = setOf(
 )
 private val KANUN_TOKEN = mapOf(
     "tck" to "TCK", "cmk" to "CMK", "tmk" to "TMK", "tbk" to "TBK", "hmk" to "HMK",
-    "iik" to "IIK", "isk" to "ISK", "anayasa" to "ANAYASA", "ttk" to "TTK", "kmk" to "KMK", "iyuk" to "IYUK", "tkhk" to "TUKETICI", "kvkk" to "KVKK",
+    "iik" to "IIK", "isk" to "ISK", "anayasa" to "ANAYASA", "ttk" to "TTK", "avukatlik" to "AVUKATLIK", "kmk" to "KMK", "iyuk" to "IYUK", "tkhk" to "TUKETICI", "kvkk" to "KVKK",
 )
 
 // Halk dilindeki ifade -> kanundaki terim
