@@ -19,8 +19,20 @@ for page in txt.split("\f"):
         pl = pl[:cut]
     lines += pl + [""]
 
-M = re.compile(r"^\s*((?:Geçici|Ek)\s+)?Madde\s+(\d+(?:/[A-ZÇĞİÖŞÜ])?)\s*[-–]\s*(.*)")
-idx = [i for i, l in enumerate(lines) if M.match(l)]
+M = re.compile(r"^\s*((?:Ge[çÇ][iİ]c[iİ]|Ek)\s+)?(?:Madde|MADDE)\s+(\d+(?:/[A-ZÇĞİÖŞÜ])?)\s*([-–.]*)\s*(.*)")
+idx = []
+_son = 0
+for i, l in enumerate(lines):
+    m = M.match(l)
+    if not m:
+        continue
+    if not m.group(3) and not m.group(1):  # ayraçsız satır: sadece beklenen sıradaki numara kabul
+        b = int(re.match(r"\d+", m.group(2)).group())
+        if b != _son + 1:
+            continue
+    if not m.group(1):
+        _son = max(_son, int(re.match(r"\d+", m.group(2)).group()))
+    idx.append(i)
 
 def title_start(i):
     j = i
@@ -53,7 +65,7 @@ for n, i in enumerate(idx):
             body = body[:k]
             break
     metin = " ".join(l.strip() for l in body if l.strip())
-    metin = re.sub(r"^(?:Geçici\s+|Ek\s+)?Madde\s+\S+\s*[-–]\s*", "", metin)
+    metin = re.sub(r"^(?:Ge[çÇ][iİ]c[iİ]\s+|Ek\s+)?(?:Madde|MADDE)\s+\S+\s*[-–.]+\s*", "", metin)
     mm = M.match(lines[i])
     no = (mm.group(1).strip() + " " if mm.group(1) else "") + mm.group(2)
     if not mm.group(1):  # normal maddeler artan sırada gelir; sondaki dipnot eşleşmelerini at
@@ -61,6 +73,7 @@ for n, i in enumerate(idx):
         if base < son:
             continue
         son = base
+    baslik = re.sub(r"^(?:[IVXLC]+|[A-ZÇĞİÖŞÜ]|\d+|[a-zçğıöşü])[.)]\s+", "", baslik)
     maddeler.append({"no": no, "baslik": baslik, "metin": metin})
 
 data = json.load(open(out, encoding="utf-8")) if os.path.exists(out) else []
