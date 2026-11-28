@@ -17,10 +17,10 @@ data class Madde(
 
 @Dao
 interface MaddeDao {
-    @Query("SELECT * FROM madde WHERE madde MATCH :q LIMIT 100")
+    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE madde MATCH :q LIMIT 100")
     suspend fun ara(q: String): List<Madde>
 
-    @Query("SELECT * FROM madde WHERE kanunKodu = :kod")
+    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE kanunKodu = :kod")
     suspend fun kanunMaddeleri(kod: String): List<Madde>
 
     @Query("SELECT COUNT(*) FROM madde")
