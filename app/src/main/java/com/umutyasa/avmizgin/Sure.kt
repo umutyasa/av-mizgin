@@ -165,14 +165,14 @@ fun sureHesapla(teblig: LocalDate, birim: Int, n: Int, adli: Boolean, kaynak: St
 object Hatirlatma {
     const val KANAL = "sure"
 
-    fun planla(ctx: Context, son: LocalDate, baslik: String): String {
+    fun planla(ctx: Context, son: LocalDate, baslik: String, tur: String = "son gün"): String {
         val z = ZoneId.systemDefault()
         val simdi = LocalDateTime.now()
         var an = son.minusDays(1).atTime(9, 0)
-        var metin = "Yarın son gün: $baslik"
+        var metin = "Yarın $tur: $baslik"
         if (!an.isAfter(simdi)) {
             an = son.atTime(9, 0)
-            metin = "Bugün son gün: $baslik"
+            metin = "Bugün $tur: $baslik"
         }
         if (!an.isAfter(simdi)) return "Süre çok yakın ya da geçmiş, hatırlatma kurulamadı"
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -202,7 +202,7 @@ class HatirlatAlici : BroadcastReceiver() {
         val n = NotificationCompat.Builder(ctx, Hatirlatma.KANAL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(intent.getStringExtra("metin") ?: "Süre hatırlatma")
-            .setContentText("Son gün: ${intent.getStringExtra("tarih") ?: ""}")
+            .setContentText("Tarih: ${intent.getStringExtra("tarih") ?: ""}")
             .setContentIntent(ac).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).build()
         try { nm.notify(System.currentTimeMillis().toInt(), n) } catch (_: SecurityException) {}

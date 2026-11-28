@@ -52,6 +52,10 @@ private val TR = Locale("tr", "TR")
 
 class VM(app: Application) : AndroidViewModel(app) {
     private val dao = AppDb.get(app).dao()
+    val ddao = AppDb.get(app).dosyaDao()
+    val dosyalar = ddao.dosyalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val durusmalar = ddao.durusmalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val tahsilatlar = ddao.tahsilatlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     var sayilar by mutableStateOf<Map<String, Int>>(emptyMap())
     var hazir by mutableStateOf(false)
     var hata by mutableStateOf<String?>(null)
@@ -247,7 +251,7 @@ fun Uygulama(vm: VM = viewModel()) {
                         Triple("Ara", Icons.Filled.Search, 1),
                         Triple("İçtihat", Icons.Filled.Gavel, 2),
                         Triple("Süre", Icons.Filled.Event, 4),
-                        Triple("Favoriler", Icons.Filled.Star, 3),
+                        Triple("Dosyalar", Icons.Filled.Folder, 5),
                     ).forEach { (ad, ikon, i) ->
                         NavigationBarItem(
                             selected = sekme == i, onClick = { vm.sekme = i },
@@ -263,6 +267,7 @@ fun Uygulama(vm: VM = viewModel()) {
                     1 -> AramaEkrani(vm)
                     2 -> IctihatEkrani(vm)
                     4 -> SureEkrani(vm)
+                    5 -> DosyaEkrani(vm)
                     else -> FavoriEkrani(vm)
                 }
             }
@@ -304,6 +309,18 @@ fun AnaEkran(vm: VM) {
                 Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(10.dp))
                 Text("Madde veya kelime ara (örn. tck 81)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface).clickable { vm.sekme = 3 }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("⭐", fontSize = 18.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("Favorilerim", Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }

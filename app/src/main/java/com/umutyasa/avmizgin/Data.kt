@@ -27,6 +27,37 @@ data class KararKayit(
     val mahkeme: String, val sonuc: String, val tur: String, val metin: String, val eklenme: Long,
 )
 
+@Entity(tableName = "dosya")
+data class Dosya(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val muvekkil: String, val karsiTaraf: String = "",
+    val mahkeme: String = "", val esas: String = "", val konu: String = "", val ucret: Double = 0.0,
+    val kapali: Boolean = false, val notlar: String = "", val eklenme: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "durusma")
+data class Durusma(@PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val zaman: Long, val aciklama: String = "")
+
+@Entity(tableName = "tahsilat")
+data class Tahsilat(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double,
+    val zaman: Long, val aciklama: String = "",
+)
+
+@Dao
+interface DosyaDao {
+    @Query("SELECT * FROM dosya ORDER BY kapali, eklenme DESC") fun dosyalar(): Flow<List<Dosya>>
+    @Query("SELECT * FROM durusma ORDER BY zaman") fun durusmalar(): Flow<List<Durusma>>
+    @Query("SELECT * FROM tahsilat ORDER BY zaman DESC") fun tahsilatlar(): Flow<List<Tahsilat>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun dosyaKaydet(d: Dosya): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun durusmaEkle(d: Durusma): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun tahsilatEkle(t: Tahsilat): Long
+    @Query("DELETE FROM durusma WHERE id = :id") suspend fun durusmaSil(id: Long)
+    @Query("DELETE FROM tahsilat WHERE id = :id") suspend fun tahsilatSil(id: Long)
+    @Query("DELETE FROM dosya WHERE id = :id") suspend fun dosyaSil(id: Long)
+    @Query("DELETE FROM durusma WHERE dosyaId = :id") suspend fun dosyaDurusmaSil(id: Long)
+    @Query("DELETE FROM tahsilat WHERE dosyaId = :id") suspend fun dosyaTahsilatSil(id: Long)
+}
+
 data class KanunSayi(val kod: String, val sayi: Int)
 
 @Dao
@@ -81,15 +112,24 @@ val M2_3 = object : Migration(2, 3) {
     }
 }
 
-@Database(entities = [Madde::class, Favori::class, KararKayit::class], version = 3, exportSchema = false)
+val M3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `dosya` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `muvekkil` TEXT NOT NULL, `karsiTaraf` TEXT NOT NULL, `mahkeme` TEXT NOT NULL, `esas` TEXT NOT NULL, `konu` TEXT NOT NULL, `ucret` REAL NOT NULL, `kapali` INTEGER NOT NULL, `notlar` TEXT NOT NULL, `eklenme` INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `durusma` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dosyaId` INTEGER NOT NULL, `zaman` INTEGER NOT NULL, `aciklama` TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `tahsilat` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dosyaId` INTEGER NOT NULL, `tutar` REAL NOT NULL, `zaman` INTEGER NOT NULL, `aciklama` TEXT NOT NULL)")
+    }
+}
+
+@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class], version = 4, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
+    abstract fun dosyaDao(): DosyaDao
 
     companion object {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .addMigrations(M2_3).fallbackToDestructiveMigration().build().also { inst = it }
+                .addMigrations(M2_3, M3_4).fallbackToDestructiveMigration().build().also { inst = it }
         }
     }
 }
