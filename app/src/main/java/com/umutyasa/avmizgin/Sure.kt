@@ -71,7 +71,11 @@ val SURE_GRUPLARI: List<Triple<String, String, List<Onayar>>> = listOf(
         Onayar("Temyiz başvurusu", HAFTA, 2, "CMK", "291", false),
         Onayar("Karara itiraz", HAFTA, 2, "CMK", "268", false),
     )),
-    Triple("🏛️", "İcra (İİK)", listOf(
+    Triple("🏛️", "İdare (İYUK)", listOf(
+        Onayar("Dava açma (idare mahkemesi)", GUN, 60, "IYUK", "7", true),
+        Onayar("Dava açma (vergi mahkemesi)", GUN, 30, "IYUK", "7", true),
+    )),
+    Triple("💰", "İcra (İİK)", listOf(
         Onayar("Ödeme emrine itiraz", GUN, 7, "IIK", "62", false),
         Onayar("İcra mahkemesine şikayet", GUN, 7, "IIK", "16", false),
         Onayar("Cetvele itiraz", GUN, 7, "IIK", "142", false),
@@ -144,7 +148,7 @@ fun sureHesapla(teblig: LocalDate, birim: Int, n: Int, adli: Boolean, kaynak: St
         val t = tatilAdi(d)
         if (t != null) {
             val yeni = d.plusDays(1)
-            adimlar += "$t (tatil) → ertesi güne kayar: ${tarihYaz(yeni)} (HMK 93 / CMK 39)"
+            adimlar += "$t (tatil) → ertesi güne kayar: ${tarihYaz(yeni)} (HMK 93 / CMK 39 / İYUK 8)"
             d = yeni
             continue
         }
@@ -229,7 +233,7 @@ fun SureEkrani(vm: VM) {
     val o = ONAYARLAR.getOrNull(sec)
     val n = if (ozel) ozN.toIntOrNull()?.takeIf { it in 1..999 } else o?.n
     val birim = if (ozel) ozB else (o?.birim ?: GUN)
-    val kaynak = o?.let { "${it.kod.replace("IIK", "İİK")} m.${it.no}" } ?: ""
+    val kaynak = o?.let { "${it.kod.replace("IIK", "İİK").replace("IYUK", "İYUK")} m.${it.no}" } ?: ""
     val sonuc = n?.let { sureHesapla(teblig, birim, it, adli, if (ozel) "" else kaynak) }
     val baslik = if (ozel) "Özel süre" else (o?.ad ?: "")
 
@@ -293,7 +297,7 @@ fun SureEkrani(vm: VM) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("Adli tatil uzatması uygula", fontWeight = FontWeight.Medium)
-                Text("20 Temmuz–31 Ağustos (HMK 104)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("20 Temmuz–31 Ağustos (HMK 104, İYUK 8)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(adli, { adli = it })
         }
