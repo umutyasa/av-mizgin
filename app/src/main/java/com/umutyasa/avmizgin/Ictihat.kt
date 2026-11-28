@@ -4,6 +4,8 @@ import android.content.Intent
 import android.text.Html
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Calendar
 import java.util.Locale
 
 // ---------- Model ve ağ ----------
@@ -74,8 +78,29 @@ private fun tarih(s: String): String {
     return if (p.size == 3) "${p[2]}.${p[1]}.${p[0]}" else s
 }
 
-suspend fun yargitayAra(q: String, sayfa: Int): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
-    val j = JSONObject(get("$TABAN/api/kararlar?page=$sayfa&size=20&searchText=" + URLEncoder.encode(q, "UTF-8")))
+data class Secenek(val id: String, val title: String)
+
+data class Filtre(
+    val daireIds: Set<String> = emptySet(), val yilMin: Int? = null, val yilMax: Int? = null,
+    val sonucId: String? = null, val sira: String = "relevance",
+) {
+    val aktif get() = daireIds.isNotEmpty() || yilMin != null || yilMax != null || sonucId != null
+}
+
+suspend fun yargitayListe(yol: String): List<Secenek> = withContext(Dispatchers.IO) {
+    val a = org.json.JSONArray(get(TABAN + yol))
+    (0 until a.length()).map { val o = a.getJSONObject(it); Secenek(o.getString("id"), o.optString("title").trim()) }
+}
+
+suspend fun yargitayAra(q: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
+    val sb = StringBuilder("$TABAN/api/kararlar?page=$sayfa&size=20")
+    if (q.isNotBlank()) sb.append("&searchText=").append(URLEncoder.encode(q, "UTF-8"))
+    f.daireIds.forEach { sb.append("&daireIds=").append(it) }
+    f.yilMin?.let { sb.append("&kararYilMin=").append(it) }
+    f.yilMax?.let { sb.append("&kararYilMax=").append(it) }
+    f.sonucId?.let { sb.append("&ustKararTuruIds=").append(it) }
+    if (f.sira != "relevance") sb.append("&sortOrder=").append(f.sira)
+    val j = JSONObject(get(sb.toString()))
     val a = j.getJSONArray("content")
     val liste = (0 until a.length()).map {
         val o = a.getJSONObject(it)
@@ -129,28 +154,127 @@ fun SonucEtiketi(sonuc: String) {
     }
 }
 
+private val KONULAR = listOf(
+    "⚖️ Ceza" to listOf(
+        "🔪" to "Kasten öldürme", "🦹" to "Hırsızlık", "🎭" to "Dolandırıcılık",
+        "💊" to "Uyuşturucu", "🗣️" to "Hakaret", "🚗" to "Taksirle öldürme",
+    ),
+    "🏠 Hukuk" to listOf(
+        "💔" to "Boşanma", "🏘️" to "Kira tahliye", "💼" to "İşe iade", "💰" to "Kıdem tazminatı",
+        "🏷️" to "Tapu iptali", "👪" to "Nafaka", "📉" to "İtirazın iptali", "🧾" to "Manevi tazminat",
+    ),
+)
+
+@Composable
+fun EmojiCipi(emoji: String, etiket: String, tikla: () -> Unit) {
+    val sekil = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.clip(sekil).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, sekil)
+            .clickable(onClick = tikla).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(emoji, fontSize = 15.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(etiket, fontSize = 14.sp)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Katalog(vm: VM) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        KONULAR.forEach { (baslik, liste) ->
+            BolumBasligi(baslik, Altin)
+            FlowRow(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { liste.forEach { (e, l) -> EmojiCipi(e, l) { vm.kSorgu = l; vm.kararAra(l) } } }
+        }
+        if (vm.daireler.isNotEmpty()) {
+            val ac = vm.daireler.filter { !it.title.startsWith("(Kapatılan)") }
+            listOf("📘 Hukuk daireleri" to "📘", "📕 Ceza daireleri" to "📕").forEach { (baslik, e) ->
+                val anahtar = if (e == "📘") "Hukuk Dairesi" else "Ceza Dairesi"
+                BolumBasligi(baslik, Altin)
+                FlowRow(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ac.filter { it.title.contains(anahtar) }.forEach { d ->
+                        EmojiCipi(e, d.title.removeSuffix(" Dairesi")) { vm.daireSec(d.id) }
+                    }
+                }
+            }
+            Text(
+                "Daireye dokununca o dairenin en yeni kararları listelenir.", Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IctihatEkrani(vm: VM) {
+    var daireAcik by remember { mutableStateOf(false) }
+    var yilAcik by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         UstBar("İçtihat", "Yargıtay kararları · canlı arama")
         OutlinedTextField(
             value = vm.kSorgu, onValueChange = { vm.kSorgu = it }, singleLine = true,
             placeholder = { Text("Örn. kasten öldürme, kıdem tazminatı") },
-            leadingIcon = { Icon(Icons.Filled.Gavel, null) },
+            leadingIcon = { Text("⚖️", fontSize = 18.sp) },
             trailingIcon = { IconButton(onClick = { vm.kararAra(vm.kSorgu) }) { Icon(Icons.Filled.Search, "Ara") } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { vm.kararAra(vm.kSorgu) }),
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        when {
-            vm.kAranan.isBlank() && !vm.kYukleniyor -> BosDurum(
-                Icons.Filled.Gavel, "Yargıtay kararlarında ara",
-                "Kelimeyi yazıp aramaya bas. Sonuçlar Yargıtay'ın kendi sisteminden canlı gelir, internet gerekir.",
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val f = vm.f
+            val dl = when (f.daireIds.size) {
+                0 -> "Daire"
+                1 -> vm.daireler.firstOrNull { it.id == f.daireIds.first() }?.title?.removeSuffix(" Dairesi") ?: "1 daire"
+                else -> "${f.daireIds.size} daire"
+            }
+            val yl = when {
+                f.yilMin != null && f.yilMax != null -> "${f.yilMin}–${f.yilMax}"
+                f.yilMin != null -> "${f.yilMin} ve sonrası"
+                f.yilMax != null -> "${f.yilMax} öncesi"
+                else -> "Yıl"
+            }
+            FilterChip(selected = f.daireIds.isNotEmpty(), onClick = { vm.lookupYukle(); daireAcik = true }, label = { Text("🏛️ $dl") })
+            FilterChip(selected = f.yilMin != null || f.yilMax != null, onClick = { yilAcik = true }, label = { Text("📅 $yl") })
+            vm.sonuclar.firstOrNull { it.title.equals("ONAMA", true) }?.let { o ->
+                FilterChip(
+                    selected = f.sonucId == o.id, label = { Text("✅ Onama") },
+                    onClick = { vm.filtreUygula(f.copy(sonucId = if (f.sonucId == o.id) null else o.id)) },
+                )
+            }
+            vm.sonuclar.firstOrNull { it.title.equals("BOZMA", true) }?.let { o ->
+                FilterChip(
+                    selected = f.sonucId == o.id, label = { Text("❌ Bozma") },
+                    onClick = { vm.filtreUygula(f.copy(sonucId = if (f.sonucId == o.id) null else o.id)) },
+                )
+            }
+            FilterChip(
+                selected = f.sira == "tarih_desc", label = { Text("🕒 En yeni") },
+                onClick = { vm.filtreUygula(f.copy(sira = if (f.sira == "tarih_desc") "relevance" else "tarih_desc")) },
             )
+            if (f.aktif) AssistChip(onClick = { vm.filtreUygula(Filtre()) }, label = { Text("✖ Filtreleri temizle") })
+        }
+        Spacer(Modifier.height(6.dp))
+        when {
+            !vm.kYapildi && !vm.kYukleniyor -> Katalog(vm)
             vm.kSonuc.isEmpty() && vm.kYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            vm.kSonuc.isEmpty() && vm.kHata != null -> BosDurum(Icons.Filled.CloudOff, vm.kHata ?: "", "Bağlantını kontrol edip tekrar dene.")
-            vm.kSonuc.isEmpty() -> BosDurum(Icons.Filled.SearchOff, "Sonuç bulunamadı", "Farklı kelimeler dene.")
+            vm.kSonuc.isEmpty() && vm.kHata != null -> BosDurum(
+                Icons.Filled.CloudOff, vm.kHata ?: "",
+                if (vm.kHata?.startsWith("En az") == true) "" else "Bağlantını kontrol edip tekrar dene.",
+            )
+            vm.kSonuc.isEmpty() -> BosDurum(Icons.Filled.SearchOff, "Sonuç bulunamadı", "Farklı kelime veya filtre dene.")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                 item {
                     Text(
@@ -175,7 +299,7 @@ fun IctihatEkrani(vm: VM) {
                                 color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
                             )
                             if (k.tur.isNotBlank()) Text(k.tur, Modifier.padding(top = 2.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
+                            if (k.snippet.isNotBlank()) Text(
                                 emVurgu(k.snippet), Modifier.padding(top = 6.dp), fontSize = 13.sp, maxLines = 4,
                                 overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -191,6 +315,89 @@ fun IctihatEkrani(vm: VM) {
                         }
                     }
                 }
+            }
+        }
+    }
+    if (daireAcik) DaireSecici(vm) { daireAcik = false }
+    if (yilAcik) YilSecici(vm) { yilAcik = false }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DaireSecici(vm: VM, kapat: () -> Unit) {
+    var secili by remember { mutableStateOf(vm.f.daireIds) }
+    val gruplar = remember(vm.daireler) {
+        val kap = vm.daireler.filter { it.title.startsWith("(Kapatılan)") }
+        val ac = vm.daireler.filter { !it.title.startsWith("(Kapatılan)") }
+        listOf(
+            "📘 Hukuk daireleri" to ac.filter { it.title.contains("Hukuk Dairesi") },
+            "📕 Ceza daireleri" to ac.filter { it.title.contains("Ceza Dairesi") },
+            "🏛️ Kurullar" to ac.filter { !it.title.contains("Dairesi") },
+            "🗄️ Kapatılan daireler" to kap,
+        ).filter { it.second.isNotEmpty() }
+    }
+    ModalBottomSheet(onDismissRequest = kapat) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Daire seç", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = { secili = emptySet() }) { Text("Temizle") }
+            }
+            if (vm.daireler.isEmpty()) Text("Liste yükleniyor…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                gruplar.forEach { (baslik, liste) ->
+                    item { Text(baslik, Modifier.padding(top = 10.dp, bottom = 2.dp), fontWeight = FontWeight.SemiBold, color = Altin) }
+                    items(liste, key = { it.id }) { d ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { secili = if (d.id in secili) secili - d.id else secili + d.id },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = d.id in secili, onCheckedChange = null)
+                            Spacer(Modifier.width(12.dp))
+                            Text(d.title, Modifier.padding(vertical = 10.dp))
+                        }
+                    }
+                }
+            }
+            Button(
+                onClick = { vm.filtreUygula(vm.f.copy(daireIds = secili)); kapat() },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            ) { Text(if (secili.isEmpty()) "Uygula" else "Uygula (${secili.size} daire)") }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun YilSecici(vm: VM, kapat: () -> Unit) {
+    var min by remember { mutableStateOf(vm.f.yilMin?.toString() ?: "") }
+    var max by remember { mutableStateOf(vm.f.yilMax?.toString() ?: "") }
+    val bu = Calendar.getInstance().get(Calendar.YEAR)
+    ModalBottomSheet(onDismissRequest = kapat) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text("Karar yılı", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Son 1 yıl" to 1, "Son 3 yıl" to 3, "Son 5 yıl" to 5, "Son 10 yıl" to 10).forEach { (l, n) ->
+                    EmojiCipi("📅", l) { min = (bu - n + 1).toString(); max = bu.toString() }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    min, { min = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), singleLine = true,
+                    label = { Text("Başlangıç yılı") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                OutlinedTextField(
+                    max, { max = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), singleLine = true,
+                    label = { Text("Bitiş yılı") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { min = ""; max = "" }, modifier = Modifier.weight(1f)) { Text("Temizle") }
+                Button(
+                    onClick = { vm.filtreUygula(vm.f.copy(yilMin = min.toIntOrNull(), yilMax = max.toIntOrNull())); kapat() },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Uygula") }
             }
         }
     }
@@ -272,7 +479,7 @@ fun FavoriEkrani(vm: VM) {
         if (liste.isEmpty() && kayit.isEmpty()) {
             BosDurum(Icons.Filled.StarBorder, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekle. Kaydedilen kararlar internetsiz de okunur.")
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
-            if (liste.isNotEmpty()) item { BolumBasligi("Maddeler", Altin) }
+            if (liste.isNotEmpty()) item { BolumBasligi("📌 Maddeler", Altin) }
             items(liste) { f ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.maddeAc(f.kod, f.no) },
@@ -292,7 +499,7 @@ fun FavoriEkrani(vm: VM) {
                     }
                 }
             }
-            if (kayit.isNotEmpty()) item { BolumBasligi("Kararlar", Altin) }
+            if (kayit.isNotEmpty()) item { BolumBasligi("📚 Kararlar", Altin) }
             items(kayit, key = { it.id }) { k ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.kayitAc(k) },
