@@ -51,3 +51,5 @@ fun maddeEtiket(no: String): String = when {
     no.startsWith("Ek ") -> "Ek Madde " + no.removePrefix("Ek ")
     else -> "Madde $no"
 }
+
+fun String.bas(): String = replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale("tr", "TR")) else it.toString() }

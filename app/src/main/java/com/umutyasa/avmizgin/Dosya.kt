@@ -102,9 +102,9 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
         }
         item {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ozet("📁", "${acik.size}", "açık dosya", Modifier.weight(1f))
+                Ozet("📁", "${acik.size}", "Açık dosya", Modifier.weight(1f))
                 Ozet("📅", "$hafta", "7 gün içinde duruşma", Modifier.weight(1f))
-                Ozet("💰", para(bakiye), "toplam bakiye", Modifier.weight(1f))
+                Ozet("💰", para(bakiye), "Toplam bakiye", Modifier.weight(1f))
             }
         }
         item {

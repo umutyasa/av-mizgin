@@ -672,23 +672,24 @@ fun AramaEkrani(vm: VM) {
 @Composable
 fun AramaOnerileri(vm: VM) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-        BolumBasligi("🔥 Sık aranlar", Altin)
+        BolumBasligi("📚 Sık arananlar", Altin)
         FlowRow(
             Modifier.padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(
-                "🔪" to "kasten öldürme", "🔢" to "tck 81", "💼" to "kıdem tazminatı", "💔" to "boşanma",
-                "🏠" to "kira artışı", "📜" to "zamanaşımı", "🔒" to "haciz", "👷" to "işe iade",
-            ).forEach { (e, q) -> EmojiCipi(e, q) { vm.ara(q) } }
+                "⚖️" to "kasten öldürme", "🔢" to "tck 81", "💼" to "kıdem tazminatı", "📄" to "boşanma",
+                "🏠" to "kira artışı", "⏳" to "zamanaşımı", "🔒" to "haciz", "👷" to "işe iade",
+            ).forEach { (e, q) -> EmojiCipi(e, q.replace("tck", "TCK").bas()) { vm.ara(q) } }
         }
-        BolumBasligi("💡 İpuçları", Altin)
+        BolumBasligi("ℹ️ Kullanım ipuçları", Altin)
         listOf(
-            "🔢 Kanun kısaltması ve madde numarası yaz: tck 81, tbk 49",
-            "✍️ Yazım hatası olsa da bulur, öneri sunar",
-            "🗣️ Günlük dille yaz: cinayet, kefil, boşanma",
+            "Kanun kısaltması ve madde numarası yazarak doğrudan maddeye gidebilirsiniz (örn. TCK 81, TBK 49).",
+            "Yazım hatası olsa dahi arama en yakın sonuçları ve önerileri getirir.",
+            "Günlük dille yazılan ifadeler ilgili kanun terimleriyle eşleştirilir (örn. cinayet, kefil).",
+            "Bulunan ifadeler metin içinde sarı renkle işaretlenir.",
         ).forEach {
-            Text(it, Modifier.padding(horizontal = 20.dp, vertical = 3.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(it, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
