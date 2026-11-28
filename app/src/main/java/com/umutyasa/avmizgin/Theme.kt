@@ -29,6 +29,7 @@ private val Koyu = darkColorScheme(
 )
 
 @Composable
-fun AvTema(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Koyu else Acik, content = content)
+fun AvTema(tema: Int = 0, content: @Composable () -> Unit) {
+    val koyu = when (tema) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+    MaterialTheme(colorScheme = if (koyu) Koyu else Acik, content = content)
 }

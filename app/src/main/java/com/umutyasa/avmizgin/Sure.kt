@@ -164,6 +164,14 @@ fun sureHesapla(teblig: LocalDate, birim: Int, n: Int, adli: Boolean, kaynak: St
 
 object Hatirlatma {
     const val KANAL = "sure"
+    private const val PREF = "hatirlatma"
+
+    private fun kur(ctx: Context, ms: Long, metin: String, tarih: String, kod: Int) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(ctx, HatirlatAlici::class.java).putExtra("metin", metin).putExtra("tarih", tarih)
+        val pi = PendingIntent.getBroadcast(ctx, kod, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+    }
 
     fun planla(ctx: Context, son: LocalDate, baslik: String, tur: String = "son gün"): String {
         val z = ZoneId.systemDefault()
@@ -175,15 +183,36 @@ object Hatirlatma {
             metin = "Bugün $tur: $baslik"
         }
         if (!an.isAfter(simdi)) return "Süre çok yakın ya da geçmiş, hatırlatma kurulamadı"
-        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(ctx, HatirlatAlici::class.java).putExtra("metin", metin)
-            .putExtra("tarih", tarihYaz(son))
-        val pi = PendingIntent.getBroadcast(
-            ctx, (son.toEpochDay().toInt() * 31 + baslik.hashCode()), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, an.atZone(z).toInstant().toEpochMilli(), pi)
+        val ms = an.atZone(z).toInstant().toEpochMilli()
+        val kod = son.toEpochDay().toInt() * 31 + baslik.hashCode()
+        kur(ctx, ms, metin, tarihYaz(son), kod)
+        val p = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val kayit = (p.getStringSet("liste", emptySet()) ?: emptySet()).filter { (it.split("\u0001")[0].toLongOrNull() ?: 0) > System.currentTimeMillis() }.toMutableSet()
+        kayit += listOf(ms, kod, metin, tarihYaz(son)).joinToString("\u0001")
+        p.edit().putStringSet("liste", kayit).apply()
         return "Hatırlatma kuruldu: ${an.dayOfMonth}.${an.monthValue}.${an.year} 09:00"
+    }
+
+    // Telefon yeniden başladığında kayıtlı hatırlatmaları tekrar kurar.
+    fun yenidenKur(ctx: Context) {
+        val p = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+        val simdi = System.currentTimeMillis()
+        val kalan = mutableSetOf<String>()
+        for (k in p.getStringSet("liste", emptySet()) ?: emptySet()) {
+            val a = k.split("\u0001")
+            if (a.size < 4) continue
+            val ms = a[0].toLongOrNull() ?: continue
+            if (ms <= simdi) continue
+            kur(ctx, ms, a[2], a[3], a[1].toIntOrNull() ?: continue)
+            kalan += k
+        }
+        p.edit().putStringSet("liste", kalan).apply()
+    }
+}
+
+class BootAlici : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Hatirlatma.yenidenKur(ctx)
     }
 }
 

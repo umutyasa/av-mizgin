@@ -43,8 +43,14 @@ data class Tahsilat(
     val zaman: Long, val aciklama: String = "",
 )
 
+@Entity(tableName = "madde_not", primaryKeys = ["kod", "no"])
+data class MaddeNot(val kod: String, val no: String, val metin: String, val renk: Int, val guncelleme: Long)
+
 @Dao
 interface DosyaDao {
+    @Query("SELECT * FROM madde_not") fun notlar(): Flow<List<MaddeNot>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun notKaydet(n: MaddeNot)
+    @Query("DELETE FROM madde_not WHERE kod = :kod AND no = :no") suspend fun notSil(kod: String, no: String)
     @Query("SELECT * FROM dosya ORDER BY kapali, eklenme DESC") fun dosyalar(): Flow<List<Dosya>>
     @Query("SELECT * FROM durusma ORDER BY zaman") fun durusmalar(): Flow<List<Durusma>>
     @Query("SELECT * FROM tahsilat ORDER BY zaman DESC") fun tahsilatlar(): Flow<List<Tahsilat>>
@@ -120,7 +126,13 @@ val M3_4 = object : Migration(3, 4) {
     }
 }
 
-@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class], version = 4, exportSchema = false)
+val M4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `madde_not` (`kod` TEXT NOT NULL, `no` TEXT NOT NULL, `metin` TEXT NOT NULL, `renk` INTEGER NOT NULL, `guncelleme` INTEGER NOT NULL, PRIMARY KEY(`kod`, `no`))")
+    }
+}
+
+@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class], version = 5, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
     abstract fun dosyaDao(): DosyaDao
@@ -129,7 +141,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .addMigrations(M2_3, M3_4).fallbackToDestructiveMigration().build().also { inst = it }
+                .addMigrations(M2_3, M3_4, M4_5).fallbackToDestructiveMigration().build().also { inst = it }
         }
     }
 }

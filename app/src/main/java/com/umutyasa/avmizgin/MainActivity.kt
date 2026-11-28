@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -66,7 +67,42 @@ class VM(app: Application) : AndroidViewModel(app) {
     var maddeler by mutableStateOf<List<Madde>>(emptyList())
     var aktif by mutableIntStateOf(-1)
     private var disaridan = false
-    var punto by mutableIntStateOf(17)
+    var punto by mutableIntStateOf(app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE).getInt("punto", 17))
+    var tema by mutableIntStateOf(app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE).getInt("tema", 0))
+    var ayarGoster by mutableStateOf(false)
+    var bildirim by mutableStateOf<String?>(null)
+    val notlar = ddao.notlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    fun kaydetPunto() { prefs.edit().putInt("punto", punto).apply() }
+    fun temaSec(i: Int) { tema = i; prefs.edit().putInt("tema", i).apply() }
+    fun sonTemizle() { son = emptyList(); prefs.edit().remove("son").apply() }
+    fun notKaydet(kod: String, no: String, metin: String, renk: Int) = viewModelScope.launch {
+        if (metin.isBlank() && renk == 0) ddao.notSil(kod, no)
+        else ddao.notKaydet(MaddeNot(kod, no, metin.trim(), renk, System.currentTimeMillis()))
+    }
+    fun yedekYaz(uri: android.net.Uri) {
+        bildirim = try {
+            val o = org.json.JSONObject().put("surum", 1)
+            o.put("dosya", org.json.JSONArray().also { a -> dosyalar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme).put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)) } })
+            o.put("durusma", org.json.JSONArray().also { a -> durusmalar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
+            o.put("tahsilat", org.json.JSONArray().also { a -> tahsilatlar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
+            o.put("notlar", org.json.JSONArray().also { a -> notlar.value.forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("metin", it.metin).put("renk", it.renk).put("guncelleme", it.guncelleme)) } })
+            o.put("favori", org.json.JSONArray().also { a -> favoriler.value.forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("baslik", it.baslik).put("eklenme", it.eklenme)) } })
+            getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { it.write(o.toString().toByteArray()) }
+            "Yedek kaydedildi"
+        } catch (e: Exception) { "Yedek alınamadı: ${e.message}" }
+    }
+    fun yedekOku(uri: android.net.Uri) = viewModelScope.launch {
+        bildirim = try {
+            val txt = getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+            val o = org.json.JSONObject(txt)
+            o.optJSONArray("dosya")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.dosyaKaydet(Dosya(it.getLong("id"), it.getString("muvekkil"), it.optString("karsiTaraf"), it.optString("mahkeme"), it.optString("esas"), it.optString("konu"), it.optDouble("ucret"), it.optBoolean("kapali"), it.optString("notlar"), it.optLong("eklenme"))) } }
+            o.optJSONArray("durusma")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.durusmaEkle(Durusma(it.getLong("id"), it.getLong("dosyaId"), it.getLong("zaman"), it.optString("aciklama"))) } }
+            o.optJSONArray("tahsilat")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.tahsilatEkle(Tahsilat(it.getLong("id"), it.getLong("dosyaId"), it.getDouble("tutar"), it.getLong("zaman"), it.optString("aciklama"))) } }
+            o.optJSONArray("notlar")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { ddao.notKaydet(MaddeNot(it.getString("kod"), it.getString("no"), it.optString("metin"), it.optInt("renk"), it.optLong("guncelleme"))) } }
+            o.optJSONArray("favori")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { dao.favoriEkle(Favori(it.getString("kod"), it.getString("no"), it.optString("baslik"), it.optLong("eklenme"))) } }
+            "Yedek geri yüklendi"
+        } catch (e: Exception) { "Yedek okunamadı: ${e.message}" }
+    }
     var sekme by mutableIntStateOf(0)
     var web by mutableStateOf<Pair<String, String>?>(null)
 
@@ -227,7 +263,7 @@ class VM(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AvTema { Uygulama() } }
+        setContent { val vm: VM = viewModel(); AvTema(vm.tema) { Uygulama(vm) } }
     }
 }
 
@@ -275,6 +311,7 @@ fun Uygulama(vm: VM = viewModel()) {
         }
         if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
         if (vm.acikGoster) KararEkrani(vm)
+        if (vm.ayarGoster) AyarEkrani(vm)
         vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
     }
 }
@@ -294,6 +331,9 @@ fun AnaEkran(vm: VM) {
                     Icons.Filled.Balance, null, tint = Altin,
                     modifier = Modifier.size(96.dp).align(Alignment.CenterEnd).alpha(0.25f),
                 )
+                IconButton(onClick = { vm.ayarGoster = true }, modifier = Modifier.align(Alignment.TopEnd)) {
+                    Icon(Icons.Filled.Settings, "Ayarlar", tint = Color.White)
+                }
                 Column {
                     Text("Av.Mizgin", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
                     Spacer(Modifier.height(4.dp))
@@ -327,7 +367,12 @@ fun AnaEkran(vm: VM) {
         }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
         if (vm.son.isNotEmpty()) {
-            item { BolumBasligi("🕘 Son bakılanlar", Altin) }
+            item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { BolumBasligi("🕘 Son bakılanlar", Altin) }
+                    TextButton(onClick = { vm.sonTemizle() }, modifier = Modifier.padding(end = 8.dp, top = 12.dp)) { Text("Temizle", fontSize = 12.sp) }
+                }
+            }
             item {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -531,6 +576,13 @@ fun OkumaEkrani(vm: VM, m: Madde) {
     val tamMetin = "${k?.kisa ?: m.kanunKodu} ${maddeEtiket(m.maddeNo)}" +
         (if (m.baslik.isNotBlank()) " - ${m.baslik}" else "") + "\n\n" + paragraflar.joinToString("\n")
 
+    val kayitliNot = vm.notlar.collectAsState().value.firstOrNull { it.kod == m.kanunKodu && it.no == m.maddeNo }
+    var notMetin by remember(m, kayitliNot?.metin) { mutableStateOf(kayitliNot?.metin ?: "") }
+    var notRenk by remember(m, kayitliNot?.renk) { mutableIntStateOf(kayitliNot?.renk ?: 0) }
+    var atlaDlg by remember { mutableStateOf(false) }
+    var atlaNo by remember { mutableStateOf("") }
+    val renkler = listOf(Color.Gray, Color(0xFFE9B800), Color(0xFF2E7D5B), Color(0xFF1F5FA8), Color(0xFFC0392B))
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar(
@@ -569,34 +621,83 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                         Text(m.baslik, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Spacer(Modifier.height(14.dp))
-                    Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Altin))
+                    Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(if ((kayitliNot?.renk ?: 0) > 0) renkler[kayitliNot!!.renk] else Altin))
                     Spacer(Modifier.height(18.dp))
                     paragraflar.forEach { p ->
-                        Text(
-                            vurgula(p, vm.okuVurgu), fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
-                            fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
+                        val tx = atifli(p, vm.okuVurgu, m.kanunKodu)
+                        ClickableText(
+                            tx,
+                            style = androidx.compose.ui.text.TextStyle(
+                                fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
+                                fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
+                            ),
+                            onClick = { off ->
+                                tx.getStringAnnotations("atif", off, off).firstOrNull()?.let {
+                                    val (kk, nn) = it.item.split("|"); vm.maddeAc(kk, nn)
+                                }
+                            },
                         )
                         Spacer(Modifier.height(14.dp))
+                    }
+                    Card(
+                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("📝 Notum", fontWeight = FontWeight.SemiBold, color = Altin)
+                            OutlinedTextField(
+                                notMetin, { notMetin = it }, Modifier.fillMaxWidth().padding(top = 6.dp),
+                                placeholder = { Text("Bu madde için not ekleyin") },
+                            )
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                renkler.forEachIndexed { i, c ->
+                                    Box(
+                                        Modifier.size(if (notRenk == i) 30.dp else 24.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                            .background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { notRenk = i },
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Button(
+                                    onClick = { vm.notKaydet(m.kanunKodu, m.maddeNo, notMetin, notRenk); Toast.makeText(ctx, "Not kaydedildi", Toast.LENGTH_SHORT).show() },
+                                    enabled = notMetin != (kayitliNot?.metin ?: "") || notRenk != (kayitliNot?.renk ?: 0),
+                                ) { Text("Kaydet") }
+                            }
+                        }
                     }
                 }
             }
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { vm.maddeSec(vm.aktif - 1) }, enabled = vm.aktif > 0) {
-                        Icon(Icons.Filled.ChevronLeft, null); Text("Önceki")
-                    }
+                    IconButton(onClick = { vm.maddeSec(vm.aktif - 1) }, enabled = vm.aktif > 0) { Icon(Icons.Filled.ChevronLeft, "Önceki madde") }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { if (vm.punto > 13) vm.punto -= 1 }) { Icon(Icons.Filled.Remove, "Küçült") }
+                    IconButton(onClick = { atlaNo = ""; atlaDlg = true }) { Icon(Icons.Filled.FormatListNumbered, "Maddeye git") }
+                    IconButton(onClick = { if (vm.punto > 13) { vm.punto -= 1; vm.kaydetPunto() } }) { Icon(Icons.Filled.Remove, "Küçült") }
                     Text("Aa", fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { if (vm.punto < 28) vm.punto += 1 }) { Icon(Icons.Filled.Add, "Büyüt") }
+                    IconButton(onClick = { if (vm.punto < 28) { vm.punto += 1; vm.kaydetPunto() } }) { Icon(Icons.Filled.Add, "Büyüt") }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { vm.maddeSec(vm.aktif + 1) }, enabled = vm.aktif < vm.maddeler.size - 1) {
-                        Text("Sonraki"); Icon(Icons.Filled.ChevronRight, null)
-                    }
+                    IconButton(onClick = { vm.maddeSec(vm.aktif + 1) }, enabled = vm.aktif < vm.maddeler.size - 1) { Icon(Icons.Filled.ChevronRight, "Sonraki madde") }
                 }
             }
         }
     }
+    if (atlaDlg) AlertDialog(
+        onDismissRequest = { atlaDlg = false },
+        title = { Text("Maddeye git") },
+        text = {
+            OutlinedTextField(
+                atlaNo, { atlaNo = it.take(12) }, singleLine = true, label = { Text("Madde numarası") },
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Text),
+            )
+        },
+        confirmButton = {
+            TextButton({
+                val i = vm.maddeler.indexOfFirst { it.maddeNo.equals(atlaNo.trim(), true) }
+                if (i >= 0) { vm.maddeSec(i); atlaDlg = false }
+                else Toast.makeText(ctx, "Bu numarada madde bulunamadı", Toast.LENGTH_SHORT).show()
+            }) { Text("Git") }
+        },
+        dismissButton = { TextButton({ atlaDlg = false }) { Text("Vazgeç") } },
+    )
 }
 
 // ---------- Arama ve favoriler ----------
@@ -684,10 +785,10 @@ fun AramaOnerileri(vm: VM) {
         }
         BolumBasligi("ℹ️ Kullanım ipuçları", Altin)
         listOf(
-            "Kanun kısaltması ve madde numarası yazarak doğrudan maddeye gidebilirsiniz (örn. TCK 81, TBK 49).",
-            "Yazım hatası olsa dahi arama en yakın sonuçları ve önerileri getirir.",
-            "Günlük dille yazılan ifadeler ilgili kanun terimleriyle eşleştirilir (örn. cinayet, kefil).",
-            "Bulunan ifadeler metin içinde sarı renkle işaretlenir.",
+            "🔢 Kanun kısaltması ve madde numarası yazarak doğrudan maddeye gidebilirsiniz (örn. TCK 81, TBK 49).",
+            "✍️ Yazım hatası olsa dahi arama en yakın sonuçları ve önerileri getirir.",
+            "🗣️ Günlük dille yazılan ifadeler ilgili kanun terimleriyle eşleştirilir (örn. cinayet, kefil).",
+            "🟨 Bulunan ifadeler metin içinde sarı renkle işaretlenir.",
         ).forEach {
             Text(it, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
