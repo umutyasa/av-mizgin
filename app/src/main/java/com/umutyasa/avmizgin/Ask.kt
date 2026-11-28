@@ -74,17 +74,20 @@ private fun AtanKalp(boyut: Int) {
 @Composable
 fun AcilisEkrani(kapat: () -> Unit) {
     val soz = remember { SOZLER.random() }
-    LaunchedEffect(Unit) { delay(3500); kapat() }
-    Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Bordo, Pembe))).clickable { kapat() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AtanKalp(72)
-            Spacer(Modifier.height(20.dp))
-            Text("Mizgin", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-            Spacer(Modifier.height(14.dp))
-            Text(soz, color = Color.White.copy(alpha = 0.92f), fontSize = 17.sp, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, lineHeight = 26.sp)
+    androidx.compose.ui.window.Dialog(onDismissRequest = kapat) {
+        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
+            Column(
+                Modifier.background(Brush.verticalGradient(listOf(Bordo, Pembe))).padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AtanKalp(56)
+                Spacer(Modifier.height(12.dp))
+                Text("Mizgin", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                Spacer(Modifier.height(12.dp))
+                Text(soz, color = Color.White.copy(alpha = 0.95f), fontSize = 16.sp, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, lineHeight = 24.sp)
+                Spacer(Modifier.height(18.dp))
+                Button(kapat, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordo)) { Text("💕 Teşekkürler") }
+            }
         }
     }
 }
