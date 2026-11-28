@@ -70,6 +70,8 @@ class VM(app: Application) : AndroidViewModel(app) {
     var punto by mutableIntStateOf(app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE).getInt("punto", 17))
     var tema by mutableIntStateOf(app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE).getInt("tema", 0))
     var ayarGoster by mutableStateOf(false)
+    var ask by mutableStateOf(false)
+    var acilis by mutableStateOf(true)
     var bildirim by mutableStateOf<String?>(null)
     val masraflar = ddao.masraflar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val belgeler = ddao.belgeler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -316,6 +318,8 @@ fun Uygulama(vm: VM = viewModel()) {
         if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
         if (vm.acikGoster) KararEkrani(vm)
         if (vm.ayarGoster) AyarEkrani(vm)
+        if (vm.ask) AskEkrani(vm)
+        if (vm.acilis) AcilisEkrani { vm.acilis = false }
         vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
     }
 }
@@ -367,6 +371,18 @@ fun AnaEkran(vm: VM) {
                 Spacer(Modifier.width(10.dp))
                 Text("Favorilerim", Modifier.weight(1f), fontWeight = FontWeight.Medium)
                 Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF5C1030), Color(0xFFE91E63)))).clickable { vm.ask = true }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("💗", fontSize = 18.sp)
+                Spacer(Modifier.width(10.dp))
+                Text("Mizgin'e", Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Medium)
+                Text("❤️", fontSize = 16.sp)
             }
         }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
