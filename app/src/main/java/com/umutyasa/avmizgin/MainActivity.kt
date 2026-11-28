@@ -246,6 +246,7 @@ fun Uygulama(vm: VM = viewModel()) {
                         Triple("Kanunlar", Icons.Filled.LibraryBooks, 0),
                         Triple("Ara", Icons.Filled.Search, 1),
                         Triple("İçtihat", Icons.Filled.Gavel, 2),
+                        Triple("Süre", Icons.Filled.Event, 4),
                         Triple("Favoriler", Icons.Filled.Star, 3),
                     ).forEach { (ad, ikon, i) ->
                         NavigationBarItem(
@@ -261,6 +262,7 @@ fun Uygulama(vm: VM = viewModel()) {
                     0 -> if (vm.kanunKod != null) KanunEkrani(vm) else AnaEkran(vm)
                     1 -> AramaEkrani(vm)
                     2 -> IctihatEkrani(vm)
+                    4 -> SureEkrani(vm)
                     else -> FavoriEkrani(vm)
                 }
             }
