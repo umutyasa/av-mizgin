@@ -75,7 +75,6 @@ val HUKUK_BILGI = listOf(
     "Kadınlara milletvekili seçme ve seçilme hakkı 1934'te tanındı.",
     "Avukatlık Kanunu (1136) 1969'da kabul edilmiştir.",
     "Suçta ve cezada kanunilik ilkesi uyarınca kanunda açıkça yazılmayan fiil için ceza verilemez (TCK m.2).",
-    "Kanun yolu süreleri, adli tatilde durmaz değil, çoğu hâlde adli tatil nedeniyle uzar; süre hesabında mutlaka kontrol et.",
 )
 
 private fun gunIndeks(n: Int, kaydir: Int = 0) = ((LocalDate.now().toEpochDay() + kaydir) % n).toInt()
