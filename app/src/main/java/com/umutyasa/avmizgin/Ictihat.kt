@@ -220,6 +220,13 @@ fun IctihatEkrani(vm: VM) {
     var yilAcik by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         UstBar("İçtihat", "Yargıtay kararları · canlı arama")
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AssistChip(onClick = { vm.web = "Danıştay Karar Arama" to "https://karararama.danistay.gov.tr/" }, label = { Text("🏛️ Danıştay kararları") })
+            AssistChip(onClick = { vm.web = "Anayasa Mahkemesi" to "https://kararlarbilgibankasi.anayasa.gov.tr/" }, label = { Text("⚖️ AYM kararları") })
+        }
         OutlinedTextField(
             value = vm.kSorgu, onValueChange = { vm.kSorgu = it }, singleLine = true,
             placeholder = { Text("Örn. kasten öldürme, kıdem tazminatı") },

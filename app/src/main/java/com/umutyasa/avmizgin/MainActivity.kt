@@ -68,6 +68,7 @@ class VM(app: Application) : AndroidViewModel(app) {
     private var disaridan = false
     var punto by mutableIntStateOf(17)
     var sekme by mutableIntStateOf(0)
+    var web by mutableStateOf<Pair<String, String>?>(null)
 
     var kSorgu by mutableStateOf("")
     var kSonuc by mutableStateOf<List<Karar>>(emptyList())
@@ -274,6 +275,7 @@ fun Uygulama(vm: VM = viewModel()) {
         }
         if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
         if (vm.acikGoster) KararEkrani(vm)
+        vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
     }
 }
 
