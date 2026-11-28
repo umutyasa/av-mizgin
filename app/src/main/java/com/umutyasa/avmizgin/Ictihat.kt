@@ -108,7 +108,7 @@ suspend fun yargitayAra(q: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int
             o.getString("id"), o.optString("daireAdi"),
             "${o.optInt("dosyaYil")}/${o.optInt("dosyaSira")}", "${o.optInt("kararYil")}/${o.optInt("kararSira")}",
             tarih(o.optString("kararTarihi")), o.optString("mahkemeAdi"), o.optString("ustKararTuruTitle"),
-            o.optString("davaTuruTitle"), o.optString("snippet"),
+            o.optString("davaTuruTitle"), temizSnippet(o.optString("snippet")),
         )
     }
     liste to j.optInt("totalElements")
@@ -525,4 +525,16 @@ fun FavoriEkrani(vm: VM) {
             }
         }
     }
+}
+
+/** Özet metnindeki yarım kalmış HTML parçalarını ve etiketleri temizler. */
+fun temizSnippet(ham: String): String {
+    var t = ham
+    val gt = t.indexOf('>'); val lt = t.indexOf('<')
+    if (gt >= 0 && (lt < 0 || gt < lt)) t = t.substring(gt + 1)
+    t = t.replace(Regex("<[^>]*>"), " ")
+    val son = t.lastIndexOf('<')
+    if (son >= 0 && t.indexOf('>', son) < 0) t = t.substring(0, son)
+    t = Html.fromHtml(t, Html.FROM_HTML_MODE_LEGACY).toString()
+    return t.replace(Regex("\\s+"), " ").trim()
 }
