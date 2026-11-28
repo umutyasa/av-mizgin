@@ -11,11 +11,22 @@ android {
         applicationId = "com.umutyasa.avmizgin"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = run
+        versionName = "0.1.$run"
+    }
+    signingConfigs {
+        create("dev") {
+            storeFile = file("dev.keystore")
+            storePassword = "avmizgin"
+            keyAlias = "dev"
+            keyPassword = "avmizgin"
+        }
     }
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("dev") }
         release {
+            signingConfig = signingConfigs.getByName("dev")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
@@ -25,7 +36,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 }
 

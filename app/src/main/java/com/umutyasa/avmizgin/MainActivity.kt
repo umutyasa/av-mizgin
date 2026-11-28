@@ -21,8 +21,19 @@ class VM(app: Application) : AndroidViewModel(app) {
     private val dao = AppDb.get(app).dao()
     var sonuc by mutableStateOf<List<Madde>>(emptyList())
     var hata by mutableStateOf<String?>(null)
+    var guncel by mutableStateOf<Surum?>(null)
+    var durum by mutableStateOf<String?>(null)
+
+    fun guncelle() = viewModelScope.launch {
+        val s = guncel ?: return@launch
+        durum = "İndiriliyor %0"
+        runCatching { indirVeKur(getApplication(), s) { durum = "İndiriliyor %$it" } }
+            .onSuccess { durum = null }
+            .onFailure { durum = if (it.message == "izin") "İzin verip tekrar bas" else "İndirme hatası" }
+    }
 
     init {
+        viewModelScope.launch { guncel = runCatching { yeniSurumVarMi() }.getOrNull() }
         viewModelScope.launch {
             runCatching { ilkYukleme(app, dao) }.onFailure { hata = "Veri yüklenemedi" }
         }
@@ -50,6 +61,14 @@ fun Ekran(vm: VM = viewModel()) {
     var secili by remember { mutableStateOf<Madde?>(null) }
     Scaffold(topBar = { TopAppBar(title = { Text("Av.Mizgin") }) }) { p ->
         Column(Modifier.padding(p).padding(12.dp)) {
+            vm.guncel?.let {
+                Card(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text(vm.durum ?: "Yeni sürüm var", Modifier.weight(1f))
+                        Button(onClick = { vm.guncelle() }, enabled = vm.durum?.startsWith("İndiriliyor") != true) { Text("Güncelle") }
+                    }
+                }
+            }
             val s = secili
             if (s != null) {
                 TextButton(onClick = { secili = null }) { Text("← Geri") }
