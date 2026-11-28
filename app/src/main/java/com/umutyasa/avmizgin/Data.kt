@@ -23,6 +23,9 @@ data class KanunSayi(val kod: String, val sayi: Int)
 
 @Dao
 interface MaddeDao {
+    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde ORDER BY rowid")
+    suspend fun hepsi(): List<Madde>
+
     @Query("SELECT kanunKodu AS kod, COUNT(*) AS sayi FROM madde GROUP BY kanunKodu")
     suspend fun sayilar(): List<KanunSayi>
 

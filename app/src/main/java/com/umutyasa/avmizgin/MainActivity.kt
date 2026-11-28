@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -63,6 +65,12 @@ class VM(app: Application) : AndroidViewModel(app) {
 
     var aramaMetni by mutableStateOf("")
     var sonuc by mutableStateOf<List<Madde>>(emptyList())
+    var oneri by mutableStateOf<String?>(null)
+    var ilgili by mutableStateOf<List<String>>(emptyList())
+    var vurgu by mutableStateOf<List<String>>(emptyList())
+    var okuVurgu by mutableStateOf<List<String>>(emptyList())
+    private var indeks: Indeks? = null
+    var indeksHazir by mutableStateOf(false)
 
     val favoriler = dao.favoriler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -72,8 +80,12 @@ class VM(app: Application) : AndroidViewModel(app) {
             runCatching {
                 ilkYukleme(app, dao)
                 sayilar = dao.sayilar().associate { it.kod to it.sayi }
-            }.onFailure { hata = "Veri yüklenemedi" }
-            hazir = true
+                hazir = true
+                val liste = dao.hepsi()
+                indeks = withContext(Dispatchers.Default) { Indeks(liste) }
+                indeksHazir = true
+                if (aramaMetni.isNotBlank()) ara(aramaMetni)
+            }.onFailure { hata = "Veri yüklenemedi"; hazir = true }
         }
     }
 
@@ -86,10 +98,12 @@ class VM(app: Application) : AndroidViewModel(app) {
     }
 
     fun kanunAc(kod: String) = viewModelScope.launch {
+        okuVurgu = emptyList()
         maddeler = dao.kanunMaddeleri(kod); kanunKod = kod; aktif = -1
     }
 
-    fun maddeAc(kod: String, no: String) = viewModelScope.launch {
+    fun maddeAc(kod: String, no: String, vurgula: Boolean = false) = viewModelScope.launch {
+        okuVurgu = if (vurgula) vurgu else emptyList()
         if (kanunKod != kod || maddeler.isEmpty()) {
             maddeler = dao.kanunMaddeleri(kod)
             disaridan = true
@@ -109,10 +123,12 @@ class VM(app: Application) : AndroidViewModel(app) {
 
     fun ara(s: String) = viewModelScope.launch {
         aramaMetni = s
-        val q = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            .joinToString(" ") { it.replace("\"", "") + "*" }
-        sonuc = if (q.isEmpty()) emptyList()
-        else runCatching { dao.ara(q) }.getOrElse { hata = "Arama hatası"; emptyList() }
+        val ix = indeks
+        if (s.isBlank() || ix == null) {
+            sonuc = emptyList(); oneri = null; ilgili = emptyList(); vurgu = emptyList(); return@launch
+        }
+        val p = withContext(Dispatchers.Default) { ix.ara(s) }
+        if (aramaMetni == s) { sonuc = p.sonuc; oneri = p.oneri; ilgili = p.ilgili; vurgu = p.vurgu }
     }
 
     fun favoriDegistir(m: Madde, favori: Boolean) = viewModelScope.launch {
@@ -325,7 +341,7 @@ fun KanunEkrani(vm: VM) {
         LazyColumn(Modifier.fillMaxSize()) {
             items(liste, key = { it.index }) { (i, m) ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { vm.maddeSec(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().clickable { vm.okuVurgu = emptyList(); vm.maddeSec(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -405,7 +421,7 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                     Spacer(Modifier.height(18.dp))
                     paragraflar.forEach { p ->
                         Text(
-                            p, fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
+                            vurgula(p, vm.okuVurgu), fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
                             fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
                         )
                         Spacer(Modifier.height(14.dp))
@@ -459,14 +475,25 @@ fun KanunEtiketi(kod: String) {
 fun AramaEkrani(vm: VM) {
     Column(Modifier.fillMaxSize()) {
         UstBar("Ara", "Tüm kanunlarda madde ve kelime")
-        AramaKutusu(vm.aramaMetni, "Örn. kasten öldürme, tazminat") { vm.ara(it) }
+        AramaKutusu(vm.aramaMetni, "Örn. kasten öldürme, tazminat, tck 81") { vm.ara(it) }
+        if (!vm.indeksHazir) Text("Arama hazırlanıyor…", Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        vm.oneri?.let { o ->
+            Row(Modifier.fillMaxWidth().clickable { vm.ara(o) }.padding(horizontal = 20.dp, vertical = 6.dp)) {
+                Text("Bunu mu demek istediniz: ", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(o, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (vm.ilgili.isNotEmpty()) Text(
+            "İlgili terimler: " + vm.ilgili.joinToString(", "), Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         when {
             vm.aramaMetni.isBlank() -> BosDurum(Icons.Filled.Search, "Kanunlarda ara", "Kelime yazdıkça tüm kanunların maddelerinde sonuç listelenir.")
             vm.sonuc.isEmpty() -> BosDurum(Icons.Filled.SearchOff, "Sonuç bulunamadı", "Farklı bir kelime deneyin.")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(vm.sonuc) { m ->
                     Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.maddeAc(m.kanunKodu, m.maddeNo) },
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.maddeAc(m.kanunKodu, m.maddeNo, true) },
                         shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
@@ -476,9 +503,9 @@ fun AramaEkrani(vm: VM) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(maddeEtiket(m.maddeNo), fontWeight = FontWeight.SemiBold)
                             }
-                            if (m.baslik.isNotBlank()) Text(m.baslik, Modifier.padding(top = 4.dp), fontWeight = FontWeight.Medium)
+                            if (m.baslik.isNotBlank()) Text(vurgula(m.baslik, vm.vurgu), Modifier.padding(top = 4.dp), fontWeight = FontWeight.Medium)
                             Text(
-                                m.metin, Modifier.padding(top = 4.dp), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                vurgula(parca(m.metin, vm.vurgu), vm.vurgu), Modifier.padding(top = 4.dp), fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
