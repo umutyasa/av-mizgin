@@ -114,7 +114,7 @@ suspend fun yargitayListe(yol: String): List<Secenek> = withContext(Dispatchers.
 
 suspend fun yargitayAra(qHam: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
     val sb = StringBuilder("$TABAN/api/kararlar?page=$sayfa&size=20")
-    val kn = kunyeAyir(qHam)
+    val kn = kunyeAyir(qHam.replace('“', '"').replace('”', '"').replace('„', '"').replace("''", "\""))
     val q = kn.kalan
     if (q.isNotBlank()) sb.append("&searchText=").append(URLEncoder.encode(q, "UTF-8"))
     kn.esas?.let { (y, n) -> sb.append("&esasYilMin=$y&esasYilMax=$y&esasSiraMin=$n&esasSiraMax=$n") }
