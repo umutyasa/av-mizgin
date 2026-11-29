@@ -14,6 +14,7 @@ data class Paket(val sonuc: List<Madde>, val oneri: String?, val ilgili: List<St
 
 private val TRL = Locale("tr", "TR")
 private val KELIME = Regex("\\p{L}+")
+private val TIRNAK = Regex("[\"“”„]([^\"“”„]+)[\"“”„]")
 private val SAYI = Regex("\\d+(?:/[a-z])?")
 private val DURAK = setOf(
     "ve", "bir", "ile", "icin", "bu", "da", "de", "mi", "mu", "ne", "nasil", "olan", "gibi", "ama",
@@ -122,7 +123,26 @@ class Indeks(private val liste: List<Madde>) {
         return adaylar.sortedWith(compareBy({ it.second }, { -it.third })).take(3).map { it.first }
     }
 
+    private val baslikN: List<String> by lazy { liste.map { norm(it.baslik) } }
+
+    /** Tırnak içindeki ifadeler birebir (kelime sınırlı) aranır; tırnak dışı kelimeler normal aranır. */
     fun ara(q: String): Paket {
+        val ifadeler = TIRNAK.findAll(q).map { norm(it.groupValues[1]).trim().replace(Regex("\\s+"), " ") }.filter { it.length >= 2 }.toList()
+        if (ifadeler.isEmpty()) return araSerbest(q)
+        val kalip = ifadeler.map { Regex("(?<![\\p{L}\\d])" + Regex.escape(it) + "(?![\\p{L}\\d])") }
+        val eslesen = liste.indices.filter { i -> kalip.all { it.containsMatchIn(metinN[i]) || it.containsMatchIn(baslikN[i]) } }
+        val serbest = TIRNAK.replace(q, " ")
+        val vurgu = ifadeler.flatMap { f -> KELIME.findAll(f).map { it.value }.toList() }.distinct()
+        val toksVar = KELIME.findAll(norm(serbest)).any { it.value.length >= 2 && it.value !in DURAK }
+        val sonuc = if (toksVar) {
+            val p = araSerbest(serbest)
+            val set = eslesen.map { liste[it] }.toHashSet()
+            return Paket(p.sonuc.filter { it in set }, null, emptyList(), (vurgu + p.vurgu).distinct())
+        } else eslesen.sortedBy { i -> if (kalip.all { it.containsMatchIn(baslikN[i]) }) 0 else 1 }.take(100).map { liste[it] }
+        return Paket(sonuc, null, emptyList(), vurgu)
+    }
+
+    private fun araSerbest(q: String): Paket {
         val qn = norm(q).trim()
         val sayilar = SAYI.findAll(qn).map { it.value }.toList()
         val kanunlar = mutableSetOf<String>()

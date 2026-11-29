@@ -744,7 +744,7 @@ fun KanunEtiketi(kod: String) {
 fun AramaEkrani(vm: VM) {
     Column(Modifier.fillMaxSize()) {
         UstBar("Ara", "Tüm kanunlarda madde ve kelime")
-        AramaKutusu(vm.aramaMetni, "Örn. kasten öldürme, tazminat, tck 81") { vm.ara(it) }
+        AramaKutusu(vm.aramaMetni, "Örn. kasten öldürme, tck 81, "polise mukavemet"") { vm.ara(it) }
         if (!vm.indeksHazir) Text("Arama hazırlanıyor…", Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         vm.oneri?.let { o ->
             Row(Modifier.fillMaxWidth().clickable { vm.ara(o) }.padding(horizontal = 20.dp, vertical = 6.dp)) {
