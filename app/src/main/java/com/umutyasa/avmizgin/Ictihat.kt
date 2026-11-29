@@ -87,17 +87,43 @@ data class Filtre(
     val aktif get() = daireIds.isNotEmpty() || yilMin != null || yilMax != null || sonucId != null
 }
 
+class Kunye(val esas: Pair<Int, Int>?, val karar: Pair<Int, Int>?, val kalan: String)
+
+/** "3. HD 2020/1234 E. 2021/567 K." gibi künyeyi esas/karar numarasına ayırır; kalan metni arama kelimesi olarak bırakır. */
+fun kunyeAyir(q: String): Kunye {
+    var m = q
+    fun al(re: Regex): Pair<Int, Int>? {
+        val r = re.find(m) ?: return null
+        m = m.removeRange(r.range)
+        return r.groupValues[1].toInt() to r.groupValues[2].toInt()
+    }
+    val karar = al(Regex("""(\d{4})\s*/\s*(\d+)\s*(?:K\b\.?|karar)""", RegexOption.IGNORE_CASE))
+    var esas = al(Regex("""(\d{4})\s*/\s*(\d+)\s*(?:E\b\.?|esas)""", RegexOption.IGNORE_CASE))
+    if (esas == null && karar == null) esas = al(Regex("""^\s*(\d{4})\s*/\s*(\d+)\s*$"""))
+    if (esas == null && karar == null) return Kunye(null, null, q)
+    m = m.replace(Regex("""\d+\.?\s*(?:HD|CD|Hukuk Dairesi|Ceza Dairesi)\b\.?""", RegexOption.IGNORE_CASE), " ")
+        .replace(Regex("""\b(?:Yargıtay|sayılı|esas|karar)\b""", RegexOption.IGNORE_CASE), " ")
+        .replace(",", " ").replace(Regex("\\s+"), " ").trim()
+    return Kunye(esas, karar, m)
+}
+
 suspend fun yargitayListe(yol: String): List<Secenek> = withContext(Dispatchers.IO) {
     val a = org.json.JSONArray(get(TABAN + yol))
     (0 until a.length()).map { val o = a.getJSONObject(it); Secenek(o.getString("id"), o.optString("title").trim()) }
 }
 
-suspend fun yargitayAra(q: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
+suspend fun yargitayAra(qHam: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
     val sb = StringBuilder("$TABAN/api/kararlar?page=$sayfa&size=20")
+    val kn = kunyeAyir(qHam)
+    val q = kn.kalan
     if (q.isNotBlank()) sb.append("&searchText=").append(URLEncoder.encode(q, "UTF-8"))
+    kn.esas?.let { (y, n) -> sb.append("&esasYilMin=$y&esasYilMax=$y&esasSiraMin=$n&esasSiraMax=$n") }
+    kn.karar?.let { (y, n) -> sb.append("&kararYilMin=$y&kararYilMax=$y&kararSiraMin=$n&kararSiraMax=$n") }
     f.daireIds.forEach { sb.append("&daireIds=").append(it) }
-    f.yilMin?.let { sb.append("&kararYilMin=").append(it) }
-    f.yilMax?.let { sb.append("&kararYilMax=").append(it) }
+    if (kn.karar == null) {
+        f.yilMin?.let { sb.append("&kararYilMin=").append(it) }
+        f.yilMax?.let { sb.append("&kararYilMax=").append(it) }
+    }
     f.sonucId?.let { sb.append("&ustKararTuruIds=").append(it) }
     if (f.sira != "relevance") sb.append("&sortOrder=").append(f.sira)
     val j = JSONObject(get(sb.toString()))
@@ -229,7 +255,7 @@ fun IctihatEkrani(vm: VM) {
         }
         OutlinedTextField(
             value = vm.kSorgu, onValueChange = { vm.kSorgu = it }, singleLine = true,
-            placeholder = { Text("Örn. kasten öldürme, kıdem tazminatı") },
+            placeholder = { Text("Kelime veya künye: 2020/1234 E. 2021/567 K.") },
             leadingIcon = { Text("⚖️", fontSize = 18.sp) },
             trailingIcon = { IconButton(onClick = { vm.kararAra(vm.kSorgu) }) { Icon(Icons.Filled.Search, "Ara") } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
