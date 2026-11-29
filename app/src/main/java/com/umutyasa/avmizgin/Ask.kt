@@ -1,6 +1,24 @@
 package com.umutyasa.avmizgin
 
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import java.io.ByteArrayInputStream
+import java.io.File
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.*
@@ -71,22 +89,59 @@ private fun AtanKalp(boyut: Int) {
     Text("❤️", fontSize = boyut.sp, modifier = Modifier.scale(s))
 }
 
+// Fotoğraf yalnızca cihazda (filesDir/mizgin.jpg) tutulur; depoya veya yayına girmez.
+private fun fotoYukle(ctx: Context): ImageBitmap? = try {
+    val f = File(ctx.filesDir, "mizgin.jpg")
+    if (f.exists()) BitmapFactory.decodeFile(f.path)?.asImageBitmap() else null
+} catch (e: Exception) { null }
+
+private fun fotoKaydet(ctx: Context, uri: Uri): Boolean = try {
+    val b = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+    val sinir = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(b, 0, b.size, sinir)
+    var k = 1
+    while (maxOf(sinir.outWidth, sinir.outHeight) / k > 1200) k *= 2
+    var bmp = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = k })!!
+    val yon = android.media.ExifInterface(ByteArrayInputStream(b))
+        .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+    val derece = when (yon) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+    if (derece != 0f) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(derece) }, true)
+    File(ctx.filesDir, "mizgin.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    true
+} catch (e: Exception) { false }
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AcilisEkrani(kapat: () -> Unit) {
+    val ctx = LocalContext.current
     val soz = remember { SOZLER.random() }
+    var foto by remember { mutableStateOf(fotoYukle(ctx)) }
+    val sec = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && fotoKaydet(ctx, uri)) foto = fotoYukle(ctx)
+    }
     androidx.compose.ui.window.Dialog(onDismissRequest = kapat) {
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {
             Column(
                 Modifier.background(Brush.verticalGradient(listOf(Bordo, Pembe))).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AtanKalp(56)
+                val f = foto
+                if (f != null) {
+                    Image(
+                        f, null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(170.dp).clip(CircleShape).border(3.dp, Color.White, CircleShape)
+                            .combinedClickable(onClick = {}, onLongClick = { sec.launch("image/*") }),
+                    )
+                } else AtanKalp(56)
                 Spacer(Modifier.height(12.dp))
                 Text("Mizgin", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
                 Spacer(Modifier.height(12.dp))
                 Text(soz, color = Color.White.copy(alpha = 0.95f), fontSize = 16.sp, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, lineHeight = 24.sp)
                 Spacer(Modifier.height(18.dp))
-                Button(kapat, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordo)) { Text("💕 Teşekkürler") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (f == null) OutlinedButton({ sec.launch("image/*") }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("📷 Fotoğraf") }
+                    Button(kapat, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordo)) { Text("💕 Teşekkürler") }
+                }
             }
         }
     }
