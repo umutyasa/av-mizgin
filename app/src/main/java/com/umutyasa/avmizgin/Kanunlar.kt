@@ -48,6 +48,11 @@ val GRUPLAR = listOf(
     )),
 )
 
+private val TERTIP = mapOf("2004" to 3, "7201" to 3, "213" to 4)
+
+/** Kanunun mevzuat.gov.tr'deki resmî sayfası. */
+fun resmiAdres(k: Kanun) = "https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=${k.no}&MevzuatTur=1&MevzuatTertip=${TERTIP[k.no] ?: 5}"
+
 fun kanunBul(kod: String): Kanun? = GRUPLAR.flatMap { it.kanunlar }.firstOrNull { it.kod == kod }
 fun grupRengi(kod: String): Color = GRUPLAR.firstOrNull { g -> g.kanunlar.any { it.kod == kod } }?.renk ?: Lacivert
 

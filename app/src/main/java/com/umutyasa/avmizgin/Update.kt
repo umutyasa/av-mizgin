@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URL
@@ -15,12 +16,32 @@ private const val REPO = "umutyasa/av-mizgin"
 
 data class Surum(val kod: Int, val url: String)
 
-/** Yeni sürüm varsa döner, yoksa null. */
+/** Yeni sürüm varsa döner, yoksa null. Deneme uygulaması ön sürümlere, asıl uygulama yalnız yayınlanmış sürüme bakar. */
 suspend fun yeniSurumVarMi(): Surum? = withContext(Dispatchers.IO) {
-    val j = JSONObject(URL("https://api.github.com/repos/$REPO/releases/latest").readText())
-    val kod = j.getString("tag_name").removePrefix("v").toInt()
-    val apk = j.getJSONArray("assets").getJSONObject(0).getString("browser_download_url")
-    if (kod > BuildConfig.VERSION_CODE) Surum(kod, apk) else null
+    val s = if (BuildConfig.DENEME) denemeSurumu() else asilSurum()
+    s?.takeIf { it.kod > BuildConfig.VERSION_CODE }
+}
+
+private fun oku(yol: String): String {
+    val c = URL("https://api.github.com/repos/$REPO/$yol").openConnection()
+    c.connectTimeout = 15000
+    c.readTimeout = 30000
+    return c.getInputStream().bufferedReader().use { it.readText() }
+}
+
+private fun asilSurum(): Surum? {
+    val j = JSONObject(oku("releases/latest"))
+    val kod = j.getString("tag_name").removePrefix("v").toIntOrNull() ?: return null
+    return Surum(kod, j.getJSONArray("assets").getJSONObject(0).getString("browser_download_url"))
+}
+
+private fun denemeSurumu(): Surum? {
+    val a = JSONArray(oku("releases?per_page=30"))
+    return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getBoolean("prerelease") }.mapNotNull { j ->
+        val kod = j.getString("tag_name").removePrefix("deneme-").toIntOrNull() ?: return@mapNotNull null
+        val dosyalar = j.getJSONArray("assets")
+        if (dosyalar.length() == 0) null else Surum(kod, dosyalar.getJSONObject(0).getString("browser_download_url"))
+    }.maxByOrNull { it.kod }
 }
 
 suspend fun indirVeKur(c: Context, s: Surum, ilerleme: (Int) -> Unit) {

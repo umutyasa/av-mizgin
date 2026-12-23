@@ -103,7 +103,7 @@ SONUÇ VE İSTEM : Açıklanan nedenlerle kararın BOZULMASINA karar verilmesini
 $IMZA_DAVA
 """),
     Sablon("Ödeme emrine itiraz (icra)", "⏱️", "İİK m.62", false, """
-{MAHKEME} İCRA MÜDÜRLÜĞÜ'NE
+{ICRA} İCRA MÜDÜRLÜĞÜ'NE
 
 DOSYA NO : {ESAS}
 
@@ -198,6 +198,13 @@ $IMZA_DAVA
 
 private val TARIH_TR = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("tr", "TR"))
 
+/** Dosyada "Ankara 5. İcra Müdürlüğü" yazıyorsa yalnız "Ankara 5." kısmını alır; şablon "İCRA MÜDÜRLÜĞÜ"nü kendisi ekliyor. */
+fun icraYeri(mahkeme: String): String {
+    val t = mahkeme.trim()
+    val ek = Regex("\\s*\\bicra( ve iflas)?( mudurlugu| dairesi| mud\\.?| md\\.?)?(['’]?ne)?$").find(norm(t)) ?: return t
+    return t.substring(0, ek.range.first).trim()
+}
+
 fun doldur(s: Sablon, d: Dosya, sifat: Int): String {
     fun v(x: String) = x.ifBlank { "…………………" }
     val ms = if (sifat == 0) "DAVACI" else "DAVALI"
@@ -205,6 +212,7 @@ fun doldur(s: Sablon, d: Dosya, sifat: Int): String {
     return s.govde.trim()
         .replace("{MUVEKKIL}", v(d.muvekkil)).replace("{KARSI}", v(d.karsiTaraf))
         .replace("{MAHKEME}", v(d.mahkeme).uppercase(Locale("tr", "TR")))
+        .replace("{ICRA}", v(icraYeri(d.mahkeme)).uppercase(Locale("tr", "TR")))
         .replace("{ESAS}", v(d.esas)).replace("{KONU}", v(d.konu))
         .replace("{TARIH}", LocalDate.now().format(TARIH_TR))
         .replace("{MS}", ms).replace("{KS}", ks)

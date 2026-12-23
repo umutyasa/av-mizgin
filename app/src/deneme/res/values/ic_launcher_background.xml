@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Deneme uygulaması telefonda turuncu simgeyle ayırt edilir. -->
+    <color name="ic_launcher_background">#C46A1A</color>
+</resources>

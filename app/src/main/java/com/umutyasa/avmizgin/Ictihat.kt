@@ -78,6 +78,9 @@ private fun tarih(s: String): String {
     return if (p.size == 3) "${p[2]}.${p[1]}.${p[0]}" else s
 }
 
+/** Bir sayfada gelen karar sayısı. */
+const val KARAR_SAYFASI = 20
+
 data class Secenek(val id: String, val title: String)
 
 data class Filtre(
@@ -87,33 +90,13 @@ data class Filtre(
     val aktif get() = daireIds.isNotEmpty() || yilMin != null || yilMax != null || sonucId != null
 }
 
-class Kunye(val esas: Pair<Int, Int>?, val karar: Pair<Int, Int>?, val kalan: String)
-
-/** "3. HD 2020/1234 E. 2021/567 K." gibi künyeyi esas/karar numarasına ayırır; kalan metni arama kelimesi olarak bırakır. */
-fun kunyeAyir(q: String): Kunye {
-    var m = q
-    fun al(re: Regex): Pair<Int, Int>? {
-        val r = re.find(m) ?: return null
-        m = m.removeRange(r.range)
-        return r.groupValues[1].toInt() to r.groupValues[2].toInt()
-    }
-    val karar = al(Regex("""(\d{4})\s*/\s*(\d+)\s*(?:K\b\.?|karar)""", RegexOption.IGNORE_CASE))
-    var esas = al(Regex("""(\d{4})\s*/\s*(\d+)\s*(?:E\b\.?|esas)""", RegexOption.IGNORE_CASE))
-    if (esas == null && karar == null) esas = al(Regex("""^\s*(\d{4})\s*/\s*(\d+)\s*$"""))
-    if (esas == null && karar == null) return Kunye(null, null, q)
-    m = m.replace(Regex("""\d+\.?\s*(?:HD|CD|Hukuk Dairesi|Ceza Dairesi)\b\.?""", RegexOption.IGNORE_CASE), " ")
-        .replace(Regex("""\b(?:Yargıtay|sayılı|esas|karar)\b""", RegexOption.IGNORE_CASE), " ")
-        .replace(",", " ").replace(Regex("\\s+"), " ").trim()
-    return Kunye(esas, karar, m)
-}
-
 suspend fun yargitayListe(yol: String): List<Secenek> = withContext(Dispatchers.IO) {
     val a = org.json.JSONArray(get(TABAN + yol))
     (0 until a.length()).map { val o = a.getJSONObject(it); Secenek(o.getString("id"), o.optString("title").trim()) }
 }
 
 suspend fun yargitayAra(qHam: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
-    val sb = StringBuilder("$TABAN/api/kararlar?page=$sayfa&size=20")
+    val sb = StringBuilder("$TABAN/api/kararlar?page=$sayfa&size=$KARAR_SAYFASI")
     val kn = kunyeAyir(qHam.replace('“', '"').replace('”', '"').replace('„', '"').replace("''", "\""))
     val q = kn.kalan
     if (q.isNotBlank()) sb.append("&searchText=").append(URLEncoder.encode(q, "UTF-8"))
@@ -149,19 +132,17 @@ suspend fun yargitayGetir(k: Karar): KararDetay = withContext(Dispatchers.IO) {
 
 fun KararKayit.detay() = KararDetay(id, daire, esas, karar, tarih, mahkeme, sonuc, tur, metin)
 
-private fun temiz(s: String) = s.replace(Regex("<[^>]+>"), "")
-    .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-    .replace("&#39;", "'").replace("&nbsp;", " ")
-
-/** <em>..</em> işaretli parçayı sarı vurgulu metne çevirir. */
-fun emVurgu(html: String): AnnotatedString = buildAnnotatedString {
-    var son = 0
-    for (m in Regex("<em>(.*?)</em>").findAll(html)) {
-        append(temiz(html.substring(son, m.range.first)))
-        withStyle(SpanStyle(background = Color(0xFFFFE066), color = Color.Black)) { append(temiz(m.groupValues[1])) }
-        son = m.range.last + 1
+/** Özet metnindeki sarı işaretleri ([temizSnippet]) görünür vurguya çevirir. */
+fun emVurgu(metin: String): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < metin.length) {
+        val ac = metin.indexOf(VURGU_AC, i).takeIf { it >= 0 } ?: metin.length
+        append(metin.substring(i, ac).replace(VURGU_KAPA.toString(), ""))
+        if (ac == metin.length) break
+        val kapa = metin.indexOf(VURGU_KAPA, ac).takeIf { it >= 0 } ?: metin.length
+        withStyle(SpanStyle(background = Color(0xFFFFE066), color = Color.Black)) { append(metin.substring(ac + 1, kapa).replace(VURGU_AC.toString(), "")) }
+        i = kapa + 1
     }
-    append(temiz(html.substring(son)))
 }
 
 // ---------- İçtihat ekranı ----------
@@ -344,7 +325,7 @@ fun IctihatEkrani(vm: VM) {
                         when {
                             vm.kYukleniyor -> CircularProgressIndicator()
                             vm.kHata != null -> TextButton(onClick = { vm.kararAra(vm.kAranan, true) }) { Text("Hata oluştu, tekrar dene") }
-                            vm.kSonuc.size < minOf(vm.kToplam, 1000) -> FilledTonalButton(onClick = { vm.kararAra(vm.kAranan, true) }) { Text("Daha fazla göster") }
+                            !vm.kBitti -> FilledTonalButton(onClick = { vm.kararAra(vm.kAranan, true) }) { Text("Daha fazla göster") }
                         }
                     }
                 }
@@ -444,9 +425,6 @@ fun KararEkrani(vm: VM) {
     val ctx = LocalContext.current
     val pano = LocalClipboardManager.current
     val kayitli = d != null && vm.kayitlar.collectAsState().value.any { it.id == d.id }
-    val stems = remember(vm.kAranan) {
-        norm(vm.kAranan).split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }.map { kok(it) }
-    }
     val tam = d?.let { "${it.baslik}\n${it.mahkeme} · ${it.tarih}\n\n${it.metin}" } ?: ""
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -485,7 +463,7 @@ fun KararEkrani(vm: VM) {
                         Spacer(Modifier.height(16.dp))
                         d.metin.split("\n").filter { it.isNotBlank() }.forEach { p ->
                             Text(
-                                vurgula(p.trim(), stems), fontSize = 16.sp, lineHeight = 26.sp,
+                                vurgula(p.trim(), vm.acikVurgu), fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
                                 fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
                             )
                             Spacer(Modifier.height(10.dp))
@@ -508,7 +486,7 @@ fun FavoriEkrani(vm: VM) {
     val liste = vm.favoriler.collectAsState().value
     val kayit = vm.kayitlar.collectAsState().value
     Column(Modifier.fillMaxSize()) {
-        UstBar("Favoriler", "${liste.size} madde · ${kayit.size} karar")
+        UstBar("Favoriler", "${liste.size} madde · ${kayit.size} karar", geri = { vm.sekme = 0 })
         if (liste.isEmpty() && kayit.isEmpty()) {
             BosDurum(Icons.Filled.StarBorder, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekle. Kaydedilen kararlar internetsiz de okunur.")
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -551,16 +529,4 @@ fun FavoriEkrani(vm: VM) {
             }
         }
     }
-}
-
-/** Özet metnindeki yarım kalmış HTML parçalarını ve etiketleri temizler. */
-fun temizSnippet(ham: String): String {
-    var t = ham
-    val gt = t.indexOf('>'); val lt = t.indexOf('<')
-    if (gt >= 0 && (lt < 0 || gt < lt)) t = t.substring(gt + 1)
-    t = t.replace(Regex("<[^>]*>"), " ")
-    val son = t.lastIndexOf('<')
-    if (son >= 0 && t.indexOf('>', son) < 0) t = t.substring(0, son)
-    t = Html.fromHtml(t, Html.FROM_HTML_MODE_LEGACY).toString()
-    return t.replace(Regex("\\s+"), " ").trim()
 }

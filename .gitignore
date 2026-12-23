@@ -6,3 +6,9 @@ local.properties
 *.apk
 *.keystore
 !app/dev.keystore
+
+# Sanal telefon test çıktıları
+ekranlar/
+cikti/
+v44.apk
+__pycache__/

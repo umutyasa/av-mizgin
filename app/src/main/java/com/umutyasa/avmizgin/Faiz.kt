@@ -21,39 +21,9 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val TRF = Locale("tr", "TR")
-
-// (başlangıç tarihi, yıllık oran %) — her oran bir sonrakinin başlangıcına kadar geçerlidir.
-private val YASAL_FAIZ = listOf(
-    LocalDate.of(2006, 1, 1) to 9.0,      // 2005/9831 sayılı BKK
-    LocalDate.of(2024, 6, 1) to 24.0,     // 8485 sayılı CK
-    LocalDate.of(2026, 7, 31) to 31.0,    // 7589 sayılı Kanun m.10 (3095 s.K. m.1)
-)
-private val TICARI_TEMERRUT = listOf(      // Mal/hizmet tedarikinde geç ödeme (TTK m.1530), yıllık oran
-    LocalDate.of(2024, 1, 1) to 48.0,
-    LocalDate.of(2025, 1, 1) to 53.25,
-    LocalDate.of(2026, 1, 1) to 43.0,
-)
-
-data class FaizSatir(val bas: LocalDate, val bit: LocalDate, val gun: Long, val oran: Double, val tutar: Double)
-
-fun faizHesapla(ana: Double, bas: LocalDate, bit: LocalDate, tablo: List<Pair<LocalDate, Double>>): List<FaizSatir>? {
-    if (!bit.isAfter(bas)) return emptyList()
-    if (bas.isBefore(tablo.first().first)) return null
-    val liste = mutableListOf<FaizSatir>()
-    for (i in tablo.indices) {
-        val ds = maxOf(bas, tablo[i].first)
-        val de = minOf(bit, tablo.getOrNull(i + 1)?.first ?: bit)
-        if (de.isAfter(ds)) {
-            val g = ChronoUnit.DAYS.between(ds, de)
-            liste += FaizSatir(ds, de, g, tablo[i].second, ana * tablo[i].second / 100.0 * g / 365.0)
-        }
-    }
-    return liste
-}
 
 private fun para2(x: Double) = String.format(TRF, "%,.2f ₺", x)
 
@@ -91,73 +61,102 @@ fun TarihDialog(gun: LocalDate, kapat: () -> Unit, sec: (LocalDate) -> Unit) {
     ) { DatePicker(st) }
 }
 
+private val FAIZ_TURLERI = listOf(YASAL_FAIZ, AVANS_FAIZI, GEC_ODEME_FAIZI)
+
+private fun gunKisa(d: LocalDate) = "${d.dayOfMonth}.${d.monthValue}.${d.year}"
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FaizEkrani() {
+fun FaizEkrani(ilkBas: LocalDate = LocalDate.now().minusMonths(6), ilkBit: LocalDate = LocalDate.now()) {
     var ana by rememberSaveable { mutableStateOf("") }
-    var bas by rememberSaveable { mutableLongStateOf(LocalDate.now().minusMonths(6).toEpochDay()) }
-    var bit by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var bas by rememberSaveable { mutableLongStateOf(ilkBas.toEpochDay()) }
+    var bit by rememberSaveable { mutableLongStateOf(ilkBit.toEpochDay()) }
     var tur by rememberSaveable { mutableIntStateOf(0) }
     var oran by rememberSaveable { mutableStateOf("") }
+    // Oranı henüz uygulamada olmayan dönem için kullanıcının girdiği oran
+    var yeniOran by rememberSaveable(tur) { mutableStateOf("") }
     val b = LocalDate.ofEpochDay(bas); val e = LocalDate.ofEpochDay(bit)
-    val anapara = ana.replace(".", "").replace(",", ".").toDoubleOrNull()
-    val ozelOran = oran.replace(",", ".").toDoubleOrNull()
-    val tablo = when (tur) {
-        0 -> YASAL_FAIZ
-        1 -> TICARI_TEMERRUT
-        else -> ozelOran?.let { listOf(LocalDate.of(1900, 1, 1) to it) }
-    }
-    val satirlar = if (anapara != null && anapara > 0 && tablo != null) faizHesapla(anapara, b, e, tablo) else emptyList()
+    val anapara = tutarAl(ana)
+    val ozel = tur >= FAIZ_TURLERI.size
+    val secilen = if (ozel) oranAl(oran)?.let { ozelFaiz(it) } else FAIZ_TURLERI[tur]
+    val satirlar = if (anapara != null && anapara > 0 && secilen != null) faizHesapla(anapara, b, e, secilen, oranAl(yeniOran)) else emptyList()
+    val oranEksik = !ozel && e.isAfter(ORAN_SONU.plusDays(1))
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Basit faiz hesabı", fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
         OutlinedTextField(
-            ana, { ana = it.filter { c -> c.isDigit() || c == ',' }.take(15) }, Modifier.fillMaxWidth(),
+            ana, { ana = tutarFiltre(it) }, Modifier.fillMaxWidth(),
             label = { Text("Anapara (₺)") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = ana.isNotBlank() && anapara == null,
+            supportingText = { TutarIpucu(ana) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
         TarihSec("Başlangıç", b) { bas = it.toEpochDay() }
         TarihSec("Bitiş", e) { bit = it.toEpochDay() }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(tur == 0, { tur = 0 }, { Text("Yasal faiz") })
-            FilterChip(tur == 1, { tur = 1 }, { Text("Ticari temerrüt") })
-            FilterChip(tur == 2, { tur = 2 }, { Text("Özel oran") })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FAIZ_TURLERI.forEachIndexed { i, t -> FilterChip(tur == i, { tur = i }, { Text(t.ad) }) }
+            FilterChip(ozel, { tur = FAIZ_TURLERI.size }, { Text("Özel oran") })
         }
-        if (tur == 2) OutlinedTextField(
-            oran, { oran = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(6) }, Modifier.fillMaxWidth(),
-            label = { Text("Yıllık oran (%)") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
+        if (ozel) OranAlani("Yıllık oran (%)", oran) { oran = it }
         Text(
-            when (tur) {
-                0 -> "Yasal faiz (3095 s.K.): 2006–31.5.2024 %9, 1.6.2024–30.7.2026 %24, 31.7.2026'dan itibaren %31. Dönem geçişlerinde oran otomatik bölünür."
-                1 -> "Mal ve hizmet tedarikinde geç ödeme temerrüt faizi (TTK m.1530): 2024 %48, 2025 %53,25, 2026 %43. 1.1.2024 öncesi desteklenmiyor."
-                else -> "Dönem içinde oran değiştiyse hesabı dönemlere bölerek ayrı ayrı yapın."
-            },
+            if (ozel) "Dönem içinde oran değiştiyse hesabı dönemlere bölerek ayrı ayrı yapın." else FAIZ_TURLERI[tur].aciklama,
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (oranEksik) Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("⚠️ ${gunKisa(ORAN_SONU.plusDays(1))} sonrasının oranı uygulamada yok", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+                Text(
+                    "Yeni oran girilmezse o günler hesaba katılmaz. Güncel oranı Merkez Bankası ya da Resmî Gazete'den doğrulayıp yazın.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                OranAlani("Yeni yıllık oran (%)", yeniOran) { yeniOran = it }
+            }
+        }
 
         if (satirlar == null) {
             Text("Bu tür için seçilen başlangıç tarihi desteklenen oran tablosundan önce.", color = MaterialTheme.colorScheme.error)
         } else if (satirlar.isNotEmpty()) {
             val faiz = satirlar.sumOf { it.tutar }
+            val eksik = satirlar.any { it.oran == null }
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Lacivert)) {
                 Column(Modifier.padding(18.dp)) {
-                    Text("İŞLEMİŞ FAİZ", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (eksik) "İŞLEMİŞ FAİZ (EKSİK)" else "İŞLEMİŞ FAİZ", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(para2(faiz), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
                     Text("Anapara + faiz: ${para2(anapara!! + faiz)}", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
                     Spacer(Modifier.height(10.dp))
                     satirlar.forEach {
                         Text(
-                            "• ${it.bas.dayOfMonth}.${it.bas.monthValue}.${it.bas.year} – ${it.bit.dayOfMonth}.${it.bit.monthValue}.${it.bit.year}: ${it.gun} gün, %${String.format(TRF, "%.2f", it.oran)} → ${para2(it.tutar)}",
-                            color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp),
+                            "• ${gunKisa(it.bas)} – ${gunKisa(it.bit)}: ${it.gun} gün, " +
+                                (it.oran?.let { o -> "%${String.format(TRF, "%.2f", o)} → ${para2(it.tutar)}" } ?: "oran bilinmiyor, hesaba katılmadı"),
+                            color = if (it.oran == null) Color(0xFFFFB4A9) else Color.White.copy(alpha = 0.85f),
+                            fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp),
                         )
                     }
                 }
             }
         }
         Text(
-            "Hesap, yıllık oran × gün sayısı ÷ 365 formülüyle basit faizdir. Oranlar değişebilir; dava ve takip öncesi güncel oranı resmî kaynaktan (Resmî Gazete, TCMB) doğrulayın.",
+            "Hesap, yıllık oran × gün sayısı ÷ 365 formülüyle basit faizdir. Uygulamadaki oranlar ${gunKisa(ORAN_SONU)} tarihine kadar geçerlidir; dava ve takip öncesi güncel oranı resmî kaynaktan (Resmî Gazete, TCMB) doğrulayın.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private fun oranAl(s: String): Double? = s.replace(",", ".").toDoubleOrNull()?.takeIf { it > 0 && it < 1000 }
+
+@Composable
+private fun OranAlani(etiket: String, deger: String, degis: (String) -> Unit) {
+    OutlinedTextField(
+        deger, { degis(it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(6)) }, Modifier.fillMaxWidth(),
+        label = { Text(etiket) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
+}
+
+/** Tutar alanının altında nasıl okunduğunu gösterir; yanlış okunan tutar kaydedilmeden fark edilir. */
+@Composable
+fun TutarIpucu(yazilan: String) {
+    if (yazilan.isBlank()) return
+    val t = tutarAl(yazilan)
+    Text(if (t != null) "= ${tutarYaz(t)}" else "Tutar anlaşılamadı. Örnek: 1500,50")
 }

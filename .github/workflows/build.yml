@@ -1,23 +1,90 @@
 name: Build APK
+# Her dalda: hesap testleri, kanun verisi denetimi, derleme ve sanal telefon testleri.
+# main dalı: testler geçerse "Av.Mizgin Deneme" ön sürüm olarak yayınlanır; asıl uygulama bunu görmez.
+# yayin dalı: testler geçerse asıl sürüm yayınlanır ve telefonlarda güncelleme kartı çıkar.
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/yayin' }}
 jobs:
-  build:
+  derle:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: python3 tools/mevzuat_denetle.py
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
-      - run: gradle assembleDebug --no-daemon
-      - name: Sürüm yayınla
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: gradle testDenemeDebugUnitTest assembleAsilDebug assembleDenemeDebug assembleDenemeDebugAndroidTest --no-daemon
+      - name: Dosyaları topla
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk av-mizgin.apk
-          gh release create "v${{ github.run_number }}" av-mizgin.apk --title "v${{ github.run_number }}" --notes "Otomatik sürüm"
+          mkdir cikti
+          cp app/build/outputs/apk/asil/debug/app-asil-debug.apk cikti/av-mizgin.apk
+          cp app/build/outputs/apk/deneme/debug/app-deneme-debug.apk cikti/av-mizgin-deneme.apk
+          cp app/build/outputs/apk/androidTest/deneme/debug/app-deneme-debug-androidTest.apk cikti/test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: cikti, retention-days: 14 }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: test-raporu, path: app/build/reports/tests, retention-days: 7 }
+
+  ekran:
+    needs: derle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 26, target: default, arch: x86 }
+          - { api: 33, target: google_apis, arch: x86_64 }
+          - { api: 36, target: google_apis, arch: x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: cikti }
+      - name: Sürüm 44'ü indir
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download v44 -p av-mizgin.apk -O v44.apk
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: pixel_4
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/test/hepsi.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "ekranlar-${{ matrix.api }}", path: ekranlar, retention-days: 14 }
+
+  yayin:
+    needs: [derle, ekran]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/yayin'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: cikti }
+      - name: Deneme sürümü (ön sürüm)
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "deneme-${{ github.run_number }}" cikti/av-mizgin-deneme.apk --prerelease --target "$GITHUB_SHA" --title "Deneme ${{ github.run_number }}" --notes "Deneme sürümü. Asıl uygulamanın yanına ayrı kurulur."
+      - name: Asıl sürüm
+        # Etiket "v<sayı>" kalmalı ve tek dosya olmalı: telefondaki sürüm 44 etiketi sayı olarak okuyup ilk dosyayı kuruyor.
+        if: github.ref == 'refs/heads/yayin'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v${{ github.run_number }}" cikti/av-mizgin.apk --latest --target "$GITHUB_SHA" --title "v${{ github.run_number }}" --notes-file SURUM_NOTU.md

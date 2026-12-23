@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Sürüm 44'ü kurar, örnek kayıtlarla doldurur, yeni asıl sürümü üzerine kurar ve hiçbir kaydın kaybolmadığını denetler.
+kullanım: yukseltme.py <v44.apk> <asil.apk>   (açık bir sanal telefon gerekir)"""
+import hashlib, os, re, sqlite3, subprocess, sys, tempfile, time
+
+PKG = "com.umutyasa.avmizgin"
+VERI = f"/data/data/{PKG}"
+DB = "mevzuat2.db"
+TABLOLAR = ["dosya", "durusma", "tahsilat", "masraf", "belge", "madde_not", "favori", "karar_kayit"]
+T = tempfile.mkdtemp()
+
+
+def sh(*a, kontrol=True):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True)
+    if kontrol and r.returncode:
+        sys.exit(f"adb {' '.join(a)}\n{r.stdout}{r.stderr}")
+    return r.stdout.replace("\r", "")
+
+
+def bekle_yuklensin(surum):
+    for _ in range(100):
+        if f'name="surum" value="{surum}"' in sh("shell", "cat", f"{VERI}/shared_prefs/veri.xml", kontrol=False):
+            return
+        time.sleep(3)
+    sys.exit("Kanun verisi yüklenmedi:\n" + sh("logcat", "-d", "-b", "crash"))
+
+
+def ac():
+    sh("shell", "am", "start", "-W", "-n", f"{PKG}/com.umutyasa.avmizgin.MainActivity")
+
+
+def db_cek():
+    for f in os.listdir(T):
+        if f.startswith(DB):
+            os.remove(os.path.join(T, f))
+    for ek in ("", "-wal", "-shm"):
+        sh("pull", f"{VERI}/databases/{DB}{ek}", T, kontrol=False)
+    return sqlite3.connect(os.path.join(T, DB))
+
+
+def dokum(c):
+    return {t: sorted(map(repr, c.execute(f"SELECT * FROM {t}"))) for t in TABLOLAR}
+
+
+sh("root"); time.sleep(3); sh("wait-for-device")
+sh("uninstall", PKG, kontrol=False)
+print(sh("install", sys.argv[1]).strip())
+ac(); bekle_yuklensin(44); time.sleep(2)
+sh("shell", "am", "force-stop", PKG)
+
+sahip = sh("shell", "stat", "-c", "%U:%G", VERI).strip()
+gun = 86_400_000
+simdi = int(time.time() * 1000)
+c = db_cek()
+c.executescript(f"""
+INSERT INTO dosya(id,muvekkil,karsiTaraf,mahkeme,esas,konu,ucret,kapali,notlar,eklenme) VALUES
+ (1,'Ayşe Yılmaz','Örnek Ltd.','Ankara 5. İş Mahkemesi','2026/12','İşe iade',45000.5,0,'not ''tırnaklı''',{simdi - 9 * gun}),
+ (2,'Mehmet Demir','','İzmir 2. Aile Mahkemesi','2026/77','',30000,0,'',{simdi - 5 * gun}),
+ (7,'Kapalı Dosya','','','','',0,1,'',{simdi - 90 * gun});
+INSERT INTO durusma(id,dosyaId,zaman,aciklama) VALUES (1,1,{simdi + 12 * gun},'Tanık'),(2,2,{simdi + 30 * gun},''),(3,7,{simdi + 15 * gun},'kapalı dosyada'),(4,1,{simdi - 40 * gun},'geçmiş');
+INSERT INTO tahsilat(id,dosyaId,tutar,zaman,aciklama) VALUES (1,1,12500.75,{simdi - 3 * gun},'1. taksit'),(2,2,30000,{simdi - 2 * gun},''),(3,1,0.1,{simdi},'');
+INSERT INTO masraf(id,dosyaId,tutar,zaman,aciklama) VALUES (1,1,1850,{simdi - gun},'harç');
+INSERT INTO belge(id,dosyaId,ad,dosyaAdi,zaman) VALUES (1,1,'Vekâletname.pdf','1_vek.pdf',{simdi - gun});
+INSERT INTO madde_not(kod,no,metin,renk,guncelleme) VALUES ('TMK','166','Kusur',1,{simdi}),('TTK','608','eksikti',2,{simdi}),('SGK','Geçici 6','boştu',0,{simdi});
+INSERT INTO favori(kod,no,baslik,eklenme) VALUES ('TCK','81','Kasten öldürme',{simdi}),('TBK','522','Ücretin belirlenmesi',{simdi});
+INSERT INTO karar_kayit(id,daire,esas,karar,tarih,mahkeme,sonuc,tur,metin,eklenme) VALUES ('k1','12. Hukuk Dairesi','2024/1','2025/2','01.02.2025','Ankara','ONAMA','İtiraz','{"Uzun karar metni. " * 4000}',{simdi});
+""")
+c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); once = dokum(c); c.close()
+sh("shell", "rm", "-f", f"{VERI}/databases/{DB}-wal", f"{VERI}/databases/{DB}-shm")
+sh("push", os.path.join(T, DB), f"{VERI}/databases/{DB}")
+
+belge = os.path.join(T, "vek"); open(belge, "wb").write(os.urandom(300_000)); ozet = hashlib.md5(open(belge, "rb").read()).hexdigest()
+sh("shell", "mkdir", "-p", f"{VERI}/files/belgeler"); sh("push", belge, f"{VERI}/files/belgeler/1_vek.pdf")
+
+# Sürüm 44 biçiminde üç hatırlatma: bir süre, bir açık dosyanın duruşması, bir kapalı dosyanın duruşması.
+def eski(gun_sonra, kod, metin):
+    return "<string>" + "&#1;".join(map(str, (simdi + gun_sonra * gun, kod, metin, "eski tarih"))) + "</string>"
+
+
+hx = os.path.join(T, "hatirlatma.xml")
+open(hx, "w", encoding="utf-8").write(
+    "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<set name=\"liste\">"
+    + eski(10, 101, "Yarın son gün: İstinaf başvurusu") + eski(11, 102, "Yarın duruşma: Ayşe Yılmaz") + eski(14, 103, "Yarın duruşma: Kapalı Dosya")
+    + "</set>\n</map>\n"
+)
+sh("push", hx, f"{VERI}/shared_prefs/hatirlatma.xml")
+sh("shell", "chown", "-R", sahip, f"{VERI}/databases", f"{VERI}/files", f"{VERI}/shared_prefs")
+sh("shell", "restorecon", "-R", VERI, kontrol=False)
+
+# Sürüm 44 doldurulmuş veritabanıyla açılabiliyor mu?
+ac(); time.sleep(8)
+if not sh("shell", "pidof", PKG, kontrol=False).strip():
+    sys.exit("Sürüm 44 örnek kayıtlarla açılmadı:\n" + sh("logcat", "-d", "-b", "crash"))
+sh("shell", "am", "force-stop", PKG)
+
+surum = re.search(r"versionCode='(\d+)'", subprocess.run([sorted(__import__("glob").glob(os.environ["ANDROID_HOME"] + "/build-tools/*/aapt2"))[-1], "dump", "badging", sys.argv[2]], capture_output=True, text=True).stdout).group(1)
+print("yeni sürüm:", surum, sh("install", "-r", sys.argv[2]).strip())
+ac(); bekle_yuklensin(surum); time.sleep(3)
+kurulu = sh("shell", "cat", f"{VERI}/shared_prefs/hatirlatma.xml", kontrol=False)
+alarm = sh("shell", "dumpsys", "alarm")
+sh("shell", "am", "force-stop", PKG)
+c = db_cek(); sonra = dokum(c)
+maddeler = c.execute("SELECT COUNT(*) FROM madde").fetchone()[0]
+
+hata = []
+for t in TABLOLAR:
+    if once[t] != sonra[t]:
+        hata.append(f"{t} değişti:\n önce {once[t]}\n sonra {sonra[t]}")
+if maddeler != 6664:
+    hata.append(f"madde sayısı {maddeler}")
+if sh("shell", "md5sum", f"{VERI}/files/belgeler/1_vek.pdf").split()[0] != ozet:
+    hata.append("belge dosyası değişti")
+if "durusma:1" not in kurulu or "durusma:2" not in kurulu:
+    hata.append("açık dosyaların duruşma hatırlatması kurulmadı:\n" + kurulu)
+if "son gün: İstinaf başvurusu" not in kurulu:
+    hata.append("sürüm 44'te kurulan süre hatırlatması kayboldu:\n" + kurulu)
+if "Kapalı Dosya" in kurulu or "durusma:3" in kurulu or "durusma:4" in kurulu:
+    hata.append("kapalı dosyaya ya da geçmiş duruşmaya hatırlatma kuruldu:\n" + kurulu)
+if alarm.count(f"{PKG}/.HatirlatAlici") + alarm.count(f"{PKG}/com.umutyasa.avmizgin.HatirlatAlici") < 2:
+    hata.append("alarm kurulmadı")
+cokme = sh("logcat", "-d", "-b", "crash")
+if PKG in cokme:
+    hata.append("çökme kaydı var:\n" + cokme[-3000:])
+if hata:
+    sys.exit("YÜKSELTME BAŞARISIZ\n" + "\n".join(hata))
+print("Yükseltme tamam:", {t: len(v) for t, v in sonra.items()}, "madde", maddeler)

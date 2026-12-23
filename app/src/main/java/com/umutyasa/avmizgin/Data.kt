@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
 @Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
@@ -77,6 +79,11 @@ interface DosyaDao {
     @Query("DELETE FROM dosya WHERE id = :id") suspend fun dosyaSil(id: Long)
     @Query("DELETE FROM durusma WHERE dosyaId = :id") suspend fun dosyaDurusmaSil(id: Long)
     @Query("DELETE FROM tahsilat WHERE dosyaId = :id") suspend fun dosyaTahsilatSil(id: Long)
+    @Query("SELECT * FROM madde_not WHERE kod = :kod AND no = :no") suspend fun not(kod: String, no: String): MaddeNot?
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM dosya) + (SELECT COUNT(*) FROM durusma) + (SELECT COUNT(*) FROM tahsilat) + " +
+            "(SELECT COUNT(*) FROM masraf) + (SELECT COUNT(*) FROM belge)"
+    ) suspend fun dosyaKaydiSayisi(): Int
 }
 
 data class KanunSayi(val kod: String, val sayi: Int)
@@ -162,15 +169,17 @@ abstract class AppDb : RoomDatabase() {
     companion object {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
+            // Geçiş adımı eksikse kayıtları silme, hata ver: sürüm artırılınca yeni Migration mutlaka eklenmeli.
             inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .addMigrations(M2_3, M3_4, M4_5, M5_6).fallbackToDestructiveMigration().build().also { inst = it }
+                .addMigrations(M2_3, M3_4, M4_5, M5_6).build().also { inst = it }
         }
     }
 }
 
-suspend fun ilkYukleme(c: Context, dao: MaddeDao) {
+/** Kanun metinlerini ilk açılışta ve her sürüm değişiminde yükler. 5 MB veri okunduğu için arka planda çalışır. */
+suspend fun ilkYukleme(c: Context, dao: MaddeDao) = withContext(Dispatchers.IO) {
     val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
-    if (dao.sayi() > 0 && pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return
+    if (dao.sayi() > 0 && pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return@withContext
     dao.sil()
     val json = c.assets.open("mevzuat.json").bufferedReader().readText()
     val arr = JSONArray(json)

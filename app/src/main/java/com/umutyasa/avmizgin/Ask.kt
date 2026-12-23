@@ -42,7 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Test amaçlı geçici bölüm. Kaldırmak için: bu dosyayı sil, MainActivity'deki "ask/acilis" satırlarını çıkar.
 val SOZLER = listOf(
@@ -115,9 +118,12 @@ private fun fotoKaydet(ctx: Context, uri: Uri): Boolean = try {
 fun AcilisEkrani(kapat: () -> Unit) {
     val ctx = LocalContext.current
     val soz = remember { SOZLER.random() }
-    var foto by remember { mutableStateOf(fotoYukle(ctx)) }
+    // Fotoğraf arka planda okunur; açılış beklemez.
+    var foto by remember { mutableStateOf<ImageBitmap?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { foto = withContext(Dispatchers.IO) { fotoYukle(ctx) } }
     val sec = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null && fotoKaydet(ctx, uri)) foto = fotoYukle(ctx)
+        if (uri != null) scope.launch { foto = withContext(Dispatchers.IO) { if (fotoKaydet(ctx, uri)) fotoYukle(ctx) else foto } }
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = kapat) {
         Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.Transparent)) {

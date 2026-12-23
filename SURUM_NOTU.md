@@ -1,0 +1,6 @@
+- Süre: dava türüne göre adli tatil. Ceza işlerinde 3 gün, HMK 103 işlerinde uzama yok.
+- Faiz: avans faizi eklendi. Oranı bilinmeyen dönem eski oranla hesaplanmıyor.
+- Boş ve kesik 18 maddenin metni tamamlandı.
+- Hatırlatma: bildirim kapalıysa söylüyor, silinen duruşmanın bildirimi gelmiyor, kurulu olanlar listeleniyor.
+- Kuruşlu tutar girilebiliyor. Silmeden önce soruyor, silineni geri alabiliyorsunuz.
+- İçtihat: künye yazımları, sarı işaretleme ve filtre düzeltildi.
