@@ -684,11 +684,11 @@ fun KanunEkrani(vm: VM) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            m.baslik.ifBlank { "Madde ${m.maddeNo}" }, fontWeight = FontWeight.Medium,
+                            m.baslik.ifBlank { maddeEtiket(m.maddeNo) }, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            m.metin, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            m.metin.ifBlank { "⚠️ Metni eksik" }, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -914,7 +914,7 @@ fun AramaEkrani(vm: VM) {
                             }
                             if (m.baslik.isNotBlank()) Text(vurgula(m.baslik, vm.vurgu), Modifier.padding(top = 4.dp), fontWeight = FontWeight.Medium)
                             Text(
-                                vurgula(parca(m.metin, vm.vurgu), vm.vurgu), Modifier.padding(top = 4.dp), fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                                vurgula(parca(m.metin, vm.vurgu).ifBlank { "⚠️ Metni eksik" }, vm.vurgu), Modifier.padding(top = 4.dp), fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

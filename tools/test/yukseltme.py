@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sürüm 44'ü kurar, örnek kayıtlarla doldurur, yeni asıl sürümü üzerine kurar ve hiçbir kaydın kaybolmadığını denetler.
 kullanım: yukseltme.py <v44.apk> <asil.apk>   (açık bir sanal telefon gerekir)"""
-import hashlib, os, re, sqlite3, subprocess, sys, tempfile, time
+import hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time
 
 PKG = "com.umutyasa.avmizgin"
 VERI = f"/data/data/{PKG}"
@@ -74,19 +74,21 @@ belge = os.path.join(T, "vek"); open(belge, "wb").write(os.urandom(300_000)); oz
 sh("shell", "mkdir", "-p", f"{VERI}/files/belgeler"); sh("push", belge, f"{VERI}/files/belgeler/1_vek.pdf")
 
 # Sürüm 44 biçiminde üç hatırlatma: bir süre, bir açık dosyanın duruşması, bir kapalı dosyanın duruşması.
-def eski(gun_sonra, kod, metin):
-    return "<string>" + "&#1;".join(map(str, (simdi + gun_sonra * gun, kod, metin, "eski tarih"))) + "</string>"
+def hatirlatma_yaz(*kayitlar):
+    hx = os.path.join(T, "hatirlatma.xml")
+    satir = "".join("<string>" + "&#1;".join(map(str, (ms, kod, metin, "eski tarih"))) + "</string>" for ms, kod, metin in kayitlar)
+    open(hx, "w", encoding="utf-8").write(
+        f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<set name=\"liste\">{satir}</set>\n</map>\n")
+    sh("push", hx, f"{VERI}/shared_prefs/hatirlatma.xml")
+    sh("shell", "chown", "-R", sahip, f"{VERI}/databases", f"{VERI}/files", f"{VERI}/shared_prefs")
+    sh("shell", "restorecon", "-R", VERI, kontrol=False)
 
 
-hx = os.path.join(T, "hatirlatma.xml")
-open(hx, "w", encoding="utf-8").write(
-    "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<set name=\"liste\">"
-    + eski(10, 101, "Yarın son gün: İstinaf başvurusu") + eski(11, 102, "Yarın duruşma: Ayşe Yılmaz") + eski(14, 103, "Yarın duruşma: Kapalı Dosya")
-    + "</set>\n</map>\n"
+hatirlatma_yaz(
+    (simdi + 10 * gun, 101, "Yarın son gün: İstinaf başvurusu"),
+    (simdi + 11 * gun, 102, "Yarın duruşma: Ayşe Yılmaz"),
+    (simdi + 14 * gun, 103, "Yarın duruşma: Kapalı Dosya"),
 )
-sh("push", hx, f"{VERI}/shared_prefs/hatirlatma.xml")
-sh("shell", "chown", "-R", sahip, f"{VERI}/databases", f"{VERI}/files", f"{VERI}/shared_prefs")
-sh("shell", "restorecon", "-R", VERI, kontrol=False)
 
 # Sürüm 44 doldurulmuş veritabanıyla açılabiliyor mu?
 ac(); time.sleep(8)
@@ -107,8 +109,9 @@ hata = []
 for t in TABLOLAR:
     if once[t] != sonra[t]:
         hata.append(f"{t} değişti:\n önce {once[t]}\n sonra {sonra[t]}")
-if maddeler != 6664:
-    hata.append(f"madde sayısı {maddeler}")
+beklenen = sum(len(k["maddeler"]) for k in json.load(open("app/src/main/assets/mevzuat.json", encoding="utf-8")))
+if maddeler != beklenen:
+    hata.append(f"madde sayısı {maddeler}, beklenen {beklenen}")
 if sh("shell", "md5sum", f"{VERI}/files/belgeler/1_vek.pdf").split()[0] != ozet:
     hata.append("belge dosyası değişti")
 if "durusma:1" not in kurulu or "durusma:2" not in kurulu:
@@ -125,3 +128,16 @@ if PKG in cokme:
 if hata:
     sys.exit("YÜKSELTME BAŞARISIZ\n" + "\n".join(hata))
 print("Yükseltme tamam:", {t: len(v) for t, v in sonra.items()}, "madde", maddeler)
+
+# Telefon yeniden başladı, uygulama hiç açılmadı: hatırlatma yine de gelmeli.
+if int(sh("shell", "getprop", "ro.build.version.sdk")) >= 33:
+    sh("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+sh("shell", "am", "force-stop", PKG)
+hatirlatma_yaz((int(sh("shell", "date", "+%s")) * 1000 + 75_000, 101, "Yarın son gün: Hatırlatma denemesi"))
+sh("shell", "am", "broadcast", "-a", "android.intent.action.BOOT_COMPLETED", "-f", "32", "-n", f"{PKG}/com.umutyasa.avmizgin.BootAlici")
+bas = time.time()
+while "Hatırlatma denemesi" not in sh("shell", "dumpsys", "notification", "--noredact"):
+    if time.time() - bas > 360:
+        sys.exit("HATIRLATMA GELMEDİ\n" + "\n".join(x for x in sh("shell", "dumpsys", "alarm").split("\n") if PKG in x)[:3000])
+    time.sleep(5)
+print(f"Hatırlatma geldi: {time.time() - bas:.0f} saniye (75 saniye sonrasına kurulmuştu), uygulama açılmadan")

@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -31,7 +32,11 @@ private fun para2(x: Double) = String.format(TRF, "%,.2f ₺", x)
 fun SureAraclari(vm: VM) {
     var mod by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = mod, containerColor = Lacivert, contentColor = Color.White) {
+        TabRow(
+            selectedTabIndex = mod, containerColor = Lacivert, contentColor = Color.White,
+            // Varsayılan çizgi açık temada lacivert: zeminde kayboluyor, öteki sekme seçili görünüyordu.
+            indicator = { yer -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(yer[mod]), color = Altin) },
+        ) {
             Tab(mod == 0, { mod = 0 }, text = { Text("Süre hesabı") })
             Tab(mod == 1, { mod = 1 }, text = { Text("Faiz hesabı") })
         }

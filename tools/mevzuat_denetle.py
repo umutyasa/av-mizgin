@@ -11,7 +11,7 @@ BILINEN = os.path.join(K, "mevzuat_bilinen_hatalar.json")
 KANUNLAR = os.path.join(K, "..", "app/src/main/java/com/umutyasa/avmizgin/Kanunlar.kt")
 
 data = json.load(open(VERI, encoding="utf-8"))
-bos, noktasiz, sayi = [], [], {}
+bos, noktasiz, kirinti, sayi = [], [], [], {}
 gorulen = Counter()
 for k in data:
     sayi[k["kod"]] = len(k["maddeler"])
@@ -23,6 +23,8 @@ for k in data:
         metin = m["metin"].strip()
         if not metin:
             bos.append(ad)
+        elif re.match(r"(Geçici|Ek) Madde\b", metin):
+            kirinti.append(ad)
         elif not re.search(r'[.;:)\]”"\'’…!?]\s*$', metin):
             noktasiz.append(ad)
 durum = {"kayit_sayisi": sayi, "bos": bos, "sonu_noktasiz": noktasiz, "tekrar": sorted(a for a, n in gorulen.items() if n > 1)}
@@ -41,6 +43,8 @@ for kod, n in eski["kayit_sayisi"].items():
         hata.append(f"{kod}: {n} kayıt vardı, {sayi.get(kod, 0)} kaldı")
 # Ana maddelerde boş metin hiç kabul edilmez.
 hata += [f"boş ana madde: {a}" for a in bos if not re.search(r" (Geçici|Ek|GEÇİCİ|EK) ", a)]
+# Değişiklik tablosundan madde sanılan satır da kabul edilmez (mevzuat_yama.py ayıklar).
+hata += [f"tablo kırıntısı: {a}" for a in kirinti]
 # Uygulamadaki kanun listesiyle veri aynı kanunları içermeli.
 listede = set(re.findall(r'Kanun\("([A-Z]+)"', open(KANUNLAR, encoding="utf-8").read()))
 hata += [f"uygulama listesinde var, veride yok: {k}" for k in listede - set(sayi)]

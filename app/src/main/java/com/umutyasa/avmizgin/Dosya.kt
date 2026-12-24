@@ -244,7 +244,8 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
             IconButton({ silDlg = true }) { Icon(Icons.Filled.Delete, "Sil", tint = Color(0xFFFFB4A9)) }
         }
 
-        Card(
+        if (listOf(d.karsiTaraf, d.mahkeme, d.esas, d.konu, d.notlar).all { it.isBlank() }) Spacer(Modifier.height(16.dp))
+        else Card(
             Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
@@ -268,7 +269,7 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
                     if (d.ucret + masrafToplam <= 0) "Ücret girilmedi" else if (kalan > 0) para(kalan) else "Tamamı ödendi",
                     color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif,
                 )
-                if (d.ucret + masrafToplam > 0) Text("Ücret ${para(d.ucret)} · Masraf ${para(masrafToplam)} · Tahsil ${para(toplam)}", color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+                if (d.ucret + masrafToplam > 0) Text("Ücret ${para(d.ucret)} · Masraf ${para(masrafToplam)} · Tahsil ${para(toplam)}".replace(" ₺", "\u00A0₺"), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             }
         }
         BaslikSatir("Ödemeler") { odemeDlg = true }

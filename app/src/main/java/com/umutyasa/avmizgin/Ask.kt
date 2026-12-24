@@ -144,9 +144,10 @@ fun AcilisEkrani(kapat: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(soz, color = Color.White.copy(alpha = 0.95f), fontSize = 16.sp, fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, lineHeight = 24.sp)
                 Spacer(Modifier.height(18.dp))
+                val dar = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (f == null) OutlinedButton({ sec.launch("image/*") }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) { Text("📷 Fotoğraf") }
-                    Button(kapat, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordo)) { Text("💕 Teşekkürler") }
+                    if (f == null) OutlinedButton({ sec.launch("image/*") }, colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White), contentPadding = dar) { Text("📷 Fotoğraf", maxLines = 1) }
+                    Button(kapat, colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordo), contentPadding = dar) { Text("💕 Teşekkürler", maxLines = 1) }
                 }
             }
         }

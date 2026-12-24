@@ -61,7 +61,7 @@ class EkranTesti {
         r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java] }
         assertTrue("açılış penceresi görünmeli", vm.acilis)
         r.runOnUiThread { vm.acilis = false; vm.sekme = 0 }
-        // İlk açılışta 6.664 madde yüklenir; yavaş sanal telefonda dakikalar sürebilir.
+        // İlk açılışta bütün kanunlar yüklenir; yavaş sanal telefonda dakikalar sürebilir.
         r.waitUntil(300_000) { vm.indeksHazir || vm.hata != null }
         assertEquals(null, vm.hata)
     }
