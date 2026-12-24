@@ -248,7 +248,7 @@ class EkranTesti {
         assertTrue("özette etiket kaldı", liste.none { '<' in it.snippet })
         val k = liste.first()
         val (kunyeyle, _) = runBlocking { yargitayAra("${k.daire} ${k.esas} E. ${k.karar} K.", 0, Filtre()) }
-        assertTrue("${k.baslik} künyesiyle bulunamadı", kunyeyle.any { it.id == k.id })
+        assertTrue("${k.daire} ${k.esas} E. künyesiyle bulunamadı", kunyeyle.any { it.id == k.id })
 
         ui { vm.sekme = 2; vm.kSorgu = soru; vm.kararAra(soru) }
         r.waitUntil(40_000) { vm.kSonuc.isNotEmpty() || vm.kHata != null }
