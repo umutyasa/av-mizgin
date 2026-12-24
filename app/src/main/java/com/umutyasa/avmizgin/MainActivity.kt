@@ -50,6 +50,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -89,20 +90,22 @@ class VM(app: Application) : AndroidViewModel(app) {
         if (metin.isBlank() && renk == 0) ddao.notSil(kod, no)
         else ddao.notKaydet(MaddeNot(kod, no, metin.trim(), renk, System.currentTimeMillis()))
     }
+    /** Kayıtlar ekrandaki listeden değil veritabanından okunur: dosya seçici açıkken uygulama kapanırsa liste henüz boştur. */
     fun yedekYaz(uri: android.net.Uri) = viewModelScope.launch {
         bildirim = "Yedek hazırlanıyor…"
         bildirim = try {
             withContext(Dispatchers.IO) {
                 val o = org.json.JSONObject().put("surum", 1)
-                o.put("dosya", org.json.JSONArray().also { a -> dosyalar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme).put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)) } })
-                o.put("durusma", org.json.JSONArray().also { a -> durusmalar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
-                o.put("tahsilat", org.json.JSONArray().also { a -> tahsilatlar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
-                o.put("masraf", org.json.JSONArray().also { a -> masraflar.value.forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
-                o.put("notlar", org.json.JSONArray().also { a -> notlar.value.forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("metin", it.metin).put("renk", it.renk).put("guncelleme", it.guncelleme)) } })
-                o.put("favori", org.json.JSONArray().also { a -> favoriler.value.forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("baslik", it.baslik).put("eklenme", it.eklenme)) } })
-                getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { it.write(o.toString().toByteArray()) }
+                o.put("dosya", org.json.JSONArray().also { a -> ddao.dosyalar().first().forEach { a.put(org.json.JSONObject().put("id", it.id).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme).put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)) } })
+                o.put("durusma", org.json.JSONArray().also { a -> ddao.durusmalar().first().forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
+                o.put("tahsilat", org.json.JSONArray().also { a -> ddao.tahsilatlar().first().forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
+                o.put("masraf", org.json.JSONArray().also { a -> ddao.masraflar().first().forEach { a.put(org.json.JSONObject().put("id", it.id).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama)) } })
+                o.put("notlar", org.json.JSONArray().also { a -> ddao.notlar().first().forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("metin", it.metin).put("renk", it.renk).put("guncelleme", it.guncelleme)) } })
+                o.put("favori", org.json.JSONArray().also { a -> dao.favoriler().first().forEach { a.put(org.json.JSONObject().put("kod", it.kod).put("no", it.no).put("baslik", it.baslik).put("eklenme", it.eklenme)) } })
+                // "wt": var olan daha uzun bir dosyanın üzerine yazılırken eski sonu kalmasın.
+                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(o.toString().toByteArray()) }
+                "Yedek kaydedildi: ${yedekOzeti(o)}"
             }
-            "Yedek kaydedildi"
         } catch (e: Exception) { "Yedek alınamadı: ${e.message}" }
     }
 
@@ -121,12 +124,16 @@ class VM(app: Application) : AndroidViewModel(app) {
                     ddao.dosyaKaydiSayisi() > 0 -> "Bu telefonda kayıtlı dosya var. Yedek bu kayıtların üzerine yazabileceği için yüklenmedi; şimdilik yalnız boş telefona yüklenebiliyor."
                     else -> {
                         db.withTransaction { yedekIsle(o) }
-                        fun n(ad: String) = o.optJSONArray(ad)?.length() ?: 0
-                        "Yedek yüklendi: ${n("dosya")} dosya, ${n("durusma")} duruşma, ${n("tahsilat")} ödeme, ${n("masraf")} masraf, ${n("notlar")} not, ${n("favori")} favori"
+                        "Yedek yüklendi: ${yedekOzeti(o)}"
                     }
                 }
             }
         } catch (e: Exception) { "Yedek okunamadı, hiçbir şey değişmedi: ${e.message}" }
+    }
+
+    private fun yedekOzeti(o: org.json.JSONObject): String {
+        fun n(ad: String) = o.optJSONArray(ad)?.length() ?: 0
+        return "${n("dosya")} dosya, ${n("durusma")} duruşma, ${n("tahsilat")} ödeme, ${n("masraf")} masraf, ${n("notlar")} not, ${n("favori")} favori"
     }
 
     private suspend fun yedekIsle(o: org.json.JSONObject) {
@@ -663,7 +670,7 @@ fun KanunEkrani(vm: VM) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (k?.kod == "SGK") item {
                 EksikUyarisi(
-                    "Geçici maddeler bu sürümde eksik", "Bu kanunun geçici maddelerinin çoğu henüz uygulamada yok (örneğin geçici 95). Aradığınız maddeyi bulamazsanız resmî metne bakın.",
+                    "Ek ve geçici maddeler bu sürümde eksik", "Bu kanunun ek ve geçici maddelerinin metni henüz uygulamada yok (örneğin geçici 95). Bu maddeler için resmî metne bakın.",
                     k, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }

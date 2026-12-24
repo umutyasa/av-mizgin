@@ -46,7 +46,7 @@ fun AyarEkrani(vm: VM) {
                     vm.bildirim?.let { Spacer(Modifier.height(8.dp)); Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
                 }
                 Kart("ℹ️ Hakkında") {
-                    Text("Av.Mizgin · sürüm ${BuildConfig.VERSION_CODE}", fontWeight = FontWeight.Medium)
+                    Text("${if (BuildConfig.DENEME) "Av.Mizgin Deneme" else "Av.Mizgin"} · sürüm ${BuildConfig.VERSION_CODE}", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
                     Text("Kanun metinleri mevzuat.gov.tr adresinden 28.11.2026 tarihinde alınmış güncel (konsolide) sürümlerdir. Yargıtay kararları resmî karar arama servisinden canlı çekilir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))

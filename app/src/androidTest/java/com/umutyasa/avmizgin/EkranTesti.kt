@@ -110,7 +110,7 @@ class EkranTesti {
         ekran("01_acilis") { ui { vm.acilis = true } }
         ekran("02_ana_ekran") { ui { vm.acilis = false } }
         ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098"); geri() }
-        ekran("03_kanun_5510") { ui { vm.kanunAc("SGK") }; bekle("Geçici maddeler bu sürümde eksik") }
+        ekran("03_kanun_5510") { ui { vm.kanunAc("SGK") }; bekle("Ek ve geçici maddeler bu sürümde eksik") }
         ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
         ekran("05_eksik_madde") { ui { vm.maddeAc("SGK", "Geçici 6") }; bekle("Bu maddenin metni eksik") }
         ekran("06_ara") { ui { vm.geri(); vm.kanunKod = null; vm.sekme = 1 }; bekle("Sık arananlar") }
@@ -270,9 +270,9 @@ class EkranTesti {
     @Test fun yedek_dolu_telefona_yazmaz_bos_telefona_yukler() {
         ornekDosya()
         val f = File(ctx.cacheDir, "yedek.json")
-        r.waitUntil(10_000) { vm.dosyalar.value.size == 2 && vm.masraflar.value.size == 1 && vm.tahsilatlar.value.size == 2 && vm.durusmalar.value.size == 1 }
+        f.writeText("x".repeat(50_000)) // var olan uzun dosyanın üzerine yazma
         ui { vm.yedekYaz(Uri.fromFile(f)) }
-        r.waitUntil(10_000) { vm.bildirim == "Yedek kaydedildi" }
+        r.waitUntil(10_000) { vm.bildirim?.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf") == true }
         val once = runBlocking { dd.dosyalar().first() to dd.tahsilatlar().first() }
         ui { vm.yedekOku(Uri.fromFile(f)) }
         r.waitUntil(10_000) { vm.bildirim?.contains("Bu telefonda kayıtlı dosya var") == true }
