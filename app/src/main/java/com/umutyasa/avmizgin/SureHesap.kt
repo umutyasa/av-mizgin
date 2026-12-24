@@ -133,7 +133,7 @@ fun sureHesapla(teblig: LocalDate, birim: Int, n: Int, yargi: Yargi, uzar: Boole
             }
         }
         Yargi.CEZA -> {
-            d = LocalDate.of(ham.year, 9, 3)
+            d = LocalDate.of(ham.year, 9, 4)
             adimlar += "Son gün adli tatile rastlıyor, tatil bitiminden sonra 3 gün uzar: ${tarihYaz(d)} (CMK 331)"
         }
         Yargi.ICRA -> adimlar += "Adli tatil icra sürelerini uzatmaz"
