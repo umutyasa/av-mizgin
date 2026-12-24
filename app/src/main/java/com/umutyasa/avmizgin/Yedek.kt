@@ -245,11 +245,15 @@ object Yedek {
     fun otoAcik(ctx: Context) = pref(ctx).getBoolean("googleYedek", true)
     suspend fun otoAyarla(ctx: Context, acik: Boolean) { pref(ctx).edit().putBoolean("googleYedek", acik).apply(); otoYaz(ctx) }
 
-    /** Kayıtlar her değiştiğinde çağrılır. Belgeler girmez. Ayardan kapatılınca kopya silinir, Google yedeğinde bir şey kalmaz. */
+    /**
+     * Kayıtlar her değiştiğinde çağrılır. Belgeler girmez. Ayardan kapatılınca boş kopya yazılır: sonraki yedekte Google'daki
+     * eski kayıtların yerini alır. Ayar açıkken kayıt yoksa dosya hiç yazılmaz; geri gelmemiş bir yedeğin üzerine boşu gitmesin.
+     */
     suspend fun otoYaz(ctx: Context) = withContext(Dispatchers.IO) {
         val f = otoDosya(ctx)
-        val k = if (otoAcik(ctx)) topla(ctx).copy(belge = emptyList(), zaman = 0) else Kayitlar()
-        if (k.sayi == 0) { f.delete(); return@withContext }
+        val acik = otoAcik(ctx)
+        val k = if (acik) topla(ctx).copy(belge = emptyList(), zaman = 0) else Kayitlar()
+        if (acik && k.sayi == 0) { f.delete(); return@withContext }
         val m = json(k).toString()
         if (f.exists() && f.readText() == m) return@withContext
         val yarim = File(ctx.cacheDir, "oto_yedek.yarim")

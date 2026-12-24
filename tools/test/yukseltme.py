@@ -3,7 +3,7 @@
 kullanım: yukseltme.py <v44.apk> <asil.apk>   (açık bir sanal telefon gerekir)"""
 import hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time
 
-from telefon import API, PKG, VERI, ac, cokme, kok, sh
+from telefon import API, PKG, VERI, ac, acilis_suresi, cokme, kok, sh
 
 DB = "mevzuat2.db"
 TABLOLAR = ["dosya", "durusma", "tahsilat", "masraf", "belge", "madde_not", "favori", "karar_kayit"]
@@ -87,6 +87,7 @@ hatirlatma_yaz(
 ac(); time.sleep(8)
 if not sh("shell", "pidof", PKG, kontrol=False).strip():
     sys.exit("Sürüm 44 örnek kayıtlarla açılmadı:\n" + sh("logcat", "-d", "-b", "crash"))
+eski_sure = acilis_suresi()
 sh("shell", "am", "force-stop", PKG)
 
 surum = re.search(r"versionCode='(\d+)'", subprocess.run([sorted(__import__("glob").glob(os.environ["ANDROID_HOME"] + "/build-tools/*/aapt2"))[-1], "dump", "badging", sys.argv[2]], capture_output=True, text=True).stdout).group(1)
@@ -132,6 +133,7 @@ if cokme():
 if hata:
     sys.exit("YÜKSELTME BAŞARISIZ\n" + "\n".join(hata))
 print("Yükseltme tamam:", {t: len(v) for t, v in sonra.items()}, "madde", maddeler)
+print(f"Açılış: sürüm 44 {eski_sure} ms, yeni sürüm {acilis_suresi()} ms. Paket: {os.path.getsize(sys.argv[1]) / 1e6:.1f} MB, {os.path.getsize(sys.argv[2]) / 1e6:.1f} MB")
 
 # Telefon yeniden başladı, uygulama hiç açılmadı: hatırlatma yine de gelmeli.
 if API >= 33:

@@ -447,9 +447,13 @@ class EkranTesti {
         tamOrnek()
         r.waitUntil(15_000) { f.exists() && f.readText().let { "Ayşe Yılmaz" in it && "k9" in it && "Kusur dağılımı" in it } }
         assertFalse("belge kaydı girmiş", "Vekâletname" in f.readText())
+        // Hatırlatma veritabanında değil; tek başına değişince de kopyaya girmeli.
+        Hatirlatma.sureKur(ctx, LocalDate.now().plusDays(40), "Temyiz süresi")
+        r.waitUntil(15_000) { "Temyiz süresi" in f.readText() }
         val icerik = f.readText()
         ui { vm.googleYedekAyarla(false) }
-        r.waitUntil(5_000) { !f.exists() }
+        r.waitUntil(5_000) { "Ayşe" !in f.readText() }
+        assertEquals("kapatılınca boş kopya kalmalı", 0, Yedek.coz(org.json.JSONObject(f.readText())).sayi)
 
         kayitlariSil(); SystemClock.sleep(1_500)
         f.writeText(icerik)
@@ -461,7 +465,7 @@ class EkranTesti {
         ui { vm.otoGelen = "2 dosya"; vm.sekme = 0 }; bekle("Kayıtlarınız geri geldi"); cek("53_google_geri_geldi")
         tikla("Tamam"); r.waitUntil(5_000) { !gorunur("Kayıtlarınız geri geldi") }
         ui { vm.googleYedekAyarla(true) }
-        r.waitUntil(10_000) { f.exists() }
+        r.waitUntil(10_000) { "Ayşe" in f.readText() }
     }
 
     @Test fun yedek_ve_gizlilik_ekrani() {

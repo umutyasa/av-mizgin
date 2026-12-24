@@ -328,9 +328,10 @@ class VM(app: Application) : AndroidViewModel(app) {
             combine(ddao.durusmalar(), ddao.dosyalar()) { u, d -> u to d }.collect { (u, d) -> Hatirlatma.esitle(app, u, d) }
         }
         viewModelScope.launch {
+            withContext(Dispatchers.IO) { Yedek.geciciSil(app) } // yarım kalmış geri yüklemenin açılmış belgeleri
             otoGelen = runCatching { Yedek.otoIceriAl(app) }.getOrNull()
             // Google yedeğine giren kopya, kayıtlar değiştikçe yenilenir.
-            merge(dosyalar, durusmalar, tahsilatlar, masraflar, notlar, favoriler, kayitlar).collectLatest {
+            merge(dosyalar, durusmalar, tahsilatlar, masraflar, notlar, favoriler, kayitlar, Hatirlatma.degisim).collectLatest {
                 delay(500)
                 try { Yedek.otoYaz(app) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AvMizgin", "Google kopyası yazılamadı", e) }
             }

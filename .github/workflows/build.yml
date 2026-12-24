@@ -29,6 +29,7 @@ jobs:
           cp app/build/outputs/apk/deneme/release/app-deneme-release.apk cikti/av-mizgin-deneme.apk
           cp app/build/outputs/apk/deneme/debug/app-deneme-debug.apk cikti/test-uygulama.apk
           cp app/build/outputs/apk/androidTest/deneme/debug/app-deneme-debug-androidTest.apk cikti/test.apk
+          ls -l cikti
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: cikti, retention-days: 14 }
       - if: failure()

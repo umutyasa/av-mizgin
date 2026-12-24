@@ -25,7 +25,10 @@ def bolum(ad, f):
 
 
 def acilis():
-    kapat(); ac(); bas("Teşekkürler", sn=60); bekle("Kanunlar")
+    kapat()
+    for p in ("com.android.documentsui", "com.google.android.documentsui"):  # önceki bölümden açık kalmış dosya seçici
+        kabuk("am", "force-stop", p, kontrol=False)
+    ac(); bas("Teşekkürler", sn=60); bekle("Kanunlar")
 
 
 def gizli():

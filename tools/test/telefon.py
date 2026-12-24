@@ -25,11 +25,21 @@ def kok():
 
 
 def ac():
-    kabuk("am", "start", "-W", "-n", f"{PKG}/com.umutyasa.avmizgin.MainActivity")
+    return kabuk("am", "start", "-W", "-n", f"{PKG}/com.umutyasa.avmizgin.MainActivity")
 
 
 def kapat():
     kabuk("am", "force-stop", PKG)
+
+
+def acilis_suresi():
+    """Kapalı uygulamanın ilk görüntüyü vermesi (milisaniye), beş denemenin ortancası."""
+    l = []
+    for _ in range(5):
+        kapat(); time.sleep(1)
+        l.append(int(re.search(r"TotalTime: (\d+)", ac())[1]))
+        time.sleep(2)
+    return sorted(l)[2]
 
 
 def dugumler():
@@ -56,9 +66,13 @@ def yazilar():
 
 
 def ara(metin, l=None):
-    """Önce yazısı tam aynı olan öğe, yoksa yazıyı içeren ilk öğe."""
+    """Önce tam aynısı, sonra yazısında geçen, en son görünmeyen açıklamasında geçen öğe."""
     l = l if l is not None else dugumler()
-    return next((n for n in l if metin in n[:2]), None) or next((n for n in l if metin in n[0] or metin in n[1]), None)
+    for uyar in (lambda n: metin in n[:2], lambda n: metin in n[0], lambda n: metin in n[1]):
+        for n in l:
+            if uyar(n):
+                return n
+    return None
 
 
 def goruntu(ad):

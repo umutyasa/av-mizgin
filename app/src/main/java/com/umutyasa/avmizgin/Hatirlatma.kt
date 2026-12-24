@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -59,9 +61,13 @@ object Hatirlatma {
         else Kayit(ms, kod, a[2], a[3], a.getOrElse(4) { "" }, a.getOrNull(5)?.toLongOrNull() ?: 0)
     }
 
+    /** Liste her değiştiğinde artar; Google yedeğine giren kopya bununla yenilenir. */
+    val degisim = MutableStateFlow(0)
+
     private fun yaz(ctx: Context, l: List<Kayit>) {
         val s = l.map { listOf(it.ms, it.kod, it.metin, it.tarih, it.anahtar, it.gun).joinToString(AYRAC) }.toSet()
         pref(ctx).edit().putStringSet("liste", s).apply()
+        degisim.update { it + 1 }
     }
 
     /** Kurulu hatırlatmalar, en yakını önce. */
