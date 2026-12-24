@@ -1,14 +1,17 @@
 package com.umutyasa.avmizgin
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -23,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -94,37 +98,49 @@ class EkranTesti {
 
     // ---------- Bütün ekranların görüntüsü ----------
 
+    /** Bir ekran açılmasa da ötekiler denensin; hepsi birlikte bildirilir. */
+    private val hatalar = mutableListOf<String>()
+    private fun ekran(ad: String, f: () -> Unit) {
+        try { f(); cek(ad) } catch (e: Throwable) { hatalar += "$ad: ${e.toString().take(300)}"; cek("HATA_$ad") }
+    }
+
     @Test fun ekranlar() {
         ornekDosya()
         runBlocking { dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımına dikkat", 1, 1)) }
-        ui { vm.acilis = true }; cek("01_acilis"); ui { vm.acilis = false }
-        cek("02_ana_ekran")
-        ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098"); cek("03_kanun")
-        ui { vm.kanunAc("SGK") }; bekle("Geçici maddeler bu sürümde eksik"); cek("03_kanun_5510")
-        ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166"); cek("04_madde")
-        ui { vm.maddeAc("SGK", "Geçici 6") }; bekle("Bu maddenin metni eksik"); cek("05_eksik_madde")
-        ui { vm.geri(); vm.kanunKod = null; vm.sekme = 1 }; bekle("Sık arananlar"); cek("06_ara")
-        ui { vm.ara("tck 81") }; bekle("Madde 81"); cek("07_ara_sonuc")
-        ui {
-            vm.sekme = 2
-            vm.kSorgu = "kira"; vm.kYapildi = true; vm.kAranan = "kira"
-            vm.kararEkle(listOf(ornekKarar, ornekKarar.copy(id = "k2", sonuc = "ONAMA", snippet = "Tahliye istemli ${VURGU_AC}kira${VURGU_KAPA} davasında")), 57, 0)
+        ekran("01_acilis") { ui { vm.acilis = true } }
+        ekran("02_ana_ekran") { ui { vm.acilis = false } }
+        ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098"); geri() }
+        ekran("03_kanun_5510") { ui { vm.kanunAc("SGK") }; bekle("Geçici maddeler bu sürümde eksik") }
+        ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
+        ekran("05_eksik_madde") { ui { vm.maddeAc("SGK", "Geçici 6") }; bekle("Bu maddenin metni eksik") }
+        ekran("06_ara") { ui { vm.geri(); vm.kanunKod = null; vm.sekme = 1 }; bekle("Sık arananlar") }
+        ekran("07_ara_sonuc") { ui { vm.ara("tck 81") }; bekle("Madde 81") }
+        ekran("08_ictihat") {
+            ui {
+                vm.sekme = 2
+                vm.kSorgu = "kira"; vm.kYapildi = true; vm.kAranan = "kira"
+                vm.kararEkle(listOf(ornekKarar, ornekKarar.copy(id = "k2", sonuc = "ONAMA", snippet = "Tahliye istemli ${VURGU_AC}kira${VURGU_KAPA} davasında")), 57, 0)
+            }
+            bekle("57 sonuç")
         }
-        bekle("57 sonuç"); cek("08_ictihat")
-        ui { vm.daireler = listOf(Secenek("1", "1. Hukuk Dairesi"), Secenek("2", "1. Ceza Dairesi"), Secenek("3", "Hukuk Genel Kurulu")) }
-        tikla("📅 Yıl"); bekle("Karar yılı"); cek("09_yil"); geriTusu(); r.waitUntil(10_000) { !gorunur("Karar yılı") }
-        ui { vm.kayitAc(KararKayit("k1", "12. Hukuk Dairesi", "2024/1234", "2025/567", "05.02.2025", "Ankara 5. İcra Hukuk Mahkemesi", "BOZMA", "İtiraz", "MAHKEMESİ: İcra Hukuk Mahkemesi\n\nTaraflar arasındaki kira alacağı davasında verilen karar incelendi. ".repeat(6), 1)) }
-        bekle("2024/1234 E."); cek("10_karar")
-        ui { vm.kararKapat(); vm.sekme = 4 }; bekle("Süre Hesaplama"); cek("11_sure")
-        tikla("Faiz hesabı"); bekle("Basit faiz hesabı"); cek("12_faiz")
-        ui { vm.sekme = 5 }; bekle("Dosyalarım"); cek("13_dosyalar")
-        tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE"); cek("14_dosya")
-        r.onNodeWithText("📅 Duruşmalar").performScrollTo(); cek("15_dosya_alt")
-        r.onNodeWithText("📄 Dilekçe hazırla").performScrollTo().performClick(); bekle("Dilekçe türü"); cek("16_dilekce_turu")
-        tikla("Ödeme emrine itiraz (icra)"); bekle("ANKARA 5. İCRA MÜDÜRLÜĞÜ'NE"); cek("17_dilekce"); geri()
-        r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick(); bekle("Dosyayı düzenle"); cek("18_dosya_formu"); tikla("Vazgeç")
-        ui { vm.sekme = 3 }; bekle("Favoriler"); cek("19_favoriler")
-        ui { vm.sekme = 0; vm.ayarGoster = true }; bekle("Yedekleme"); cek("20_ayarlar")
+        ekran("09_yil") { tikla("📅 Yıl"); bekle("Karar yılı") }
+        geriTusu()
+        ekran("10_karar") {
+            r.waitUntil(10_000) { !gorunur("Karar yılı") }
+            ui { vm.kayitAc(KararKayit("k1", "12. Hukuk Dairesi", "2024/1234", "2025/567", "05.02.2025", "Ankara 5. İcra Hukuk Mahkemesi", "BOZMA", "İtiraz", "MAHKEMESİ: İcra Hukuk Mahkemesi\n\nTaraflar arasındaki kira alacağı davasında verilen karar incelendi. ".repeat(6), 1)) }
+            bekle("2024/1234 E.")
+        }
+        ekran("11_sure") { ui { vm.kararKapat(); vm.sekme = 4 }; bekle("Süre Hesaplama") }
+        ekran("12_faiz") { tikla("Faiz hesabı"); bekle("Basit faiz hesabı") }
+        ekran("13_dosyalar") { ui { vm.sekme = 5 }; bekle("Dosyalarım") }
+        ekran("14_dosya") { tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE") }
+        ekran("15_dosya_alt") { r.onNodeWithText("📅 Duruşmalar").performScrollTo() }
+        ekran("16_dilekce_turu") { r.onNodeWithText("📄 Dilekçe hazırla").performScrollTo().performClick(); bekle("Dilekçe türü") }
+        ekran("17_dilekce") { tikla("Ödeme emrine itiraz (icra)"); bekle("ANKARA 5. İCRA MÜDÜRLÜĞÜ'NE") }
+        ekran("18_dosya_formu") { geri(); r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick(); bekle("Dosyayı düzenle") }
+        ekran("19_favoriler") { tikla("Vazgeç"); ui { vm.sekme = 3 }; bekle("Favoriler") }
+        ekran("20_ayarlar") { ui { vm.sekme = 0; vm.ayarGoster = true }; bekle("Yedekleme") }
+        assertEquals("", hatalar.joinToString("\n"))
     }
 
     private fun geri() = ui { r.activity.onBackPressedDispatcher.onBackPressed() }
@@ -305,7 +321,33 @@ class EkranTesti {
         assertFalse(Hatirlatma.izinVar(ctx))
         ui { vm.sekme = 4 }; bekle("Süre Hesaplama")
         r.onNodeWithText("Hatırlat").performScrollTo().performClick()
+        if (Build.VERSION.SDK_INT >= 33) izinPenceresi("permission_deny_button")
         bekle("Bildirimler kapalı"); cek("38_bildirim_kapali")
+        if (Build.VERSION.SDK_INT < 33) return
+        tikla("Sonra")
+        r.onNodeWithText("Hatırlat").performScrollTo().performClick()
+        izinPenceresi("permission_allow_button")
+        r.waitUntil(10_000) { Hatirlatma.izinVar(ctx) }
+        r.waitForIdle()
+        assertFalse(gorunur("Bildirimler kapalı"))
+        cek("39_bildirim_acildi")
+    }
+
+    /** Android 13 ve üstünün izin penceresindeki düğmeye basar. */
+    private fun izinPenceresi(dugme: String) {
+        val ua = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ua.serviceInfo = ua.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS }
+        fun bul(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (n == null || n.viewIdResourceName?.endsWith(dugme) == true) return n
+            for (i in 0 until n.childCount) bul(n.getChild(i))?.let { return it }
+            return null
+        }
+        val bitis = SystemClock.uptimeMillis() + 20_000
+        while (SystemClock.uptimeMillis() < bitis) {
+            if (bul(ua.rootInActiveWindow)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            SystemClock.sleep(300)
+        }
+        fail("izin penceresi çıkmadı: $dugme")
     }
 
     @Test fun hatirlatma_gosterilince_listeden_duser() {

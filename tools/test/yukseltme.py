@@ -44,6 +44,7 @@ def dokum(c):
 
 sh("root"); time.sleep(3); sh("wait-for-device")
 sh("uninstall", PKG, kontrol=False)
+sh("logcat", "-b", "crash", "-c")
 print(sh("install", sys.argv[1]).strip())
 ac(); bekle_yuklensin(44); time.sleep(2)
 sh("shell", "am", "force-stop", PKG)

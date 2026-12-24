@@ -15,6 +15,7 @@ kos() { # ad, ek seçenekler
   grep -q "^OK (" ekranlar/$ad.txt || sonuc=1
 }
 adb root >/dev/null; sleep 3; adb wait-for-device
+adb logcat -b crash -c
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb install -r "$1" && adb install -r "$2" || exit 1
@@ -25,12 +26,16 @@ kos acik -e on acik
 adb shell cmd uimode night yes >/dev/null 2>&1
 kos koyu -e on koyu -e class com.umutyasa.avmizgin.EkranTesti#ekranlar
 adb shell cmd uimode night no >/dev/null 2>&1
-if [ "$API" -lt 33 ]; then
-  adb shell appops set $PKG POST_NOTIFICATION ignore
-  kos bildirim -e on acik -e bildirim kapali -e class com.umutyasa.avmizgin.EkranTesti#bildirim_kapaliyken_soyler
-  adb shell appops set $PKG POST_NOTIFICATION allow
+# Bildirimleri kapat: Android 13+ için izin geri alınır; Android 8'de bildirim servisinin 9. çağrısı (setNotificationsEnabledForPackage).
+if [ "$API" -ge 33 ]; then
+  adb shell pm revoke $PKG android.permission.POST_NOTIFICATIONS
+  adb shell pm clear-permission-flags $PKG android.permission.POST_NOTIFICATIONS user-set user-fixed
+else
+  adb shell service call notification 9 s16 $PKG i32 "$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')" i32 0
 fi
+kos bildirim -e on acik -e bildirim kapali -e class com.umutyasa.avmizgin.EkranTesti#bildirim_kapaliyken_soyler
 adb pull /sdcard/Android/data/$PKG/files/ekranlar/. ekranlar/ >/dev/null 2>&1 || adb pull /data/media/0/Android/data/$PKG/files/ekranlar/. ekranlar/
 ls ekranlar | wc -l
 adb logcat -d -b crash > ekranlar/cokme.txt
+if grep -q "$PKG" ekranlar/cokme.txt; then echo "=== ÇÖKME"; head -c 6000 ekranlar/cokme.txt; sonuc=1; fi
 exit $sonuc

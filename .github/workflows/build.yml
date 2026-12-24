@@ -70,6 +70,9 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "ekranlar-${{ matrix.api }}", path: ekranlar, retention-days: 14 }
+      - name: Görüntüleri günlüğe yaz
+        if: always() && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/yayin'
+        run: pip install -q pillow --break-system-packages && python3 tools/test/gunluge.py
 
   yayin:
     needs: [derle, ekran]
