@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.Assume.assumeNoException
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -230,6 +231,36 @@ class EkranTesti {
         assertTrue(vm.kBitti)
         r.onNode(hasScrollToIndexAction()).performScrollToIndex(38)
         assertFalse(gorunur("Daha fazla göster"))
+    }
+
+    /** Yargıtay servisine gerçekten bağlanır. Servise ulaşılamazsa atlanır, sürümü durdurmaz. */
+    @Test fun canli_yargitay_aramasi() {
+        val soru = "kira tespiti"
+        val (liste, toplam) = try {
+            runBlocking { yargitayAra(soru, 0, Filtre()) }
+        } catch (e: java.io.IOException) {
+            println("CANLI ARAMA ATLANDI: $e"); assumeNoException(e); return
+        }
+        println("CANLI ARAMA: $toplam sonuç, ilk sayfa ${liste.size}")
+        assertTrue("toplam $toplam", toplam > 100)
+        assertEquals(KARAR_SAYFASI, liste.size)
+        assertTrue("özetlerde sarı işaret yok", liste.any { VURGU_AC in it.snippet })
+        assertTrue("özette etiket kaldı", liste.none { '<' in it.snippet })
+        val k = liste.first()
+        val (kunyeyle, _) = runBlocking { yargitayAra("${k.daire} ${k.esas} E. ${k.karar} K.", 0, Filtre()) }
+        assertTrue("${k.baslik} künyesiyle bulunamadı", kunyeyle.any { it.id == k.id })
+
+        ui { vm.sekme = 2; vm.kSorgu = soru; vm.kararAra(soru) }
+        r.waitUntil(40_000) { vm.kSonuc.isNotEmpty() || vm.kHata != null }
+        cek("41_canli_arama")
+        ui { vm.kararAra(soru, true) }
+        r.waitUntil(40_000) { !vm.kYukleniyor }
+        assertTrue("ikinci sayfa gelmedi", vm.kSonuc.size > KARAR_SAYFASI)
+        ui { vm.kararAc(vm.kSonuc.first()) }
+        r.waitUntil(40_000) { !vm.acikYukleniyor }
+        assertTrue("karar metni boş", (vm.acik?.metin?.length ?: 0) > 200)
+        cek("42_canli_karar")
+        ui { vm.kararKapat() }
     }
 
     @Test fun acilis_penceresi_kendi_actigi_ekrandan_donunce_cikmaz() {

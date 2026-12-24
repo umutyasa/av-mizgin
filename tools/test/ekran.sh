@@ -36,6 +36,7 @@ fi
 kos bildirim -e on acik -e bildirim kapali -e class com.umutyasa.avmizgin.EkranTesti#bildirim_kapaliyken_soyler
 adb pull /sdcard/Android/data/$PKG/files/ekranlar/. ekranlar/ >/dev/null 2>&1 || adb pull /data/media/0/Android/data/$PKG/files/ekranlar/. ekranlar/
 ls ekranlar | wc -l
+adb logcat -d | grep -o "CANLI ARAMA.*" | head -3
 adb logcat -d -b crash > ekranlar/cokme.txt
 if grep -q "$PKG" ekranlar/cokme.txt; then echo "=== ÇÖKME"; head -c 6000 ekranlar/cokme.txt; sonuc=1; fi
 exit $sonuc
