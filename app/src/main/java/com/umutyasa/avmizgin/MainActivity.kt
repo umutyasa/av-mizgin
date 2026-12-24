@@ -502,6 +502,7 @@ fun AnaEkran(vm: VM) {
         }
         item { GunlukKartlar() }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
+        item { EskiHatirlatmaUyarisi(vm) }
         if (vm.son.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -850,15 +851,32 @@ fun OkumaEkrani(vm: VM, m: Madde) {
 @Composable
 fun EksikUyarisi(baslik: String, aciklama: String, k: Kanun?, mod: Modifier = Modifier) {
     val ctx = LocalContext.current
+    UyariKarti(baslik, aciklama, mod, if (k == null) null else "Resmî metni aç (mevzuat.gov.tr)") {
+        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(resmiAdres(k!!)))) }
+        catch (_: android.content.ActivityNotFoundException) { Toast.makeText(ctx, "Tarayıcı bulunamadı", Toast.LENGTH_SHORT).show() }
+    }
+}
+
+/** Eski süre kurallarıyla kurulmuş hatırlatma durdukça ana ekranda görünür: tarihi yanlış olabilir. */
+@Composable
+private fun EskiHatirlatmaUyarisi(vm: VM) {
+    val ctx = LocalContext.current
+    val n = remember { Hatirlatma.liste(ctx).count { it.eskiHesap } }
+    if (n > 0) UyariKarti(
+        "$n hatırlatma eski kurallarla kurulmuş",
+        "Süre hesabı düzeltildi, bu hatırlatmaların tarihi yanlış olabilir. Hesap ekranının en altındaki listeden silip süreyi yeniden hesaplayın.",
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Hesap ekranını aç",
+    ) { vm.sekme = 4 }
+}
+
+@Composable
+private fun UyariKarti(baslik: String, aciklama: String, mod: Modifier, dugme: String?, tikla: () -> Unit) {
     Card(mod.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(14.dp)) {
             Text("⚠️ $baslik", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
             Spacer(Modifier.height(4.dp))
             Text(aciklama, fontSize = 13.sp, color = MaterialTheme.colorScheme.onErrorContainer)
-            if (k != null) TextButton({
-                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(resmiAdres(k)))) }
-                catch (_: android.content.ActivityNotFoundException) { Toast.makeText(ctx, "Tarayıcı bulunamadı", Toast.LENGTH_SHORT).show() }
-            }, contentPadding = PaddingValues(0.dp)) { Text("Resmî metni aç (mevzuat.gov.tr)") }
+            if (dugme != null) TextButton(tikla, contentPadding = PaddingValues(0.dp)) { Text(dugme) }
         }
     }
 }

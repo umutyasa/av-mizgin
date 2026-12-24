@@ -267,6 +267,20 @@ class EkranTesti {
         r.waitUntil(10_000) { !File(belgeKlasor(ctx), "ornek.txt").exists() }
     }
 
+    // Sürüm 44 yalnız dört alan yazıyordu: zaman, kod, metin, tarih.
+    @Test fun eski_hesapla_kurulan_hatirlatma_ana_ekranda_uyarir() {
+        val uyari = "1 hatırlatma eski kurallarla kurulmuş"
+        val ms = System.currentTimeMillis() + 5 * 86_400_000L
+        ctx.getSharedPreferences("hatirlatma", Context.MODE_PRIVATE).edit()
+            .putStringSet("liste", setOf("$ms\u0001101\u0001Yarın son gün: İstinaf başvurusu\u00015 Ocak")).commit()
+        ui { vm.sekme = 5 }; ui { vm.sekme = 0 }
+        bekle(uyari); cek("40_eski_hatirlatma")
+        tikla("Hesap ekranını aç"); bekle("Süre Hesaplama")
+        r.onNodeWithContentDescription("Hatırlatmayı sil").performScrollTo().performClick()
+        ui { vm.sekme = 0 }
+        r.waitUntil(5_000) { !gorunur(uyari) }
+    }
+
     @Test fun yedek_dolu_telefona_yazmaz_bos_telefona_yukler() {
         ornekDosya()
         val f = File(ctx.cacheDir, "yedek.json")
