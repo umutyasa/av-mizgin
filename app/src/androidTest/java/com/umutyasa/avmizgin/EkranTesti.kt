@@ -394,8 +394,9 @@ class EkranTesti {
             dd.tahsilatEkle(Tahsilat(dosyaId = z, tutar = 1.0, zaman = 1))
         }
         ui { vm.geriYukleAc(Uri.fromFile(f), parola) }
-        assertEquals("1 ödeme", onay().plan.yeni.ozet())
-        ui { vm.geriYukleUygula(onay()) }; yedekBitsin()
+        val a = onay()
+        assertEquals("1 ödeme", a.plan.yeni.ozet())
+        ui { vm.geriYukleUygula(a) }; yedekBitsin()
         val k = runBlocking { Yedek.topla(ctx) }
         val ad = k.dosya.associate { it.id to it.muvekkil }
         assertEquals(listOf("Ayşe Yılmaz", "Mehmet Demir", "Zeynep Kaya"), k.dosya.map { it.muvekkil }.sorted())
@@ -411,7 +412,8 @@ class EkranTesti {
                 "durusma":[],"tahsilat":[{"id":1,"dosyaId":$z,"tutar":50.25,"zaman":88,"aciklama":"taksit"}],"masraf":[],"notlar":[],"favori":[]}""")
         }
         ui { vm.geriYukle(Uri.fromFile(f)) }
-        ui { vm.geriYukleUygula(onay()) }; yedekBitsin()
+        val a = onay()
+        ui { vm.geriYukleUygula(a) }; yedekBitsin()
         val k = runBlocking { Yedek.topla(ctx) }
         val ad = k.dosya.associate { it.id to it.muvekkil }
         assertEquals(setOf("Zeynep Kaya" to 1.0, "Ayşe Yılmaz" to 50.25), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.toSet())

@@ -56,10 +56,9 @@ def yazilar():
 
 
 def ara(metin, l=None):
-    for n in l if l is not None else dugumler():
-        if metin in n[0] or metin in n[1]:
-            return n
-    return None
+    """Önce yazısı tam aynı olan öğe, yoksa yazıyı içeren ilk öğe."""
+    l = l if l is not None else dugumler()
+    return next((n for n in l if metin in n[:2]), None) or next((n for n in l if metin in n[0] or metin in n[1]), None)
 
 
 def goruntu(ad):
@@ -115,6 +114,25 @@ def yaz(metin):
 
 def geri():
     kabuk("input", "keyevent", "4"); time.sleep(0.7)
+
+
+def ev():
+    kabuk("input", "keyevent", "3"); time.sleep(1)
+
+
+def klavye_acik():
+    return "mInputShown=true" in kabuk("dumpsys", "input_method")
+
+
+def klavye_kapat():
+    for _ in range(3):
+        if not klavye_acik():
+            return
+        geri()
+
+
+def kutuya_yaz(sira, metin):
+    dokun([n for n in dugumler() if n[2].endswith("EditText")][sira][4]); time.sleep(1); yaz(metin); time.sleep(1)
 
 
 def cokme():

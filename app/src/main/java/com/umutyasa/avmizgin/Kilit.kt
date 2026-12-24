@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,7 +45,9 @@ fun KilitEkrani(vm: VM) {
         vm.kilidiAc()
         Toast.makeText(ctx, "Telefonunuzda ekran kilidi kalmadığı için uygulama kilidi kapandı", Toast.LENGTH_LONG).show()
     }
-    LaunchedEffect(Unit) { sor() }
+    // Soru ekrandayken telefon döndürülürse ikinci kez sorulmaz.
+    var soruldu by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!soruldu) { soruldu = true; sor() } }
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
         val etkinlik = ctx as? Activity
         BackHandler { etkinlik?.moveTaskToBack(true) }

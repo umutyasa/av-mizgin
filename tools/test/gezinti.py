@@ -28,20 +28,28 @@ def acilis():
     kapat(); ac(); bas("Teşekkürler", sn=60); bekle("Kanunlar")
 
 
+def gizli():
+    """Uygulama penceresi ekran görüntüsüne kapalı mı?"""
+    for b in kabuk("dumpsys", "window", "windows").split("Window #"):
+        if f"{PKG}/com.umutyasa.avmizgin.MainActivity" in b.split("\n")[0]:
+            m = re.search(r"\bfl=#?([0-9a-fA-F]+)\b", b)  # Android 8 sayı, yenileri ad yazıyor
+            if re.search(r"\bfl=[^\n]*\bSECURE\b", b) or (m and int(m[1], 16) & 0x2000):
+                return True
+    return False
+
+
 def ekranlar():
     acilis()
     bas("Ara"); bekle("Sık arananlar")
-    dokun(next(n for n in dugumler() if n[2].endswith("EditText"))[4]); time.sleep(1); yaz("tck 81"); time.sleep(1)
-    kabuk("input", "keyevent", "111")  # klavyeyi kapat
-    bas("Kasten"); bekle("Madde 81"); goruntu("yayin_madde"); geri()
+    kutuya_yaz(0, "tck 81")
+    bas("Kasten"); bekle("Notum"); time.sleep(1)
+    goruntu("yayin_madde")
+    if klavye_acik():
+        raise Hata("madde açıldı, klavye üstünde kaldı")
+    geri()
     bas("Hesap"); bekle("Süre Hesaplama"); bas("Faiz hesabı"); bekle("Basit faiz")
-    bas("İçtihat"); bekle("İçtihat")
+    bas("İçtihat"); bekle("Künye", "künye")
     bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("KALAN BAKİYE")
-    # Müvekkil ekranı son uygulamalar görüntüsüne giremez; kanun ekranında engel yok.
-    def gizli():
-        o = kabuk("dumpsys", "window", "windows")
-        p = [b for b in o.split("Window #") if f"{PKG}/com.umutyasa.avmizgin.MainActivity" in b.split("\n")[0]]
-        return any("SECURE" in b for b in p)
     if not gizli():
         raise Hata("Dosyalar ekranı gizlenmemiş")
     geri(); bas("Kanunlar"); time.sleep(2)
@@ -56,25 +64,22 @@ def ayarlar():
 
 def yedek():
     acilis(); ayarlar(); bas("Yedek al"); bekle("Yedek parolası")
-    for i in (0, 1):
-        dokun([n for n in dugumler() if n[2].endswith("EditText")][i][4]); time.sleep(1); yaz("Parola1234"); time.sleep(0.5)
-    kabuk("input", "keyevent", "111"); time.sleep(1)
+    kutuya_yaz(0, "Parola1234"); kutuya_yaz(1, "Parola1234"); klavye_kapat()
     bas("Devam")
     # Telefonun kendi dosya seçicisi
-    m, n = bekle("SAVE", "Save", sn=60)
+    n = bekle("SAVE", "Save", sn=60)[1]
     goruntu("yayin_dosya_secici")
     dokun(n[4])
     bekle("Yedek kaydedildi: 3 dosya", sn=60)
-    dosya = kabuk("find", "/data/media/0", "/storage/emulated/0", "-name", "*.avmyedek", kontrol=False).split()
+    dosya = kabuk("find", "/data/media/0", "-name", "*.avmyedek", kontrol=False).split()
     if not dosya:
         raise Hata("yedek dosyası telefonda bulunamadı")
     icerik = subprocess.run(["adb", "exec-out", "cat", dosya[0]], capture_output=True).stdout
     if not icerik.startswith(b"AVMIZGIN") or "Ayşe".encode() in icerik:
-        raise Hata("yedek şifresiz ya da bozuk")
-    bas("Geri yükle"); n = bekle("avmyedek", sn=30)[1]; dokun(n[4])
+        raise Hata(f"yedek şifresiz ya da bozuk: {icerik[:40]}")
+    bas("Geri yükle"); bas(".avmyedek")
     bekle("Yedeğin parolası", sn=30)
-    dokun(next(n for n in dugumler() if n[2].endswith("EditText"))[4]); time.sleep(1); yaz("Parola1234")
-    kabuk("input", "keyevent", "111"); time.sleep(0.5); bas("Aç")
+    kutuya_yaz(0, "Parola1234"); klavye_kapat(); bas("Aç")
     bekle("zaten var", sn=60); goruntu("yayin_yedek")
     geri()
 
@@ -108,17 +113,22 @@ def kilit():
         kapat(); ac(); time.sleep(3); kilitli_mi(); goruntu("yayin_kilit"); pin_gir()
         bas("Teşekkürler", sn=30); bas("Dosyalar"); bekle("Ayşe Yılmaz")
         # Kısa ayrılıkta yeniden sorulmaz.
-        kabuk("input", "keyevent", "3"); time.sleep(5); ac(); bas("Teşekkürler"); bekle("Ayşe Yılmaz")
+        ev(); time.sleep(4); ac(); bas("Teşekkürler"); bekle("Ayşe Yılmaz")
         # Uzun ayrılıkta sorulur; vazgeçince içerik görünmez, düğmeyle yeniden sorulur.
-        kabuk("input", "keyevent", "3"); time.sleep(65); ac(); time.sleep(3); kilitli_mi()
+        ev(); time.sleep(65); ac(); time.sleep(3); kilitli_mi()
         for _ in range(3):
             if ara("Kilidi aç"):
                 break
             geri(); time.sleep(1)
         bekle("Av.Mizgin kilitli"); kilitli_mi(); goruntu("yayin_kilit_vazgec")
         bas("Kilidi aç"); time.sleep(2); pin_gir(); bas("Teşekkürler", sn=30); bekle("Ayşe Yılmaz")
+        # Uygulama arkadayken yazı boyutu ya da tema değişince ekran baştan kurulur; kilit bununla atlanamaz.
+        ev(); kabuk("settings", "put", "system", "font_scale", "1.15"); time.sleep(65); ac(); time.sleep(3); kilitli_mi()
+        # Soru ekrandayken de değişirse tek PIN yeter.
+        kabuk("settings", "put", "system", "font_scale", "1.0"); time.sleep(3); kilitli_mi(); pin_gir()
+        bas("Teşekkürler", sn=30); bekle("Ayşe Yılmaz")
     finally:
-        kabuk("locksettings", "clear", "--old", PIN)
+        kabuk("settings", "put", "system", "font_scale", "1.0"); kabuk("locksettings", "clear", "--old", PIN)
     # Telefonun kilidi kaldırılınca uygulama kullanıcıyı dışarıda bırakmaz.
     kapat(); ac(); bas("Teşekkürler", sn=30); bekle("Kanunlar")
 
@@ -137,7 +147,8 @@ def google():
     T = "com.android.localtransport/.LocalTransport"
     if T not in kabuk("bmgr", "list", "transports"):
         raise Hata("deneme yedekleme servisi yok: " + kabuk("bmgr", "list", "transports"))
-    acilis(); time.sleep(3); kapat()
+    # Zorla durdurulan uygulama yedeklenmez; ana ekrana dönmek yeter.
+    acilis(); time.sleep(3); ev()
     if not kabuk("ls", f"{VERI}/files/oto_yedek/kayitlar.json", kontrol=False).strip():
         raise Hata("Google'a girecek kopya yazılmamış")
     kabuk("bmgr", "enable", "true"); kabuk("bmgr", "transport", T)
@@ -145,9 +156,12 @@ def google():
     def dene(sifreli):
         kabuk("settings", "put", "secure", "backup_local_transport_parameters", f"is_encrypted={'true' if sifreli else 'false'}")
         kabuk("bmgr", "wipe", T, PKG, kontrol=False)
-        print("  ", kabuk("bmgr", "backupnow", PKG).strip().split("\n")[-2:])
+        o = kabuk("bmgr", "backupnow", PKG)
+        print(f"   şifreli={sifreli}:", " | ".join(x for x in o.split("\n") if "result" in x))
+        if sifreli and f"Package {PKG} with result: Success" not in o:
+            raise Hata("yedek alınmadı: " + o[-600:])
         sh("uninstall", PKG); sh("install", APK)
-        print("  ", kabuk("bmgr", "restore", "1", PKG, kontrol=False).strip().split("\n")[-2:])
+        kabuk("bmgr", "restore", "1", PKG, kontrol=False)
         l = kabuk("find", VERI, "-type", "f", kontrol=False)
         return [x for x in l.split() if "/cache/" not in x and "/code_cache/" not in x]
 
@@ -155,11 +169,10 @@ def google():
     if any("oto_yedek" in x or "databases" in x for x in l):
         raise Hata(f"şifrelenemeyen yedeğe veri gitti: {l}")
     # Kayıtları geri koymak için şifreli denemeden önce uygulamayı doldur.
-    sh("push", DOLU, f"{VERI}/files/oto_yedek_kopya.json", kontrol=False)
     sahip = kabuk("stat", "-c", "%U:%G", VERI).strip()
     kabuk("mkdir", "-p", f"{VERI}/files/oto_yedek"); sh("push", DOLU, f"{VERI}/files/oto_yedek/kayitlar.json")
     kabuk("chown", "-R", sahip, f"{VERI}/files"); kabuk("restorecon", "-R", VERI, kontrol=False)
-    ac(); bas("Teşekkürler", sn=90); bekle("Kayıtlarınız geri geldi", sn=30); time.sleep(3); kapat()
+    ac(); bas("Teşekkürler", sn=90); bekle("Kayıtlarınız geri geldi", sn=30); time.sleep(3); ev()
     l = dene(True)
     if not any(x.endswith("oto_yedek/kayitlar.json") for x in l) or any("databases" in x or "belgeler" in x for x in l):
         raise Hata(f"şifreli yedekten yalnız küçük kopya gelmeliydi: {l}")

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -167,6 +168,8 @@ class VM(app: Application) : AndroidViewModel(app) {
     /** Bu açılışta kilit en az bir kez açıldı. O zamana kadar ekranlar hiç kurulmaz, sonra kilidin altında durur. */
     var kilitAcildi by mutableStateOf(!kilitAcik)
         private set
+    /** Uygulamadan son çıkış. Burada durur; ekran dönünce ya da tema değişince Activity yeniden kurulsa da kilit süresi kaybolmaz. */
+    var ayrilis = 0L
     fun kilitAyarla(acik: Boolean) { kilitAcik = acik; prefs.edit().putBoolean("kilit", acik).apply() }
     fun kilidiAc() { kilitli = false; kilitAcildi = true }
 
@@ -405,7 +408,6 @@ class MainActivity : ComponentActivity() {
     private val vm: VM by viewModels()
     // Kamera, dosya seçici, paylaşma gibi bir ekranı uygulama kendisi açtıysa dönüşte açılış penceresi çıkmaz.
     private var disaCikti = false
-    private var ayrilis = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -416,15 +418,20 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Kilit: bir dakikadan uzun ayrılınca yeniden sorulur. Uygulamanın kendi açtığı kamera, dosya seçici gibi ekranlarda on dakika beklenir.
-        val gecen = SystemClock.elapsedRealtime() - ayrilis
-        if (vm.kilitAcik && ayrilis > 0 && gecen > (if (disaCikti) 600_000 else 60_000)) vm.kilitli = true
+        val gecen = SystemClock.elapsedRealtime() - vm.ayrilis
+        if (vm.kilitAcik && vm.ayrilis > 0 && gecen > (if (disaCikti) 600_000 else 60_000)) vm.kilitli = true
         if (!disaCikti) vm.acilis = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // onStart'ta değil: paylaşma penceresi ve telefonun kilit sorusu uygulamayı durdurmadan üstüne açılabiliyor, o zaman onStart çalışmaz.
         disaCikti = false
     }
 
     override fun onStop() {
         super.onStop()
-        ayrilis = SystemClock.elapsedRealtime()
+        vm.ayrilis = SystemClock.elapsedRealtime()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -454,6 +461,9 @@ fun Uygulama(vm: VM = viewModel()) {
         if (sekme == DOSYALAR && !BuildConfig.DEBUG) pencere?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else pencere?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
+    // Aramadan madde ya da karar açılınca klavye metnin üstünde kalmasın.
+    val odak = LocalFocusManager.current
+    LaunchedEffect(vm.aktif >= 0, vm.acikGoster) { if (vm.aktif >= 0 || vm.acikGoster) odak.clearFocus() }
     val aktifMadde = vm.maddeler.getOrNull(vm.aktif)
     LaunchedEffect(aktifMadde?.kanunKodu, aktifMadde?.maddeNo) {
         aktifMadde?.let { vm.sonEkle(it.kanunKodu, it.maddeNo) }
@@ -563,7 +573,7 @@ fun AnaEkran(vm: VM) {
             item {
                 UyariKarti(
                     "Kayıtlarınız geri geldi", "Google yedeğinden eklendi: $ozet. Bu yedekte belgeler yoktur; parolalı yedeğiniz varsa Ayarlar'dan geri yükleyin.",
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tamam",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tamam", uyari = false,
                 ) { vm.otoGelen = null }
             }
         }
@@ -943,12 +953,14 @@ private fun EskiHatirlatmaUyarisi(vm: VM) {
 }
 
 @Composable
-private fun UyariKarti(baslik: String, aciklama: String, mod: Modifier, dugme: String?, tikla: () -> Unit) {
-    Card(mod.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+private fun UyariKarti(baslik: String, aciklama: String, mod: Modifier, dugme: String?, uyari: Boolean = true, tikla: () -> Unit) {
+    val r = MaterialTheme.colorScheme
+    val yazi = if (uyari) r.onErrorContainer else r.onPrimaryContainer
+    Card(mod.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = if (uyari) r.errorContainer else r.primaryContainer)) {
         Column(Modifier.padding(14.dp)) {
-            Text("⚠️ $baslik", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text("${if (uyari) "⚠️" else "✅"} $baslik", fontWeight = FontWeight.SemiBold, color = yazi)
             Spacer(Modifier.height(4.dp))
-            Text(aciklama, fontSize = 13.sp, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(aciklama, fontSize = 13.sp, color = yazi)
             if (dugme != null) TextButton(tikla, contentPadding = PaddingValues(0.dp)) { Text(dugme) }
         }
     }

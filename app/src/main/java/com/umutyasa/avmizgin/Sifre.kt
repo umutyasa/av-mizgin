@@ -39,6 +39,7 @@ fun parolaliYedekMi(ilk: ByteArray): Boolean = ilk.size >= IMZA.size && IMZA.ind
 private fun anahtarUret(parola: String, tuz: ByteArray, tekrar: Int): SecretKeySpec {
     // Aynı harf iki ayrı biçimde yazılabiliyor (hazır "ü" ya da "u" + iki nokta); parola hep aynı biçime çevrilir.
     val p = Normalizer.normalize(parola, Normalizer.Form.NFC).toCharArray()
+    if (p.isEmpty()) throw ParolaYanlis() // Android boş parolada kendi hatasını fırlatıyor
     val k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(p, tuz, tekrar, 256))
     return SecretKeySpec(k.encoded, "AES")
 }
