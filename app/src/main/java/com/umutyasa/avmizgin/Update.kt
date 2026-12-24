@@ -11,10 +11,21 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.URL
+import java.security.MessageDigest
 
 private const val REPO = "umutyasa/av-mizgin"
 
-data class Surum(val kod: Int, val url: String)
+/** @param ozet GitHub'ın hesapladığı SHA-256; inen dosya bununla karşılaştırılır. @param notlar "Neler değişti" metni */
+data class Surum(val kod: Int, val url: String, val ozet: String?, val notlar: String)
+
+internal fun surum(kod: Int, yayin: JSONObject): Surum? {
+    val d = yayin.getJSONArray("assets").optJSONObject(0) ?: return null
+    return Surum(
+        kod, d.getString("browser_download_url"),
+        d.optString("digest").takeIf { it.startsWith("sha256:") }?.removePrefix("sha256:"),
+        if (yayin.isNull("body")) "" else yayin.optString("body").trim(),
+    )
+}
 
 /** Yeni sürüm varsa döner, yoksa null. Deneme uygulaması ön sürümlere, asıl uygulama yalnız yayınlanmış sürüme bakar. */
 suspend fun yeniSurumVarMi(): Surum? = withContext(Dispatchers.IO) {
@@ -32,15 +43,13 @@ private fun oku(yol: String): String {
 private fun asilSurum(): Surum? {
     val j = JSONObject(oku("releases/latest"))
     val kod = j.getString("tag_name").removePrefix("v").toIntOrNull() ?: return null
-    return Surum(kod, j.getJSONArray("assets").getJSONObject(0).getString("browser_download_url"))
+    return surum(kod, j)
 }
 
 private fun denemeSurumu(): Surum? {
     val a = JSONArray(oku("releases?per_page=30"))
     return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getBoolean("prerelease") }.mapNotNull { j ->
-        val kod = j.getString("tag_name").removePrefix("deneme-").toIntOrNull() ?: return@mapNotNull null
-        val dosyalar = j.getJSONArray("assets")
-        if (dosyalar.length() == 0) null else Surum(kod, dosyalar.getJSONObject(0).getString("browser_download_url"))
+        j.getString("tag_name").removePrefix("deneme-").toIntOrNull()?.let { surum(it, j) }
     }.maxByOrNull { it.kod }
 }
 
@@ -57,15 +66,18 @@ suspend fun indirVeKur(c: Context, s: Surum, ilerleme: (Int) -> Unit) {
         val out = File(dir, "update.apk")
         val con = URL(s.url).openConnection()
         val toplam = con.contentLength
+        val h = MessageDigest.getInstance("SHA-256")
         con.getInputStream().use { i ->
             out.outputStream().use { o ->
                 val buf = ByteArray(32 * 1024); var n: Int; var t = 0
                 while (i.read(buf).also { n = it } > 0) {
-                    o.write(buf, 0, n); t += n
+                    o.write(buf, 0, n); h.update(buf, 0, n); t += n
                     if (toplam > 0) ilerleme(t * 100 / toplam)
                 }
             }
         }
+        val gelen = h.digest().joinToString("") { "%02x".format(it) }
+        if (s.ozet != null && !s.ozet.equals(gelen, ignoreCase = true)) { out.delete(); throw IllegalStateException("bozuk") }
         out
     }
     val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)

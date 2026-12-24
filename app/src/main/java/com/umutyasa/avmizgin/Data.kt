@@ -1,6 +1,8 @@
 package com.umutyasa.avmizgin
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -8,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import java.io.File
+import java.util.UUID
 
 @Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "madde")
@@ -29,27 +33,45 @@ data class KararKayit(
     val mahkeme: String, val sonuc: String, val tur: String, val metin: String, val eklenme: Long,
 )
 
+/**
+ * Kaydın kalıcı kimliği: telefon değişse de aynı kalır, yedek geri yüklenirken kayıt bununla tanınır.
+ * Numara ([Dosya.id]) yalnız o telefonda geçerlidir.
+ */
+fun yeniKimlik(): String = UUID.randomUUID().toString()
+
 @Entity(tableName = "dosya")
 data class Dosya(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val muvekkil: String, val karsiTaraf: String = "",
     val mahkeme: String = "", val esas: String = "", val konu: String = "", val ucret: Double = 0.0,
     val kapali: Boolean = false, val notlar: String = "", val eklenme: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
 )
 
 @Entity(tableName = "durusma")
-data class Durusma(@PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val zaman: Long, val aciklama: String = "")
+data class Durusma(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val zaman: Long, val aciklama: String = "",
+    @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
+)
 
 @Entity(tableName = "tahsilat")
 data class Tahsilat(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double,
     val zaman: Long, val aciklama: String = "",
+    @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
 )
 
 @Entity(tableName = "masraf")
-data class Masraf(@PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double, val zaman: Long, val aciklama: String = "")
+data class Masraf(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double,
+    val zaman: Long, val aciklama: String = "",
+    @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
+)
 
 @Entity(tableName = "belge")
-data class Belge(@PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val ad: String, val dosyaAdi: String, val zaman: Long)
+data class Belge(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val ad: String, val dosyaAdi: String, val zaman: Long,
+    @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
+)
 
 @Entity(tableName = "madde_not", primaryKeys = ["kod", "no"])
 data class MaddeNot(val kod: String, val no: String, val metin: String, val renk: Int, val guncelleme: Long)
@@ -79,11 +101,13 @@ interface DosyaDao {
     @Query("DELETE FROM dosya WHERE id = :id") suspend fun dosyaSil(id: Long)
     @Query("DELETE FROM durusma WHERE dosyaId = :id") suspend fun dosyaDurusmaSil(id: Long)
     @Query("DELETE FROM tahsilat WHERE dosyaId = :id") suspend fun dosyaTahsilatSil(id: Long)
-    @Query("SELECT * FROM madde_not WHERE kod = :kod AND no = :no") suspend fun not(kod: String, no: String): MaddeNot?
-    @Query(
-        "SELECT (SELECT COUNT(*) FROM dosya) + (SELECT COUNT(*) FROM durusma) + (SELECT COUNT(*) FROM tahsilat) + " +
-            "(SELECT COUNT(*) FROM masraf) + (SELECT COUNT(*) FROM belge)"
-    ) suspend fun dosyaKaydiSayisi(): Int
+    // Yedek için: akış değil, o anki liste.
+    @Query("SELECT * FROM dosya") suspend fun dosyaListe(): List<Dosya>
+    @Query("SELECT * FROM durusma") suspend fun durusmaListe(): List<Durusma>
+    @Query("SELECT * FROM tahsilat") suspend fun tahsilatListe(): List<Tahsilat>
+    @Query("SELECT * FROM masraf") suspend fun masrafListe(): List<Masraf>
+    @Query("SELECT * FROM belge") suspend fun belgeListe(): List<Belge>
+    @Query("SELECT * FROM madde_not") suspend fun notListe(): List<MaddeNot>
 }
 
 data class KanunSayi(val kod: String, val sayi: Int)
@@ -95,6 +119,9 @@ interface MaddeDao {
 
     @Query("SELECT * FROM karar_kayit ORDER BY eklenme DESC")
     fun kararlar(): Flow<List<KararKayit>>
+
+    @Query("SELECT * FROM karar_kayit") suspend fun kararListe(): List<KararKayit>
+    @Query("SELECT * FROM favori") suspend fun favoriListe(): List<Favori>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun kararKaydet(k: KararKayit)
@@ -161,7 +188,21 @@ val M5_6 = object : Migration(5, 6) {
     }
 }
 
-@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class], version = 6, exportSchema = false)
+/** Kalıcı kimlik. Eski kayıtların kimliği içeriğinden üretilir; [eskiKimlikle] parolasız eski yedekler için aynısını hesaplar. */
+val M6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        for (t in listOf("dosya", "durusma", "tahsilat", "masraf", "belge")) db.execSQL("ALTER TABLE `$t` ADD COLUMN `kimlik` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("UPDATE dosya SET kimlik = 'e' || eklenme || '-' || id")
+        // Dosyası silinmiş ama kendisi kalmış eski kayıt da olabilir; onlarda 0 yazılır.
+        for (t in listOf("durusma", "tahsilat", "masraf", "belge"))
+            db.execSQL("UPDATE `$t` SET kimlik = 'e' || IFNULL((SELECT d.eklenme FROM dosya d WHERE d.id = `$t`.dosyaId), 0) || '-' || zaman || '-' || id")
+    }
+}
+
+private const val DB_ADI = "mevzuat2.db"
+private const val DB_SURUM = 7
+
+@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class], version = DB_SURUM, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
     abstract fun dosyaDao(): DosyaDao
@@ -169,11 +210,39 @@ abstract class AppDb : RoomDatabase() {
     companion object {
         @Volatile private var inst: AppDb? = null
         fun get(c: Context): AppDb = inst ?: synchronized(this) {
-            // Geçiş adımı eksikse kayıtları silme, hata ver: sürüm artırılınca yeni Migration mutlaka eklenmeli.
-            inst ?: Room.databaseBuilder(c.applicationContext, AppDb::class.java, "mevzuat2.db")
-                .addMigrations(M2_3, M3_4, M4_5, M5_6).build().also { inst = it }
+            inst ?: run {
+                degisimdenOnceKopyala(c.applicationContext)
+                // Geçiş adımı eksikse kayıtları silme, hata ver: sürüm artırılınca yeni Migration mutlaka eklenmeli.
+                Room.databaseBuilder(c.applicationContext, AppDb::class.java, DB_ADI)
+                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7).build().also { inst = it }
+            }
         }
     }
+}
+
+/** Kayıt düzeni değişmeden hemen önce veritabanının kopyasını telefonda saklar; son iki kopya durur. */
+private fun degisimdenOnceKopyala(c: Context) {
+    val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
+    if (pref.getInt("dbSurum", 0) == DB_SURUM) return
+    val f = c.getDatabasePath(DB_ADI)
+    if (f.exists()) try {
+        // Açıp kapatmak, yan dosyada bekleyen son yazılanları da ana dosyaya işler.
+        // Son değer: Android varsayılan olarak bozuk bulduğu veritabanını siler, burada silinmesin.
+        val surum = SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READWRITE, {}).use { db ->
+            db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { it.moveToFirst() }
+            db.version
+        }
+        if (surum in 1 until DB_SURUM) {
+            val kl = File(c.filesDir, "db_kopya").apply { mkdirs() }
+            val yarim = File(kl, "yarim")
+            f.copyTo(yarim, overwrite = true)
+            yarim.renameTo(File(kl, "v$surum-${System.currentTimeMillis()}.db"))
+            kl.listFiles { x -> x.name.endsWith(".db") }?.sortedByDescending { it.lastModified() }?.drop(2)?.forEach { it.delete() }
+        }
+    } catch (e: Exception) {
+        Log.e("AvMizgin", "Değişiklikten önceki kopya alınamadı", e)
+    }
+    pref.edit().putInt("dbSurum", DB_SURUM).apply()
 }
 
 /** Kanun metinlerini ilk açılışta ve her sürüm değişiminde yükler. 5 MB veri okunduğu için arka planda çalışır. */

@@ -2,7 +2,12 @@
 # Sanal telefondaki bütün denetimler. Biri kalsa da ötekiler çalışır; sonuç birlikte döner.
 mkdir -p ekranlar
 s=0
-bash tools/test/ekran.sh cikti/av-mizgin-deneme.apk cikti/test.apk || s=1
-python3 tools/test/yukseltme.py v44.apk cikti/av-mizgin.apk 2>&1 | tee ekranlar/yukseltme.txt
-[ "${PIPESTATUS[0]}" -eq 0 ] || s=1
+calis() { # ad, komut...
+  local ad=$1; shift
+  "$@" 2>&1 | tee "ekranlar/$ad.txt"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || s=1
+}
+bash tools/test/ekran.sh cikti/test-uygulama.apk cikti/test.apk || s=1
+calis yukseltme python3 -u tools/test/yukseltme.py v44.apk cikti/av-mizgin.apk
+calis gezinti python3 -u tools/test/gezinti.py cikti/av-mizgin.apk
 exit $s

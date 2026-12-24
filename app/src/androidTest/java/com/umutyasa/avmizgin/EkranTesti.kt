@@ -48,6 +48,7 @@ class EkranTesti {
     private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val arg = InstrumentationRegistry.getArguments()
     private val dd = AppDb.get(ctx).dosyaDao()
+    private val md = AppDb.get(ctx).dao()
     private lateinit var vm: VM
 
     @Before fun hazirla() {
@@ -312,31 +313,186 @@ class EkranTesti {
         r.waitUntil(5_000) { !gorunur(uyari) }
     }
 
-    @Test fun yedek_dolu_telefona_yazmaz_bos_telefona_yukler() {
-        ornekDosya()
-        val f = File(ctx.cacheDir, "yedek.json")
-        f.writeText("x".repeat(50_000)) // var olan uzun dosyanın üzerine yazma
-        ui { vm.yedekYaz(Uri.fromFile(f)) }
-        r.waitUntil(10_000) { vm.bildirim?.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf") == true }
-        val once = runBlocking { dd.dosyalar().first() to dd.tahsilatlar().first() }
-        ui { vm.yedekOku(Uri.fromFile(f)) }
-        r.waitUntil(10_000) { vm.bildirim?.contains("Bu telefonda kayıtlı dosya var") == true }
-        assertEquals(once, runBlocking { dd.dosyalar().first() to dd.tahsilatlar().first() })
-        once.first.forEach { ui { vm.dosyaSil(it.id) } }
-        r.waitUntil(10_000) { runBlocking { dd.dosyaKaydiSayisi() } == 0 }
-        val yabanci = File(ctx.cacheDir, "yabanci.json").apply { writeText("{\"a\":1}") }
-        ui { vm.yedekOku(Uri.fromFile(yabanci)) }
-        r.waitUntil(10_000) { vm.bildirim?.contains("yedeği değil") == true }
-        ui { vm.yedekOku(Uri.fromFile(f)) }
-        r.waitUntil(10_000) { vm.bildirim?.startsWith("Yedek yüklendi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf") == true }
-        assertEquals(once, runBlocking { dd.dosyalar().first() to dd.tahsilatlar().first() })
-        // Yarım kalan yedek hiçbir kaydı değiştirmez
-        runBlocking { dd.dosyalar().first() }.forEach { ui { vm.dosyaSil(it.id) } }
-        r.waitUntil(10_000) { runBlocking { dd.dosyaKaydiSayisi() } == 0 }
-        val bozuk = File(ctx.cacheDir, "bozuk.json").apply { writeText(f.readText().replaceFirst("\"zaman\"", "\"zmn\"")) }
-        ui { vm.yedekOku(Uri.fromFile(bozuk)) }
-        r.waitUntil(10_000) { vm.bildirim?.contains("hiçbir şey değişmedi") == true }
-        assertEquals(0, runBlocking { dd.dosyaKaydiSayisi() })
+    // ---------- Yedek ----------
+
+    private val parola = "Gizli Şifre 42"
+    private fun yedekBitsin() = r.waitUntil(90_000) { vm.yedek !is VM.YedekAdim.Calisiyor }
+    private fun yedekAl(f: File): File {
+        ui { vm.yedekAl(parola) }; yedekBitsin()
+        assertEquals("${vm.bildirim}", VM.YedekAdim.YerSec, vm.yedek)
+        f.writeBytes(ByteArray(300_000)) // var olan uzun dosyanın üzerine yazılınca sonu kalmamalı
+        ui { vm.yedekKaydet(Uri.fromFile(f)) }; yedekBitsin()
+        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma"))
+        return f
+    }
+    private fun onay(): Yedek.Acilan { yedekBitsin(); return (vm.yedek as? VM.YedekAdim.Onay)?.acilan ?: throw AssertionError("onay beklenirdi: ${vm.yedek} ${vm.bildirim}") }
+    private fun kayitlariSil() = runBlocking {
+        dd.dosyaListe().forEach { dd.dosyaSil(it.id) }; dd.durusmaListe().forEach { dd.durusmaSil(it.id) }
+        dd.tahsilatListe().forEach { dd.tahsilatSil(it.id) }; dd.masrafListe().forEach { dd.masrafSil(it.id) }
+        dd.belgeListe().forEach { dd.belgeSil(it.id); File(belgeKlasor(ctx), it.dosyaAdi).delete() }
+        dd.notListe().forEach { dd.notSil(it.kod, it.no) }
+        md.kararListe().forEach { md.kararSil(it.id) }; md.favoriListe().forEach { md.favoriSil(it.kod, it.no) }
+        Hatirlatma.sureler(ctx).forEach { Hatirlatma.iptal(ctx, it) }
+    }
+
+    /** Numaralardan bağımsız görünüm: hangi müvekkilin nesi var. */
+    private fun gorunum(): List<String> = runBlocking {
+        val k = Yedek.topla(ctx)
+        val ad = k.dosya.associate { it.id to it.muvekkil }
+        (k.dosya.map { it.copy(id = 0).toString() } + k.durusma.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
+            k.tahsilat.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } + k.masraf.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
+            k.belge.map { "${ad[it.dosyaId]} ${it.ad} ${it.kimlik} ${File(belgeKlasor(ctx), it.dosyaAdi).readText()}" } +
+            k.karar.map { it.toString() } + k.not.map { it.toString() } + k.favori.map { it.toString() } + k.hatirlatma.map { it.toString() }).sorted()
+    }
+
+    private fun tamOrnek() {
+        kayitlariSil(); ornekDosya()
+        runBlocking {
+            dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımı", 1, 5)); md.favoriEkle(Favori("TCK", "81", "Kasten öldürme", 6))
+            md.kararKaydet(KararKayit("k9", "3. Hukuk Dairesi", "2024/9", "2025/9", "01.02.2025", "Ankara", "ONAMA", "Alacak", "Karar metni ğüşİ", 7))
+        }
+        Hatirlatma.sureKur(ctx, LocalDate.now().plusDays(30), "İstinaf başvurusu")
+    }
+
+    @Test fun parolali_yedek_bos_telefonda_her_seyi_geri_getirir() {
+        tamOrnek()
+        val once = gorunum()
+        val f = yedekAl(File(ctx.cacheDir, "y.avmyedek"))
+        val ham = f.readBytes()
+        assertFalse("yedekte ad açık yazılmış", String(ham, Charsets.UTF_8).contains("Ayşe") || String(ham, Charsets.UTF_8).contains("muvekkil"))
+
+        // Aynı telefonda eklenecek bir şey yok.
+        ui { vm.geriYukle(Uri.fromFile(f)) }; yedekBitsin()
+        assertTrue("${vm.yedek}", vm.yedek is VM.YedekAdim.ParolaSor)
+        ui { vm.geriYukleAc(Uri.fromFile(f), parola) }; yedekBitsin()
+        assertTrue("${vm.bildirim}", vm.bildirim!!.contains("zaten var"))
+
+        kayitlariSil()
+        ui { vm.geriYukleAc(Uri.fromFile(f), "yanlış parola") }; yedekBitsin()
+        assertEquals("Parola yanlış ya da dosya bozuk", (vm.yedek as VM.YedekAdim.ParolaSor).hata)
+        ui { vm.geriYukleAc(Uri.fromFile(f), parola) }
+        val a = onay()
+        assertEquals("sormadan ekledi", 0, runBlocking { dd.dosyaListe() }.size)
+        ui { vm.ayarGoster = true }; bekle("Geri yüklensin mi?"); cek("52_geri_yukle_onay")
+        tikla("Ekle"); yedekBitsin()
+        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Geri yüklendi: 2 dosya, 1 duruşma, 2 ödeme"))
+        assertEquals(once, gorunum())
+        assertTrue("geçici belgeler silinmedi", a.belgeler.values.none { it.exists() })
+        ui { vm.ayarGoster = false }
+        r.waitUntil(10_000) { Hatirlatma.liste(ctx).any { it.durusma } }
+    }
+
+    @Test fun yedek_dolu_telefonda_yalniz_eksigi_ekler() {
+        tamOrnek()
+        val f = yedekAl(File(ctx.cacheDir, "y2.avmyedek"))
+        // Yedekten sonra: bir ödeme silindi, dosya düzenlendi, yeni müvekkil eklendi.
+        runBlocking {
+            val ayse = dd.dosyaListe().first { it.muvekkil == "Ayşe Yılmaz" }
+            dd.dosyaKaydet(ayse.copy(notlar = "telefonda düzenlendi"))
+            dd.tahsilatListe().first { it.dosyaId == ayse.id }.let { dd.tahsilatSil(it.id) }
+            val z = dd.dosyaKaydet(Dosya(muvekkil = "Zeynep Kaya"))
+            dd.tahsilatEkle(Tahsilat(dosyaId = z, tutar = 1.0, zaman = 1))
+        }
+        ui { vm.geriYukleAc(Uri.fromFile(f), parola) }
+        assertEquals("1 ödeme", onay().plan.yeni.ozet())
+        ui { vm.geriYukleUygula(onay()) }; yedekBitsin()
+        val k = runBlocking { Yedek.topla(ctx) }
+        val ad = k.dosya.associate { it.id to it.muvekkil }
+        assertEquals(listOf("Ayşe Yılmaz", "Mehmet Demir", "Zeynep Kaya"), k.dosya.map { it.muvekkil }.sorted())
+        assertEquals("telefonda düzenlendi", k.dosya.first { it.muvekkil == "Ayşe Yılmaz" }.notlar)
+        assertEquals(listOf("Ayşe Yılmaz" to 12_500.75, "Mehmet Demir" to 30_000.0, "Zeynep Kaya" to 1.0), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.sortedBy { it.first })
+    }
+
+    @Test fun eski_parolasiz_yedek_numara_cakissa_da_dogru_musteriye_yazar() {
+        kayitlariSil()
+        val z = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Zeynep Kaya")).also { dd.tahsilatEkle(Tahsilat(dosyaId = it, tutar = 1.0, zaman = 1)) } }
+        val f = File(ctx.cacheDir, "eski.json").apply {
+            writeText("""{"surum":1,"dosya":[{"id":$z,"muvekkil":"Ayşe Yılmaz","karsiTaraf":"","mahkeme":"","esas":"","konu":"","ucret":100.5,"kapali":false,"notlar":"","eklenme":77}],
+                "durusma":[],"tahsilat":[{"id":1,"dosyaId":$z,"tutar":50.25,"zaman":88,"aciklama":"taksit"}],"masraf":[],"notlar":[],"favori":[]}""")
+        }
+        ui { vm.geriYukle(Uri.fromFile(f)) }
+        ui { vm.geriYukleUygula(onay()) }; yedekBitsin()
+        val k = runBlocking { Yedek.topla(ctx) }
+        val ad = k.dosya.associate { it.id to it.muvekkil }
+        assertEquals(setOf("Zeynep Kaya" to 1.0, "Ayşe Yılmaz" to 50.25), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.toSet())
+        ui { vm.geriYukle(Uri.fromFile(f)) }; yedekBitsin()
+        assertTrue("ikinci kez ekledi: ${vm.yedek}", vm.yedek == null && vm.bildirim!!.contains("zaten var"))
+    }
+
+    @Test fun bozuk_ve_yabanci_dosya_kayitlara_dokunmaz() {
+        tamOrnek()
+        val f = yedekAl(File(ctx.cacheDir, "y3.avmyedek"))
+        val once = gorunum()
+        fun dene(ad: String, b: ByteArray, beklenen: String, parolali: Boolean) {
+            val x = File(ctx.cacheDir, ad).apply { writeBytes(b) }
+            ui { if (parolali) vm.geriYukleAc(Uri.fromFile(x), parola) else vm.geriYukle(Uri.fromFile(x)) }; yedekBitsin()
+            val m = vm.bildirim ?: (vm.yedek as? VM.YedekAdim.ParolaSor)?.hata ?: "${vm.yedek}"
+            assertTrue("$ad: $m", beklenen in m)
+            assertEquals(ad, once, gorunum())
+            ui { vm.yedekVazgec() }
+        }
+        dene("yarim", f.readBytes().copyOf(f.length().toInt() / 2), "bozuk", true)
+        dene("yabanci.json", "{\"a\":1}".toByteArray(), "yedeği değil", false)
+        dene("foto.jpg", ByteArray(5_000) { it.toByte() }, "yedeği değil", false)
+        dene("bos", ByteArray(0), "yedeği değil", false)
+        dene("eksik.json", """{"surum":1,"dosya":[{"id":1}]}""".toByteArray(), "bozuk", false)
+        dene("yeni.json", """{"surum":9,"dosya":[]}""".toByteArray(), "daha yeni", false)
+    }
+
+    @Test fun google_kopyasi_kayitlari_izler_ve_yeni_telefonda_geri_gelir() {
+        val f = File(ctx.filesDir, "oto_yedek/kayitlar.json")
+        val p = ctx.getSharedPreferences("veri", Context.MODE_PRIVATE)
+        tamOrnek()
+        r.waitUntil(15_000) { f.exists() && f.readText().let { "Ayşe Yılmaz" in it && "k9" in it && "Kusur dağılımı" in it } }
+        assertFalse("belge kaydı girmiş", "Vekâletname" in f.readText())
+        val icerik = f.readText()
+        ui { vm.googleYedekAyarla(false) }
+        r.waitUntil(5_000) { !f.exists() }
+
+        kayitlariSil(); SystemClock.sleep(1_500)
+        f.writeText(icerik)
+        // Aynı telefonda ikinci kez içeri alınmaz: silinen kayıt geri dönmemeli.
+        assertEquals(null, runBlocking { Yedek.otoIceriAl(ctx) })
+        p.edit().remove("otoBakildi").commit()
+        assertTrue(runBlocking { Yedek.otoIceriAl(ctx) }!!.startsWith("2 dosya, 1 duruşma, 2 ödeme, 1 masraf, 1 karar, 1 not, 1 favori"))
+        assertEquals(2, runBlocking { dd.dosyaListe() }.size)
+        ui { vm.otoGelen = "2 dosya"; vm.sekme = 0 }; bekle("Kayıtlarınız geri geldi"); cek("53_google_geri_geldi")
+        tikla("Tamam"); r.waitUntil(5_000) { !gorunur("Kayıtlarınız geri geldi") }
+        ui { vm.googleYedekAyarla(true) }
+        r.waitUntil(10_000) { f.exists() }
+    }
+
+    @Test fun yedek_ve_gizlilik_ekrani() {
+        ui { vm.ayarGoster = true }; bekle("Yedekleme")
+        tikla("Yedek al"); bekle("Yedek parolası")
+        r.onNodeWithText("Devam").assertIsNotEnabled()
+        r.onNodeWithText("Parola").performTextInput("kısa")
+        r.onNodeWithText("Devam").assertIsNotEnabled()
+        r.onNodeWithText("Parola").performTextInput("uzunparola")
+        r.onNodeWithText("Parola (tekrar)").performTextInput("başka")
+        bekle("İki parola aynı değil"); cek("50_yedek_parolasi")
+        r.onNodeWithText("Devam").assertIsNotEnabled()
+        tikla("Vazgeç")
+        r.onNodeWithText("Tüm verileri sil").performScrollTo(); cek("51_gizlilik")
+        r.onNodeWithText("Tüm verileri sil").performClick(); bekle("Tüm veriler silinsin mi?"); cek("54_veri_sil")
+        tikla("Vazgeç")
+        // Bu telefonda ekran kilidi yok: kilit açılamaz.
+        r.onNodeWithText("Uygulama kilidi").performScrollTo().assertIsNotEnabled()
+        ui { vm.ayarGoster = false }
+    }
+
+    @Test fun ekran_kilidi_kaldirilmissa_uygulama_disarida_birakmaz() {
+        ui { vm.kilitAyarla(true); vm.kilitli = true }
+        r.waitUntil(10_000) { !vm.kilitli }
+        assertFalse(vm.kilitAcik)
+    }
+
+    @Test fun guncelleme_bilgisi_okunur() {
+        val y = org.json.JSONObject("""{"body":"- Yenilik\r\n","assets":[{"browser_download_url":"https://x/a.apk","digest":"sha256:ab12"}]}""")
+        assertEquals(Surum(9, "https://x/a.apk", "ab12", "- Yenilik"), surum(9, y))
+        val eski = org.json.JSONObject("""{"body":null,"assets":[{"browser_download_url":"https://x/a.apk","digest":null}]}""")
+        assertEquals(Surum(9, "https://x/a.apk", null, ""), surum(9, eski))
+        assertEquals(null, surum(9, org.json.JSONObject("""{"assets":[]}""")))
     }
 
     @Test fun kanun_yuklemesi_ekrani_dondurmaz() {
@@ -408,5 +564,18 @@ class EkranTesti {
         r.waitUntil(5_000) { nm.activeNotifications.any { it.id == k.kod } }
         nm.cancelAll()
         assertFalse(Hatirlatma.sureKur(ctx, LocalDate.now().minusDays(1), "Geçmiş").first)
+
+        // Duruşmada müvekkil adı bildirime yazılmaz; ayardan açılabilir.
+        fun durusma(gizle: Boolean): String {
+            Hatirlatma.adGizleAyarla(ctx, gizle)
+            Hatirlatma.goster(ctx, Hatirlatma.Kayit(0, 555, "Yarın duruşma: Ayşe Yılmaz", "5 Ocak 2027 Salı, 10.30", "durusma:999", LocalDate.now().plusDays(1).toEpochDay()))
+            r.waitUntil(5_000) { nm.activeNotifications.any { it.id == 555 } }
+            val n = nm.activeNotifications.single { it.id == 555 }.notification
+            nm.cancelAll()
+            r.waitUntil(5_000) { nm.activeNotifications.none { it.id == 555 } }
+            return n.extras.getCharSequence("android.title").toString() + "|" + n.extras.getCharSequence("android.text")
+        }
+        assertEquals("Yarın duruşma: Ayşe Yılmaz|5 Ocak 2027 Salı, 10.30", durusma(false))
+        assertEquals("Yarın duruşmanız var|5 Ocak 2027 Salı, 10.30", durusma(true))
     }
 }

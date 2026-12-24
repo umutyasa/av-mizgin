@@ -1,27 +1,42 @@
 package com.umutyasa.avmizgin
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun AyarEkrani(vm: VM) {
     BackHandler { vm.ayarGoster = false }
-    val yaz = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> u?.let { vm.yedekYaz(it) } }
-    val oku = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> u?.let { vm.yedekOku(it) } }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar("Ayarlar", geri = { vm.ayarGoster = false })
@@ -36,15 +51,8 @@ fun AyarEkrani(vm: VM) {
                     Text("Okuma yazı boyutu: ${vm.punto}", fontSize = 13.sp)
                     Slider(vm.punto.toFloat(), { vm.punto = it.toInt() }, valueRange = 13f..28f, onValueChangeFinished = { vm.kaydetPunto() })
                 }
-                Kart("💾 Yedekleme") {
-                    Text("Dosyalar, duruşmalar, ödemeler, masraflar, madde notları ve favoriler tek bir dosyaya aktarılır. Belgeler, fotoğraflar, kaydedilen Yargıtay kararları ve süre hatırlatmaları yedeğe girmez. Yedek, dosya kaydı olmayan bir telefona yüklenir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button({ yaz.launch("av-mizgin-yedek.json") }, colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert)) { Text("Dışa aktar") }
-                        OutlinedButton({ oku.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text("İçe aktar") }
-                    }
-                    vm.bildirim?.let { Spacer(Modifier.height(8.dp)); Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
-                }
+                Kart("💾 Yedekleme") { Yedekleme(vm) }
+                Kart("🔒 Gizlilik") { Gizlilik(vm) }
                 Kart("ℹ️ Hakkında") {
                     Text("${if (BuildConfig.DENEME) "Av.Mizgin Deneme" else "Av.Mizgin"} · sürüm ${BuildConfig.VERSION_CODE}", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
@@ -65,5 +73,166 @@ private fun Kart(baslik: String, icerik: @Composable ColumnScope.() -> Unit) {
             Spacer(Modifier.height(8.dp))
             icerik()
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.Yedekleme(vm: VM) {
+    val yerSec = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { vm.yedekKaydet(it) }
+    val oku = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> u?.let { vm.geriYukle(it) } }
+    var parolaBelirle by remember { mutableStateOf(false) }
+    val adim = vm.yedek
+    LaunchedEffect(adim) {
+        if (adim is VM.YedekAdim.YerSec) {
+            vm.yedek = null
+            yerSec.launch("av-mizgin-yedek-${LocalDate.now()}.${Yedek.UZANTI}")
+        }
+    }
+
+    Text(
+        "Dosyalar, belgeler, duruşmalar, ödemeler, masraflar, kaydedilen kararlar, notlar, favoriler ve süre hatırlatmaları tek bir parolalı dosyaya yazılır. Geri yüklerken telefondaki kayıtlara dokunulmaz, yalnız eksik olanlar eklenir.",
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    if (adim is VM.YedekAdim.Calisiyor) Row(verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(adim.metin, fontSize = 14.sp)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ parolaBelirle = true }, colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert)) { Text("Yedek al") }
+        OutlinedButton({ oku.launch(arrayOf("*/*")) }) { Text("Geri yükle") }
+    }
+    vm.bildirim?.let { Spacer(Modifier.height(8.dp)); Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+
+    if (parolaBelirle) ParolaBelirleDialog({ parolaBelirle = false }) { parolaBelirle = false; vm.yedekAl(it) }
+    when (adim) {
+        is VM.YedekAdim.ParolaSor -> ParolaSorDialog(adim.hata, vm::yedekVazgec) { vm.geriYukleAc(adim.uri, it) }
+        is VM.YedekAdim.Onay -> GeriYukleDialog(adim.acilan.plan, vm::yedekVazgec) { vm.geriYukleUygula(adim.acilan) }
+        else -> {}
+    }
+}
+
+private const val EN_AZ_PAROLA = 8
+
+@Composable
+private fun ParolaBelirleDialog(kapat: () -> Unit, tamam: (String) -> Unit) {
+    var p by remember { mutableStateOf("") }
+    var tekrar by remember { mutableStateOf("") }
+    val hata = when {
+        p.length < EN_AZ_PAROLA -> "En az $EN_AZ_PAROLA karakter yazın"
+        tekrar.isNotEmpty() && p != tekrar -> "İki parola aynı değil"
+        else -> null
+    }
+    AlertDialog(
+        onDismissRequest = kapat,
+        title = { Text("Yedek parolası") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Parolayı güvenli bir yere not edin. Unutursanız yedek hiçbir şekilde açılamaz.", fontSize = 14.sp)
+                ParolaAlani("Parola", p) { p = it }
+                ParolaAlani("Parola (tekrar)", tekrar) { tekrar = it }
+                Text(hata ?: "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton({ tamam(p) }, enabled = hata == null && p == tekrar) { Text("Devam") } },
+        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
+    )
+}
+
+@Composable
+private fun ParolaSorDialog(hata: String?, kapat: () -> Unit, tamam: (String) -> Unit) {
+    var p by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = kapat,
+        title = { Text("Yedeğin parolası") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ParolaAlani("Parola", p) { p = it }
+                if (hata != null) Text(hata, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton({ tamam(p) }, enabled = p.isNotEmpty()) { Text("Aç") } },
+        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
+    )
+}
+
+@Composable
+private fun ParolaAlani(etiket: String, deger: String, degis: (String) -> Unit) {
+    var goster by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        deger, degis, label = { Text(etiket) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        visualTransformation = if (goster) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton({ goster = !goster }) { Icon(if (goster) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (goster) "Parolayı gizle" else "Parolayı göster") }
+        },
+    )
+}
+
+@Composable
+private fun GeriYukleDialog(p: YedekPlani, kapat: () -> Unit, tamam: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = kapat,
+        title = { Text("Geri yüklensin mi?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (p.yeni.zaman > 0) Text("Yedek tarihi: " + Instant.ofEpochMilli(p.yeni.zaman).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH.mm")))
+                Text("Eklenecek: ${p.yeni.ozet()}", fontWeight = FontWeight.Medium)
+                if (p.varOlan > 0) Text("Telefonda zaten olan ${p.varOlan} kayıt değişmeyecek.")
+                if (p.farkliNot > 0) Text("${p.farkliNot} madde notu telefonda farklı; telefondaki kalacak.")
+                if (p.eksikBelge > 0) Text("${p.eksikBelge} belgenin dosyası yedekte yok, eklenmeyecek.")
+            }
+        },
+        confirmButton = { TextButton(tamam) { Text("Ekle") } },
+        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
+    )
+}
+
+@Composable
+private fun ColumnScope.Gizlilik(vm: VM) {
+    val ctx = LocalContext.current
+    val ekranKilidi = ekranKilidiVar(ctx)
+    var silinsin by remember { mutableStateOf(false) }
+    Anahtar(
+        "Uygulama kilidi",
+        if (ekranKilidi) "Uygulama telefonunuzun parmak izi ya da ekran kilidiyle açılır." else "Önce telefonunuza ekran kilidi koyun.",
+        vm.kilitAcik, ekranKilidi || vm.kilitAcik, vm::kilitAyarla,
+    )
+    Anahtar("Bildirimde müvekkil adını gizle", "Duruşma hatırlatmasında ad yerine “Yarın duruşmanız var” yazar.", vm.adGizle, true, vm::adGizleAyarla)
+    Anahtar(
+        "Google yedeği",
+        when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.P -> "Android 8 yedeği şifrelemediği için bu telefonda kapalıdır."
+            !ekranKilidi -> "Ekran kilidi olmayan telefonda yedek şifrelenemediği için çalışmaz."
+            else -> "Kayıtlar telefonun kendi yedeğiyle, ekran kilidinizle şifrelenerek Google hesabınıza gider. Belgeler girmez."
+        },
+        vm.googleYedek && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P, Build.VERSION.SDK_INT >= Build.VERSION_CODES.P, vm::googleYedekAyarla,
+    )
+    Spacer(Modifier.height(4.dp))
+    TextButton({ silinsin = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(0.dp)) { Text("Tüm verileri sil") }
+
+    if (silinsin) AlertDialog(
+        onDismissRequest = { silinsin = false },
+        title = { Text("Tüm veriler silinsin mi?") },
+        text = { Text("Dosyalar, belgeler, kararlar, notlar, favoriler, hatırlatmalar, ayarlar ve açılış fotoğrafı bu telefondan silinir, uygulama kapanır. Geri alınamaz. Önce yedek almanız önerilir.") },
+        confirmButton = {
+            TextButton({ (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Hepsini sil") }
+        },
+        dismissButton = { TextButton({ silinsin = false }) { Text("Vazgeç") } },
+    )
+}
+
+@Composable
+private fun Anahtar(ad: String, aciklama: String, acik: Boolean, etkin: Boolean, degis: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(acik, enabled = etkin, role = Role.Switch, onValueChange = degis).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(ad, fontWeight = FontWeight.Medium)
+            Text(aciklama, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(acik, null, enabled = etkin)
     }
 }

@@ -67,6 +67,12 @@ object Hatirlatma {
     /** Kurulu hatırlatmalar, en yakını önce. */
     fun liste(ctx: Context): List<Kayit> = oku(ctx).filter { it.anahtar != DENEME }.sortedBy { it.ms }
 
+    /** Kullanıcının kurduğu süre hatırlatmaları; duruşma hatırlatmaları kayıtlardan üretildiği için yedeğe girmez. */
+    fun sureler(ctx: Context): List<Kayit> = liste(ctx).filter { !it.durusma }
+
+    /** Yedekten gelen süre hatırlatmalarını kurar. */
+    fun sureEkle(ctx: Context, l: List<Kayit>) = l.forEach { ekle(ctx, it) }
+
     /** Bildirim gerçekten görünecek mi: hem uygulama izni hem kanal açık olmalı. */
     fun izinVar(ctx: Context): Boolean {
         val nm = NotificationManagerCompat.from(ctx)
@@ -175,7 +181,9 @@ object Hatirlatma {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         // Geç gösterilen hatırlatmada "Yarın" sözü yanlış kalmasın.
-        val metin = if (k.gun == LocalDate.now().toEpochDay()) k.metin.replaceFirst("Yarın ", "Bugün ") else k.metin
+        val tam = if (k.gun == LocalDate.now().toEpochDay()) k.metin.replaceFirst("Yarın ", "Bugün ") else k.metin
+        // Bildirim kilit ekranında da görünür: duruşmada müvekkil adı yerine genel söz yazılır.
+        val metin = if (k.durusma && adGizle(ctx)) tam.substringBefore(" duruşma: ") + " duruşmanız var" else tam
         val n = NotificationCompat.Builder(ctx, KANAL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(metin)
@@ -186,6 +194,9 @@ object Hatirlatma {
         if (k.anahtar.startsWith(DURUSMA)) pref(ctx).edit().putStringSet("gonderilen", gonderilenler(ctx) + isaret(k.anahtar, k.gun)).apply()
         yaz(ctx, oku(ctx).filter { it.kod != k.kod })
     }
+
+    fun adGizle(ctx: Context) = pref(ctx).getBoolean("adGizle", true)
+    fun adGizleAyarla(ctx: Context, gizle: Boolean) = pref(ctx).edit().putBoolean("adGizle", gizle).apply()
 
     fun bildirimAyarlari(ctx: Context) {
         ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))

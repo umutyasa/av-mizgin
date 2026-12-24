@@ -50,6 +50,7 @@ android {
         release {
             signingConfig = signingConfigs.getByName("dev")
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }

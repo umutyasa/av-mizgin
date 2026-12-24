@@ -3,18 +3,12 @@
 kullanım: yukseltme.py <v44.apk> <asil.apk>   (açık bir sanal telefon gerekir)"""
 import hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time
 
-PKG = "com.umutyasa.avmizgin"
-VERI = f"/data/data/{PKG}"
+from telefon import API, PKG, VERI, ac, cokme, kok, sh
+
 DB = "mevzuat2.db"
 TABLOLAR = ["dosya", "durusma", "tahsilat", "masraf", "belge", "madde_not", "favori", "karar_kayit"]
+KIMLIKLI = TABLOLAR[:5]
 T = tempfile.mkdtemp()
-
-
-def sh(*a, kontrol=True):
-    r = subprocess.run(["adb", *a], capture_output=True, text=True)
-    if kontrol and r.returncode:
-        sys.exit(f"adb {' '.join(a)}\n{r.stdout}{r.stderr}")
-    return r.stdout.replace("\r", "")
 
 
 def bekle_yuklensin(surum):
@@ -23,10 +17,6 @@ def bekle_yuklensin(surum):
             return
         time.sleep(3)
     sys.exit("Kanun verisi yüklenmedi:\n" + sh("logcat", "-d", "-b", "crash"))
-
-
-def ac():
-    sh("shell", "am", "start", "-W", "-n", f"{PKG}/com.umutyasa.avmizgin.MainActivity")
 
 
 def db_cek():
@@ -39,10 +29,13 @@ def db_cek():
 
 
 def dokum(c):
-    return {t: sorted(map(repr, c.execute(f"SELECT * FROM {t}"))) for t in TABLOLAR}
+    """Bütün kayıtlar; sonradan eklenen kimlik sütunu ayrıca denetlenir."""
+    def sutun(t):
+        return ",".join(r[1] for r in c.execute(f"PRAGMA table_info({t})") if r[1] != "kimlik")
+    return {t: sorted(map(repr, c.execute(f"SELECT {sutun(t)} FROM {t}"))) for t in TABLOLAR}
 
 
-sh("root"); time.sleep(3); sh("wait-for-device")
+kok()
 sh("uninstall", PKG, kontrol=False)
 sh("logcat", "-b", "crash", "-c")
 print(sh("install", sys.argv[1]).strip())
@@ -58,7 +51,7 @@ INSERT INTO dosya(id,muvekkil,karsiTaraf,mahkeme,esas,konu,ucret,kapali,notlar,e
  (1,'Ayşe Yılmaz','Örnek Ltd.','Ankara 5. İş Mahkemesi','2026/12','İşe iade',45000.5,0,'not ''tırnaklı''',{simdi - 9 * gun}),
  (2,'Mehmet Demir','','İzmir 2. Aile Mahkemesi','2026/77','',30000,0,'',{simdi - 5 * gun}),
  (7,'Kapalı Dosya','','','','',0,1,'',{simdi - 90 * gun});
-INSERT INTO durusma(id,dosyaId,zaman,aciklama) VALUES (1,1,{simdi + 12 * gun},'Tanık'),(2,2,{simdi + 30 * gun},''),(3,7,{simdi + 15 * gun},'kapalı dosyada'),(4,1,{simdi - 40 * gun},'geçmiş');
+INSERT INTO durusma(id,dosyaId,zaman,aciklama) VALUES (9,77,5,'dosyası silinmiş eski kayıt'),(1,1,{simdi + 12 * gun},'Tanık'),(2,2,{simdi + 30 * gun},''),(3,7,{simdi + 15 * gun},'kapalı dosyada'),(4,1,{simdi - 40 * gun},'geçmiş');
 INSERT INTO tahsilat(id,dosyaId,tutar,zaman,aciklama) VALUES (1,1,12500.75,{simdi - 3 * gun},'1. taksit'),(2,2,30000,{simdi - 2 * gun},''),(3,1,0.1,{simdi},'');
 INSERT INTO masraf(id,dosyaId,tutar,zaman,aciklama) VALUES (1,1,1850,{simdi - gun},'harç');
 INSERT INTO belge(id,dosyaId,ad,dosyaAdi,zaman) VALUES (1,1,'Vekâletname.pdf','1_vek.pdf',{simdi - gun});
@@ -106,6 +99,18 @@ c = db_cek(); sonra = dokum(c)
 maddeler = c.execute("SELECT COUNT(*) FROM madde").fetchone()[0]
 
 hata = []
+for t in KIMLIKLI:
+    k = [r[0] for r in c.execute(f"SELECT kimlik FROM {t}")]
+    if not k or len(set(k)) != len(k) or not all(re.fullmatch(r"e\d+(-\d+){1,2}", x) for x in k):
+        hata.append(f"{t} kimlikleri yanlış: {k}")
+kopya = sh("shell", "ls", f"{VERI}/files/db_kopya", kontrol=False).split()
+if len(kopya) != 1 or not kopya[0].startswith("v6-"):
+    hata.append(f"değişiklikten önceki kopya alınmadı: {kopya}")
+else:
+    sh("pull", f"{VERI}/files/db_kopya/{kopya[0]}", os.path.join(T, "kopya.db"))
+    k = sqlite3.connect(os.path.join(T, "kopya.db"))
+    if k.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or dokum(k) != once:
+        hata.append("değişiklikten önceki kopya kayıtlarla aynı değil")
 for t in TABLOLAR:
     if once[t] != sonra[t]:
         hata.append(f"{t} değişti:\n önce {once[t]}\n sonra {sonra[t]}")
@@ -122,15 +127,14 @@ if "Kapalı Dosya" in kurulu or "durusma:3" in kurulu or "durusma:4" in kurulu:
     hata.append("kapalı dosyaya ya da geçmiş duruşmaya hatırlatma kuruldu:\n" + kurulu)
 if alarm.count(f"{PKG}/.HatirlatAlici") + alarm.count(f"{PKG}/com.umutyasa.avmizgin.HatirlatAlici") < 2:
     hata.append("alarm kurulmadı")
-cokme = sh("logcat", "-d", "-b", "crash")
-if PKG in cokme:
-    hata.append("çökme kaydı var:\n" + cokme[-3000:])
+if cokme():
+    hata.append("çökme kaydı var:\n" + cokme()[-3000:])
 if hata:
     sys.exit("YÜKSELTME BAŞARISIZ\n" + "\n".join(hata))
 print("Yükseltme tamam:", {t: len(v) for t, v in sonra.items()}, "madde", maddeler)
 
 # Telefon yeniden başladı, uygulama hiç açılmadı: hatırlatma yine de gelmeli.
-if int(sh("shell", "getprop", "ro.build.version.sdk")) >= 33:
+if API >= 33:
     sh("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
 sh("shell", "am", "force-stop", PKG)
 hatirlatma_yaz((int(sh("shell", "date", "+%s")) * 1000 + 75_000, 101, "Yarın son gün: Hatırlatma denemesi"))

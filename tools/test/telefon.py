@@ -1,0 +1,122 @@
+"""Açık sanal telefonu bilgisayardan yönetmek için ortak işlevler. Uygulamanın içine girmez: ekrandaki yazıyı okur, dokunur."""
+import re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+
+PKG = "com.umutyasa.avmizgin"
+VERI = f"/data/data/{PKG}"
+
+
+def sh(*a, kontrol=True):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True)
+    if kontrol and r.returncode:
+        sys.exit(f"adb {' '.join(a)}\n{r.stdout}{r.stderr}")
+    return r.stdout.replace("\r", "")
+
+
+def kabuk(*a, kontrol=True):
+    return sh("shell", *a, kontrol=kontrol)
+
+
+API = int(kabuk("getprop", "ro.build.version.sdk") or 0)
+
+
+def kok():
+    sh("root"); time.sleep(3); sh("wait-for-device")
+
+
+def ac():
+    kabuk("am", "start", "-W", "-n", f"{PKG}/com.umutyasa.avmizgin.MainActivity")
+
+
+def kapat():
+    kabuk("am", "force-stop", PKG)
+
+
+def dugumler():
+    """Ekrandaki öğeler: (yazı, açıklama, sınıf, paket, orta nokta)."""
+    for _ in range(8):
+        o = kabuk("uiautomator", "dump", "/data/local/tmp/ekran.xml", kontrol=False)
+        if "dumped" in o:
+            x = kabuk("cat", "/data/local/tmp/ekran.xml", kontrol=False)
+            try:
+                kok_ = ET.fromstring(x)
+            except ET.ParseError:
+                continue
+            l = []
+            for n in kok_.iter("node"):
+                a, b, c, d = map(int, re.findall(r"-?\d+", n.get("bounds")))
+                l.append((n.get("text") or "", n.get("content-desc") or "", n.get("class") or "", n.get("package") or "", ((a + c) // 2, (b + d) // 2), n.get("enabled") == "true"))
+            return l
+        time.sleep(1)
+    return []
+
+
+def yazilar():
+    return [y for n in dugumler() for y in n[:2] if y]
+
+
+def ara(metin, l=None):
+    for n in l if l is not None else dugumler():
+        if metin in n[0] or metin in n[1]:
+            return n
+    return None
+
+
+def goruntu(ad):
+    with open(f"ekranlar/{ad}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+
+class Hata(Exception):
+    pass
+
+
+def bekle(*metinler, sn=30):
+    """Yazılardan biri görünene kadar bekler, görüneni döner."""
+    bitis = time.time() + sn
+    while True:
+        l = dugumler()
+        for m in metinler:
+            n = ara(m, l)
+            if n:
+                return m, n
+        if time.time() > bitis:
+            goruntu("HATA_" + re.sub(r"\W+", "_", metinler[0])[:30])
+            raise Hata(f"{metinler} görünmedi. Ekranda: {[y for n in l for y in n[:2] if y][:40]}")
+        time.sleep(1)
+
+
+def dokun(nokta):
+    kabuk("input", "tap", str(nokta[0]), str(nokta[1]))
+
+
+def bas(metin, sn=30):
+    dokun(bekle(metin, sn=sn)[1][4])
+
+
+def kaydir(yukari=True):
+    a, b = ("1500", "600") if yukari else ("600", "1500")
+    kabuk("input", "swipe", "540", a, "540", b, "300")
+    time.sleep(0.7)
+
+
+def kaydirarak_bul(metin, deneme=8):
+    for _ in range(deneme):
+        n = ara(metin)
+        if n:
+            return n
+        kaydir()
+    raise Hata(f"{metin} bulunamadı. Ekranda: {yazilar()[:40]}")
+
+
+def yaz(metin):
+    kabuk("input", "text", metin.replace(" ", "%s"))
+
+
+def geri():
+    kabuk("input", "keyevent", "4"); time.sleep(0.7)
+
+
+def cokme():
+    c = sh("logcat", "-d", "-b", "crash")
+    return c if PKG in c else ""

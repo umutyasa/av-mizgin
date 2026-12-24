@@ -21,12 +21,13 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
-      - run: gradle testDenemeDebugUnitTest assembleAsilDebug assembleDenemeDebug assembleDenemeDebugAndroidTest --no-daemon
+      - run: gradle testDenemeDebugUnitTest assembleAsilRelease assembleDenemeRelease assembleDenemeDebug assembleDenemeDebugAndroidTest --no-daemon
       - name: Dosyaları topla
         run: |
           mkdir cikti
-          cp app/build/outputs/apk/asil/debug/app-asil-debug.apk cikti/av-mizgin.apk
-          cp app/build/outputs/apk/deneme/debug/app-deneme-debug.apk cikti/av-mizgin-deneme.apk
+          cp app/build/outputs/apk/asil/release/app-asil-release.apk cikti/av-mizgin.apk
+          cp app/build/outputs/apk/deneme/release/app-deneme-release.apk cikti/av-mizgin-deneme.apk
+          cp app/build/outputs/apk/deneme/debug/app-deneme-debug.apk cikti/test-uygulama.apk
           cp app/build/outputs/apk/androidTest/deneme/debug/app-deneme-debug-androidTest.apk cikti/test.apk
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: cikti, retention-days: 14 }
@@ -37,7 +38,7 @@ jobs:
   ekran:
     needs: derle
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
@@ -85,7 +86,7 @@ jobs:
       - name: Deneme sürümü (ön sürüm)
         if: github.ref == 'refs/heads/main'
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "deneme-${{ github.run_number }}" cikti/av-mizgin-deneme.apk --prerelease --target "$GITHUB_SHA" --title "Deneme ${{ github.run_number }}" --notes "Deneme sürümü. Asıl uygulamanın yanına ayrı kurulur."
+        run: gh release create "deneme-${{ github.run_number }}" cikti/av-mizgin-deneme.apk --prerelease --target "$GITHUB_SHA" --title "Deneme ${{ github.run_number }}" --notes-file SURUM_NOTU.md
       - name: Asıl sürüm
         # Etiket "v<sayı>" kalmalı ve tek dosya olmalı: telefondaki sürüm 44 etiketi sayı olarak okuyup ilk dosyayı kuruyor.
         if: github.ref == 'refs/heads/yayin'
