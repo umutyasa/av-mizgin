@@ -13,7 +13,6 @@ import kotlin.math.min
 data class Paket(val sonuc: List<Madde>, val oneri: String?, val ilgili: List<String>, val vurgu: List<String>)
 
 private val TRL = Locale("tr", "TR")
-private val KELIME = Regex("\\p{L}+")
 private val TIRNAK = Regex("[\"“”„]([^\"“”„]+)[\"“”„]")
 private val SAYI = Regex("\\d+(?:/[a-z])?")
 private val DURAK = setOf(
@@ -50,6 +49,22 @@ private val ES = mapOf(
     "cocuk" to listOf("küçük"),
 )
 
+/**
+ * Metindeki kelimeleri (harf dizilerini) sırayla verir. Bilerek Regex değil: Android'de Regex.findAll her kelimede
+ * bütün metni yeniden kopyalar; kanunların dizini kurulurken bu 2,8 GB kopya demekti ve 32 bit telefonda uygulamayı kapatıyordu.
+ */
+private inline fun kelimeler(s: String, f: (bas: Int, kelime: String) -> Unit) {
+    var i = 0
+    while (i < s.length) {
+        if (!s[i].isLetter()) { i++; continue }
+        val b = i
+        while (i < s.length && s[i].isLetter()) i++
+        f(b, s.substring(b, i))
+    }
+}
+
+private fun kelimeListesi(s: String): List<String> = ArrayList<String>().also { l -> kelimeler(s) { _, k -> l += k } }
+
 /** Uzunluğu değişmez: Türkçe harfleri ASCII'ye ve küçüğe çevirir. */
 fun norm(s: String): String {
     val sb = StringBuilder(s.length)
@@ -85,10 +100,10 @@ class Indeks(private val liste: List<Madde>) {
     }
 
     private fun ekle(i: Int, s: String, baslik: Boolean) {
-        for (k in KELIME.findAll(s)) {
-            val w = norm(k.value)
-            if (w.length < 2) continue
-            val kel = sozluk.getOrPut(w) { Kel(k.value.lowercase(TRL)) }
+        kelimeler(s) { _, k ->
+            val w = norm(k)
+            if (w.length < 2) return@kelimeler
+            val kel = sozluk.getOrPut(w) { Kel(k.lowercase(TRL)) }
             var g = kel.g.lastOrNull()
             if (g == null || g.i != i) { g = Gonderi(i, 0, 0); kel.g.add(g) }
             if (baslik) g.baslik++ else g.metin++
@@ -132,8 +147,8 @@ class Indeks(private val liste: List<Madde>) {
         val kalip = ifadeler.map { Regex("(?<![\\p{L}\\d])" + Regex.escape(it) + "(?![\\p{L}\\d])") }
         val eslesen = liste.indices.filter { i -> kalip.all { it.containsMatchIn(metinN[i]) || it.containsMatchIn(baslikN[i]) } }
         val serbest = TIRNAK.replace(q, " ")
-        val vurgu = ifadeler.flatMap { f -> KELIME.findAll(f).map { it.value }.toList() }.distinct()
-        val toksVar = KELIME.findAll(norm(serbest)).any { it.value.length >= 2 && it.value !in DURAK }
+        val vurgu = ifadeler.flatMap { f -> kelimeListesi(f) }.distinct()
+        val toksVar = kelimeListesi(norm(serbest)).any { it.length >= 2 && it !in DURAK }
         val sonuc = if (toksVar) {
             val p = araSerbest(serbest)
             val set = eslesen.map { liste[it] }.toHashSet()
@@ -146,7 +161,7 @@ class Indeks(private val liste: List<Madde>) {
         val qn = norm(q).trim()
         val sayilar = SAYI.findAll(qn).map { it.value }.toList()
         val kanunlar = mutableSetOf<String>()
-        var toks = KELIME.findAll(qn).map { it.value }.filter { it.length >= 2 && it !in DURAK }.distinct().toList()
+        var toks = kelimeListesi(qn).filter { it.length >= 2 && it !in DURAK }.distinct()
         if (sayilar.isNotEmpty()) toks = toks.filter { t -> KANUN_TOKEN[t]?.let { kanunlar += it; false } ?: true }
         if (toks.isEmpty() && sayilar.isEmpty()) return Paket(emptyList(), null, emptyList(), emptyList())
 
@@ -188,7 +203,7 @@ class Indeks(private val liste: List<Madde>) {
             if (!qn.contains(anahtar)) continue
             for (f in ifadeler) {
                 ilgili += f
-                for (w in KELIME.findAll(norm(f)).map { it.value }) {
+                for (w in kelimeListesi(norm(f))) {
                     val ks = onek(kok(w))
                     if (ks.isNotEmpty()) { grup(ks, 0.6, false); vurgu += kok(w) }
                 }
@@ -216,7 +231,10 @@ class Indeks(private val liste: List<Madde>) {
         }.sortedByDescending { it.second }.take(60).map { liste[it.first] }
 
         val oneriMetni = if (oneri.isEmpty()) null
-        else KELIME.replace(q) { oneri[norm(it.value)] ?: it.value }.takeIf { it != q }
+        else StringBuilder(q).apply {
+            var kayma = 0
+            kelimeler(q) { b, k -> oneri[norm(k)]?.let { replace(b + kayma, b + kayma + k.length, it); kayma += it.length - k.length } }
+        }.toString().takeIf { it != q }
         return Paket(sirali, oneriMetni, ilgili.distinct(), vurgu.toList())
     }
 }
@@ -225,7 +243,7 @@ class Indeks(private val liste: List<Madde>) {
 fun parca(metin: String, stems: List<String>, uzunluk: Int = 170): String {
     if (metin.length <= uzunluk) return metin
     var yer = -1
-    for (m in KELIME.findAll(norm(metin))) if (stems.any { m.value.startsWith(it) }) { yer = m.range.first; break }
+    run { kelimeler(norm(metin)) { b, k -> if (stems.any { k.startsWith(it) }) { yer = b; return@run } } }
     if (yer < 0) return metin.take(uzunluk).trimEnd() + "…"
     var b = (yer - 50).coerceAtLeast(0)
     while (b > 0 && metin[b - 1] != ' ') b--
@@ -237,13 +255,11 @@ fun parca(metin: String, stems: List<String>, uzunluk: Int = 170): String {
 fun vurgula(text: String, stems: List<String>): AnnotatedString = buildAnnotatedString {
     if (stems.isEmpty()) { append(text); return@buildAnnotatedString }
     var son = 0
-    for (m in KELIME.findAll(norm(text))) {
-        if (stems.any { m.value.startsWith(it) }) {
-            append(text.substring(son, m.range.first))
-            withStyle(SpanStyle(background = Color(0xFFFFE066), color = Color.Black)) {
-                append(text.substring(m.range.first, m.range.last + 1))
-            }
-            son = m.range.last + 1
+    kelimeler(norm(text)) { b, k ->
+        if (stems.any { k.startsWith(it) }) {
+            append(text.substring(son, b))
+            withStyle(SpanStyle(background = Color(0xFFFFE066), color = Color.Black)) { append(text.substring(b, b + k.length)) }
+            son = b + k.length
         }
     }
     append(text.substring(son))
