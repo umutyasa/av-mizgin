@@ -177,6 +177,8 @@ def google():
     l = dene(False)
     if any("oto_yedek" in x or "databases" in x for x in l):
         raise Hata(f"şifrelenemeyen yedeğe veri gitti: {l}")
+    if API < 31:
+        print("   Deneme servisi bu Android'de şifreli yedeği taklit edemiyor; yalnız şifresiz yedeğe veri gitmediği denendi"); return
     # Kayıtları geri koymak için şifreli denemeden önce uygulamayı doldur.
     sahip = kabuk("stat", "-c", "%U:%G", VERI).strip()
     kabuk("mkdir", "-p", f"{VERI}/files/oto_yedek"); sh("push", DOLU, f"{VERI}/files/oto_yedek/kayitlar.json")
