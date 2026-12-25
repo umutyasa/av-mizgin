@@ -144,18 +144,24 @@ def kilit():
 
 def kablo():
     sh("unroot", kontrol=False); time.sleep(3); sh("wait-for-device")
-    o = subprocess.run(["adb", "shell", "run-as", PKG, "ls", "databases"], capture_output=True, text=True)
+    for _ in range(5):  # bağlantı daha oturmadıysa yanıt telefondan değil adb'den gelir
+        r = subprocess.run(["adb", "shell", "run-as", PKG, "ls", "databases"], capture_output=True, text=True)
+        o = r.stdout + r.stderr
+        if "run-as" in o or r.returncode == 0:
+            break
+        time.sleep(3)
     kok()
-    if o.returncode == 0 or "mevzuat2" in o.stdout:
-        raise Hata("kabloyla veritabanına ulaşıldı: " + o.stdout)
+    if "debuggable" not in o:
+        raise Hata("telefon kabloyla erişimi reddetmedi: " + o)
 
 
 def google():
     if API < 28:
         print("  Android 8: Google yedeği kapalı, atlandı"); return
-    T = "com.android.localtransport/.LocalTransport"
-    if T not in kabuk("bmgr", "list", "transports"):
+    m = re.search(r"\S+LocalTransport", kabuk("bmgr", "list", "transports"))
+    if not m:
         raise Hata("deneme yedekleme servisi yok: " + kabuk("bmgr", "list", "transports"))
+    T = m[0]
     # Zorla durdurulan uygulama yedeklenmez; ana ekrana dönmek yeter.
     acilis(); time.sleep(3); ev()
     if not kabuk("ls", f"{VERI}/files/oto_yedek/kayitlar.json", kontrol=False).strip():

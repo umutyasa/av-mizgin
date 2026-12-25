@@ -26,12 +26,13 @@ kos acik -e on acik
 adb shell cmd uimode night yes >/dev/null 2>&1
 kos koyu -e on koyu -e class com.umutyasa.avmizgin.EkranTesti#ekranlar
 adb shell cmd uimode night no >/dev/null 2>&1
-# Bildirimleri kapat: Android 13+ için izin geri alınır; Android 8'de bildirim servisinin 9. çağrısı (setNotificationsEnabledForPackage).
+# Bildirimleri kapat: Android 13+ için izin geri alınır; eskilerde bildirim servisinin setNotificationsEnabledForPackage çağrısı
+# (Android 8'de 9., Android 9'da 10. sırada).
 if [ "$API" -ge 33 ]; then
   adb shell pm revoke $PKG android.permission.POST_NOTIFICATIONS
   adb shell pm clear-permission-flags $PKG android.permission.POST_NOTIFICATIONS user-set user-fixed
 else
-  adb shell service call notification 9 s16 $PKG i32 "$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')" i32 0
+  adb shell service call notification $([ "$API" -ge 28 ] && echo 10 || echo 9) s16 $PKG i32 "$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')" i32 0
 fi
 kos bildirim -e on acik -e bildirim kapali -e class com.umutyasa.avmizgin.EkranTesti#bildirim_kapaliyken_soyler
 adb pull /sdcard/Android/data/$PKG/files/ekranlar/. ekranlar/ >/dev/null 2>&1 || adb pull /data/media/0/Android/data/$PKG/files/ekranlar/. ekranlar/

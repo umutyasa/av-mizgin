@@ -21,7 +21,12 @@ API = int(kabuk("getprop", "ro.build.version.sdk") or 0)
 
 
 def kok():
-    sh("root"); time.sleep(3); sh("wait-for-device")
+    # Bağlantı yeniden kurulurken komut arada bir "closed" diye dönüyor.
+    for _ in range(8):
+        sh("root", kontrol=False); time.sleep(3); sh("wait-for-device")
+        if kabuk("id", "-u", kontrol=False).strip() == "0":
+            return
+    sys.exit("sanal telefonda yönetici bağlantısı kurulamadı")
 
 
 def ac():
