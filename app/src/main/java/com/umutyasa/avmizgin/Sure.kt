@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,41 +68,25 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Lacivert, Color(0xFF22345F))))
-                .padding(horizontal = 20.dp, vertical = 22.dp)
-        ) {
-            Column {
-                Text("Süre Hesaplama", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                Spacer(Modifier.height(4.dp))
-                Text("Tatil ve adli tatil dava türüne göre hesaplanır", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-            }
-        }
+        SayfaBasligi("Süre Hesaplama", "Tatil ve adli tatil dava türüne göre hesaplanır")
 
-        Text("📅 Tebliğ / öğrenme tarihi", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
-            fontWeight = FontWeight.SemiBold, color = Altin)
-        OutlinedCard(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable { takvim = true },
-            shape = RoundedCornerShape(14.dp),
-        ) {
+        AltBaslik("📅 Tebliğ / öğrenme tarihi", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
+        Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp), tikla = { takvim = true }) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Event, null, tint = Altin)
+                Icon(Icons.Rounded.Event, null, tint = AltinYazi)
                 Spacer(Modifier.width(10.dp))
                 Text(tarihYaz(teblig), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
         }
 
         SURE_GRUPLARI.forEach { (emoji, ad, liste) ->
-            Text("$emoji $ad", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
-                fontWeight = FontWeight.SemiBold, color = Altin)
+            AltBaslik("$emoji $ad", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
             liste.forEach { x ->
                 val i = ONAYARLAR.indexOf(x)
                 SureSatir(x.ad, "${x.n} ${BIRIM_AD[x.birim]}", sec == i) { sec = i }
             }
         }
-        Text("✏️ Diğer", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
-            fontWeight = FontWeight.SemiBold, color = Altin)
+        AltBaslik("✏️ Diğer", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
         SureSatir("Özel süre", "kendin gir", ozel) { sec = ONAYARLAR.size }
         if (ozel) {
             Row(
@@ -128,12 +112,9 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
         if (sonuc != null) {
             if (sonuc.soru) AdliTatilSorusu(yargi, uzar) { uzar = it }
             SonucKarti(sonuc, belirsiz = sonuc.soru && uzar == null)
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = hatirlat,
-                    colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert),
-                ) {
-                    Icon(Icons.Filled.Notifications, null, Modifier.size(18.dp))
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                AltinDugme(hatirlat) {
+                    Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Hatırlat")
                 }
@@ -176,12 +157,7 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
 @Composable
 private fun AdliTatilSorusu(yargi: Yargi, uzar: Boolean?, sec: (Boolean) -> Unit) {
     val hukuk = yargi == Yargi.HUKUK
-    Card(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.5.dp, Altin),
-    ) {
+    Kutu(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), kose = 18.dp, kenar = Altin, kenarKalinligi = 1.5.dp) {
         Column(Modifier.padding(14.dp)) {
             Text("Son gün adli tatile rastlıyor", fontWeight = FontWeight.Bold)
             Text(if (hukuk) "Dava hangisi?" else "Mahkeme çalışmaya ara veriyor mu?", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -213,37 +189,31 @@ private fun Cevap(secili: Boolean, ad: String, aciklama: String, tikla: () -> Un
 @Composable
 private fun SonucKarti(sonuc: SureSonuc, belirsiz: Boolean) {
     val kalan = ChronoUnit.DAYS.between(LocalDate.now(), sonuc.son)
-    Card(
-        Modifier.fillMaxWidth().padding(16.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Lacivert),
-    ) {
-        Column(Modifier.padding(18.dp)) {
-            Text(if (belirsiz) "EN ERKEN TARİH" else "SON GÜN", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(tarihYaz(sonuc.son), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                when {
-                    kalan > 0 -> "$kalan gün kaldı"
-                    kalan == 0L -> "Bugün son gün!"
-                    else -> "Süre ${-kalan} gün önce doldu"
-                },
-                color = if (kalan in 0..3) Color(0xFFFFB4A9) else Color.White.copy(alpha = 0.85f),
-                fontWeight = FontWeight.SemiBold,
-            )
-            if (belirsiz && sonuc.uzarsa != null) {
-                Text("Süre uzuyorsa son gün: ${tarihYaz(sonuc.uzarsa)}. Yukarıdaki soruyu cevaplayın.", color = Color(0xFFFFD27A), fontSize = 13.sp)
-            }
-            Text("Mesai saati bitimine kadar", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
-            Spacer(Modifier.height(12.dp))
-            sonuc.adimlar.forEach {
-                Text("• $it", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp))
-            }
-            sonuc.uyarilar.forEach {
-                Spacer(Modifier.height(8.dp))
-                Text("⚠️ $it", color = Color(0xFFFFD27A), fontSize = 12.sp)
-            }
+    LacivertKart(Modifier.fillMaxWidth().padding(16.dp)) {
+        Text(if (belirsiz) "EN ERKEN TARİH" else "SON GÜN", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(tarihYaz(sonuc.son), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            when {
+                kalan > 0 -> "$kalan gün kaldı"
+                kalan == 0L -> "Bugün son gün!"
+                else -> "Süre ${-kalan} gün önce doldu"
+            },
+            color = if (kalan in 0..3) Color(0xFFFFB4A9) else Color.White.copy(alpha = 0.85f),
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (belirsiz && sonuc.uzarsa != null) {
+            Text("Süre uzuyorsa son gün: ${tarihYaz(sonuc.uzarsa)}. Yukarıdaki soruyu cevaplayın.", color = Color(0xFFFFD27A), fontSize = 13.sp)
+        }
+        Text("Mesai saati bitimine kadar", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+        Spacer(Modifier.height(12.dp))
+        sonuc.adimlar.forEach {
+            Text("• $it", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp))
+        }
+        sonuc.uyarilar.forEach {
+            Spacer(Modifier.height(8.dp))
+            Text("⚠️ $it", color = Color(0xFFFFD27A), fontSize = 12.sp)
         }
     }
 }
@@ -258,18 +228,16 @@ private fun KuruluHatirlatmalar(liste: List<Hatirlatma.Kayit>, izinUyar: () -> U
     )
     if (liste.isEmpty()) Text("Kurulu hatırlatma yok", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     liste.forEach { k ->
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surface).padding(start = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), kose = 14.dp) {
+            Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Text((if (k.eskiHesap) "⚠️ " else "") + (if (k.durusma) "Duruşma: " else "Son gün: ") + k.ad, fontWeight = FontWeight.Medium)
-                val an = Instant.ofEpochMilli(k.ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                Text("${k.tarih} · Bildirim ${tarihKisa(an)}, 09.00", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text((if (k.eskiHesap) "⚠️ " else "") + (if (k.durusma) "Duruşma: " else "Son gün: ") + k.ad, fontWeight = FontWeight.Medium)
+                    val an = Instant.ofEpochMilli(k.ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    Text("${k.tarih} · Bildirim ${tarihKisa(an)}, 09.00", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (k.durusma) Spacer(Modifier.width(12.dp))
+                else IconButton({ sil(k) }) { Icon(Icons.Rounded.Close, "Hatırlatmayı sil", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (k.durusma) Spacer(Modifier.width(12.dp))
-            else IconButton({ sil(k) }) { Icon(Icons.Filled.Close, "Hatırlatmayı sil", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
     if (liste.any { it.durusma }) Text(
@@ -287,13 +255,12 @@ private fun KuruluHatirlatmalar(liste: List<Hatirlatma.Kayit>, izinUyar: () -> U
 
 @Composable
 private fun SureSatir(ad: String, sure: String, secili: Boolean, tikla: () -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = tikla),
-        shape = RoundedCornerShape(12.dp),
-        color = if (secili) Altin.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (secili) 1.5.dp else 0.dp, if (secili) Altin else Color.Transparent),
+    val r = MaterialTheme.colorScheme
+    Kutu(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), kose = 14.dp, renk = if (secili) r.secondaryContainer else r.surface,
+        kenar = if (secili) Altin else r.outlineVariant, kenarKalinligi = if (secili) 1.5.dp else 1.dp, tikla = tikla,
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 4.dp, end = 14.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(secili, onClick = tikla)
             Text(ad, Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Text(sure, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)

@@ -8,7 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,7 +34,7 @@ fun WebEkrani(baslik: String, url: String, kapat: () -> Unit) {
     BackHandler { if (wv?.canGoBack() == true) wv?.goBack() else kapat() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().background(Lacivert).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(kapat) { Icon(Icons.Filled.Close, "Kapat", tint = Color.White) }
+            IconButton(kapat) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
             Text(baslik, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
         if (yukleniyor) LinearProgressIndicator(Modifier.fillMaxWidth())

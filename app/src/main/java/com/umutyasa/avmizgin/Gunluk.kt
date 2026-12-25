@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,20 +85,21 @@ fun GunlukKartlar() {
     val soz = remember { MOTIVASYON[gunIndeks(MOTIVASYON.size)] }
     val bilgi = remember { HUKUK_BILGI[gunIndeks(HUKUK_BILGI.size, 7)] }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-            Column(Modifier.padding(14.dp)) {
-                Text("✨ Günün sözü", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                Text(soz, fontStyle = FontStyle.Italic, fontSize = 15.sp, lineHeight = 22.sp)
-            }
-        }
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-            Column(Modifier.padding(14.dp)) {
-                Text("⚖️ Biliyor muydunuz?", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                Text(bilgi, fontSize = 15.sp, lineHeight = 22.sp)
+        GunlukKart("✨", "Günün sözü", soz, FontStyle.Italic)
+        GunlukKart("⚖️", "Biliyor muydunuz?", bilgi)
+    }
+}
+
+@Composable
+private fun GunlukKart(emoji: String, baslik: String, metin: String, bicim: FontStyle? = null) {
+    Kutu(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp)) {
+            EmojiKutu(emoji, Altin)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(baslik, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AltinYazi)
+                Spacer(Modifier.height(3.dp))
+                Text(metin, fontStyle = bicim, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 22.sp)
             }
         }
     }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lacivert">#14213D</color>
+    <!-- Uygulama çizilene kadar görünen pencere: beyaz parlamasın. -->
+    <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/lacivert</item>
+        <item name="android:statusBarColor">@color/lacivert</item>
+        <item name="android:navigationBarColor">@color/lacivert</item>
+    </style>
+</resources>

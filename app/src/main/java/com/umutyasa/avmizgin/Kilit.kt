@@ -7,9 +7,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,12 +53,12 @@ fun KilitEkrani(vm: VM) {
         val etkinlik = ctx as? Activity
         BackHandler { etkinlik?.moveTaskToBack(true) }
         Surface(Modifier.fillMaxSize(), color = Lacivert, contentColor = Color.White) {
-            Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.Lock, null, tint = Altin, modifier = Modifier.size(56.dp))
+            Column(Modifier.fillMaxSize().background(LACIVERT_ZEMIN).padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painterResource(R.drawable.b_kilit), null, Modifier.size(104.dp))
                 Spacer(Modifier.height(16.dp))
                 Text("Av.Mizgin kilitli", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(24.dp))
-                Button({ sor() }, colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert)) { Text("Kilidi aç") }
+                AltinDugme({ sor() }) { Text("Kilidi aç", fontWeight = FontWeight.SemiBold) }
             }
         }
     }

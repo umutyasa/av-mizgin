@@ -8,8 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -230,7 +230,7 @@ fun SablonSecici(kapat: () -> Unit, sec: (Sablon) -> Unit) {
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { sec(s) }.padding(vertical = 10.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(s.emoji, fontSize = 20.sp)
+                        EmojiResmi(s.emoji, 28.dp)
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text(s.ad, fontWeight = FontWeight.Medium)
@@ -252,13 +252,13 @@ fun DilekceEkrani(d: Dosya, s: Sablon, kapat: () -> Unit) {
     var sifat by remember { mutableIntStateOf(1) }
     var metin by remember(sifat) { mutableStateOf(doldur(s, d, sifat)) }
     BackHandler { kapat() }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar(s.ad, s.dayanak, geri = kapat) {
-                IconButton({ pano.setText(AnnotatedString(metin)); Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show() }) { Icon(Icons.Filled.ContentCopy, "Kopyala") }
+                IconButton({ pano.setText(AnnotatedString(metin)); Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show() }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                 IconButton({
                     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, metin), null))
-                }) { Icon(Icons.Filled.Share, "Paylaş") }
+                }) { Icon(Icons.Rounded.Share, "Paylaş") }
             }
             if (s.sifatSec) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Müvekkil:", fontSize = 13.sp)

@@ -9,13 +9,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,14 +38,17 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun AyarEkrani(vm: VM) {
     BackHandler { vm.ayarGoster = false }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar("Ayarlar", geri = { vm.ayarGoster = false })
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Kart("🎨 Görünüm") {
                     listOf("Sistem temasını kullan", "Açık tema", "Koyu tema").forEachIndexed { i, ad ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(vm.tema == i, { vm.temaSec(i) }); Text(ad)
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(vm.tema == i, role = Role.RadioButton) { vm.temaSec(i) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(vm.tema == i, null); Spacer(Modifier.width(12.dp)); Text(ad)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -67,9 +71,9 @@ fun AyarEkrani(vm: VM) {
 
 @Composable
 private fun Kart(baslik: String, icerik: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(baslik, fontWeight = FontWeight.SemiBold, color = Altin)
+    Kutu(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            AltBaslik(baslik)
             Spacer(Modifier.height(8.dp))
             icerik()
         }
@@ -98,8 +102,8 @@ private fun ColumnScope.Yedekleme(vm: VM) {
         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         Spacer(Modifier.width(12.dp))
         Text(adim.metin, fontSize = 14.sp)
-    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ parolaBelirle = true }, colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert)) { Text("Yedek al") }
+    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        AltinDugme({ parolaBelirle = true }) { Text("Yedek al", fontWeight = FontWeight.SemiBold) }
         OutlinedButton({ oku.launch(arrayOf("*/*")) }) { Text("Geri yükle") }
     }
     vm.bildirim?.let { Spacer(Modifier.height(8.dp)); Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
@@ -164,7 +168,7 @@ private fun ParolaAlani(etiket: String, deger: String, degis: (String) -> Unit) 
         visualTransformation = if (goster) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         trailingIcon = {
-            IconButton({ goster = !goster }) { Icon(if (goster) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (goster) "Parolayı gizle" else "Parolayı göster") }
+            IconButton({ goster = !goster }) { Icon(if (goster) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (goster) "Parolayı gizle" else "Parolayı göster") }
         },
     )
 }

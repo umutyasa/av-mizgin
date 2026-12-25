@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -90,30 +91,18 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Box(
-                Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Lacivert, Color(0xFF22345F))))
-                    .padding(horizontal = 20.dp, vertical = 22.dp)
-            ) {
-                Column {
-                    Text("Dosyalarım", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Duruşma ve müvekkil bakiyesi takibi", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                }
+            SayfaBasligi("Dosyalarım", "Duruşma ve müvekkil bakiyesi takibi")
+        }
+        item {
+            Row(Modifier.padding(16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Ozet("📁", "${acik.size}", "Açık dosya", Modifier.weight(1f).fillMaxHeight())
+                Ozet("📅", "$hafta", "7 gün içinde duruşma", Modifier.weight(1f).fillMaxHeight())
+                Ozet("💰", para(bakiye), "Toplam bakiye", Modifier.weight(1f).fillMaxHeight())
             }
         }
         item {
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ozet("📁", "${acik.size}", "Açık dosya", Modifier.weight(1f))
-                Ozet("📅", "$hafta", "7 gün içinde duruşma", Modifier.weight(1f))
-                Ozet("💰", para(bakiye), "Toplam bakiye", Modifier.weight(1f))
-            }
-        }
-        item {
-            Button(
-                onClick = yeni, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert),
-            ) {
-                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(6.dp)); Text("Yeni dosya", fontWeight = FontWeight.SemiBold)
+            AltinDugme(yeni, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("Yeni dosya", fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(onClick = { sablonDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text("📄 Dilekçe şablonları")
@@ -123,17 +112,14 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
             item { BolumBasligi("📅 Yaklaşan duruşmalar", Altin) }
             items(gelecek.take(5)) { u ->
                 val dos = dosyalar.firstOrNull { it.id == u.dosyaId }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
-                        .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
-                        .clickable { ac(u.dosyaId) }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { ac(u.dosyaId) }) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(dos?.muvekkil ?: "", fontWeight = FontWeight.SemiBold)
-                        Text(listOf(dos?.mahkeme, u.aciklama).filter { !it.isNullOrBlank() }.joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(dos?.muvekkil ?: "", fontWeight = FontWeight.SemiBold)
+                            Text(listOf(dos?.mahkeme, u.aciklama).filter { !it.isNullOrBlank() }.joinToString(" · "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(zamanYaz(u.zaman), Modifier.padding(start = 8.dp), fontSize = 12.sp, color = AltinYazi, fontWeight = FontWeight.Bold)
                     }
-                    Text(zamanYaz(u.zaman), fontSize = 12.sp, color = Altin, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -144,14 +130,10 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
         items(dosyalar, key = { it.id }) { x ->
             val kalan = x.ucret + masraflar.filter { it.dosyaId == x.id }.sumOf { it.tutar } - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar }
             val sonraki = durusmalar.firstOrNull { it.dosyaId == x.id && it.zaman >= simdi }
-            Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { ac(x.id) },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
+            Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { ac(x.id) }) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (x.kapali) "✅" else "📁", fontSize = 20.sp)
+                        EmojiResmi(if (x.kapali) "✅" else "📁", 28.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(x.muvekkil, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -160,12 +142,12 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
                         }
                         if (x.ucret > 0 || kalan > 0) Text(
                             if (kalan > 0) para(kalan) else "Ödendi",
-                            color = if (kalan > 0) KIRMIZI else YESIL, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                            color = (if (kalan > 0) KIRMIZI else YESIL).okunur(), fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                         )
                     }
                     if (sonraki != null && !x.kapali) {
                         Spacer(Modifier.height(6.dp))
-                        Text("📅 ${zamanYaz(sonraki.zaman)}", fontSize = 12.sp, color = Altin)
+                        Text("📅 ${zamanYaz(sonraki.zaman)}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AltinYazi)
                     }
                 }
             }
@@ -177,10 +159,11 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
 
 @Composable
 private fun Ozet(emoji: String, deger: String, etiket: String, mod: Modifier) {
-    Card(mod, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(10.dp)) {
-            Text(emoji, fontSize = 16.sp)
-            Text(deger, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+    Kutu(mod) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
+            EmojiResmi(emoji, 24.dp)
+            Spacer(Modifier.height(6.dp))
+            Text(deger, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(etiket, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -234,21 +217,13 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
     val simdi = System.currentTimeMillis()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(
-            Modifier.fillMaxWidth().background(Lacivert).padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(geri) { Icon(Icons.Filled.ArrowBack, "Geri", tint = Color.White) }
-            Text(d.muvekkil, Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            IconButton(duzenle) { Icon(Icons.Filled.Edit, "Düzenle", tint = Altin) }
-            IconButton({ silDlg = true }) { Icon(Icons.Filled.Delete, "Sil", tint = Color(0xFFFFB4A9)) }
+        UstBar(d.muvekkil, geri = geri) {
+            IconButton(duzenle) { Icon(Icons.Rounded.Edit, "Düzenle", tint = Altin) }
+            IconButton({ silDlg = true }) { Icon(Icons.Rounded.Delete, "Sil", tint = Color(0xFFFFB4A9)) }
         }
 
         if (listOf(d.karsiTaraf, d.mahkeme, d.esas, d.konu, d.notlar).all { it.isBlank() }) Spacer(Modifier.height(16.dp))
-        else Card(
-            Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
+        else Kutu(Modifier.fillMaxWidth().padding(16.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Bilgi("Karşı taraf", d.karsiTaraf)
                 Bilgi("Mahkeme", d.mahkeme)
@@ -258,19 +233,14 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
             }
         }
 
-        Text("💰 Ücret ve tahsilat", Modifier.padding(horizontal = 16.dp), fontWeight = FontWeight.SemiBold, color = Altin)
-        Card(
-            Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Lacivert),
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text("KALAN BAKİYE", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (d.ucret + masrafToplam <= 0) "Ücret girilmedi" else if (kalan > 0) para(kalan) else "Tamamı ödendi",
-                    color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif,
-                )
-                if (d.ucret + masrafToplam > 0) Text("Ücret ${para(d.ucret)} · Masraf ${para(masrafToplam)} · Tahsil ${para(toplam)}".replace(" ₺", "\u00A0₺"), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
-            }
+        AltBaslik("💰 Ücret ve tahsilat", Modifier.padding(horizontal = 16.dp))
+        LacivertKart(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("KALAN BAKİYE", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (d.ucret + masrafToplam <= 0) "Ücret girilmedi" else if (kalan > 0) para(kalan) else "Tamamı ödendi",
+                color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif,
+            )
+            if (d.ucret + masrafToplam > 0) Text("Ücret ${para(d.ucret)} · Masraf ${para(masrafToplam)} · Tahsil ${para(toplam)}".replace(" ₺", "\u00A0₺"), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
         }
         BaslikSatir("Ödemeler") { odemeDlg = true }
         if (tahsilatlar.isEmpty()) Text("Ödeme kaydı yok", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -289,7 +259,7 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         }
 
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("📎 Belgeler", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Altin)
+            AltBaslik("📎 Belgeler", Modifier.weight(1f))
             TextButton({ dosyaSec.launch("*/*") }) { Text("Dosya") }
             TextButton({
                 val dn = "foto_${System.currentTimeMillis()}.jpg"
@@ -331,10 +301,7 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         ) { Text("🧾 Hesap dökümünü paylaş") }
         Spacer(Modifier.height(8.dp))
-        Button(
-            onClick = { sablonDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Altin, contentColor = Lacivert),
-        ) { Text("📄 Dilekçe hazırla", fontWeight = FontWeight.SemiBold) }
+        AltinDugme({ sablonDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { Text("📄 Dilekçe hazırla", fontWeight = FontWeight.SemiBold) }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = { scope.launch { vm.ddao.dosyaKaydet(d.copy(kapali = !d.kapali)) } },
@@ -396,23 +363,21 @@ private fun Bilgi(etiket: String, deger: String) {
 @Composable
 private fun BaslikSatir(ad: String, ekle: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(ad, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Altin)
-        TextButton(ekle) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Ekle") }
+        AltBaslik(ad, Modifier.weight(1f))
+        TextButton(ekle) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Ekle") }
     }
 }
 
 @Composable
 private fun KayitSatir(ust: String, alt: String, gecmis: Boolean = false, tikla: (() -> Unit)? = null, sil: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface).then(if (tikla != null) Modifier.clickable { tikla() } else Modifier).padding(start = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), kose = 14.dp, tikla = tikla) {
+        Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(ust, fontWeight = FontWeight.Medium, color = if (gecmis) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-            if (alt.isNotBlank()) Text(alt, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(ust, fontWeight = FontWeight.Medium, color = if (gecmis) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                if (alt.isNotBlank()) Text(alt, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(sil) { Icon(Icons.Rounded.Close, "Sil", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        IconButton(sil) { Icon(Icons.Filled.Close, "Sil", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -486,7 +451,7 @@ private fun DurusmaDialog(kapat: () -> Unit, tamam: (Long, String) -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ takvim = true }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Event, null); Spacer(Modifier.width(8.dp)); Text(gun.format(GUN_FMT))
+                    Icon(Icons.Rounded.Event, null); Spacer(Modifier.width(8.dp)); Text(gun.format(GUN_FMT))
                 }
                 Alan("Saat (SS:DD)", saat, KeyboardType.Number) { saat = it.take(5) }
                 Alan("Açıklama (örn. tanık dinleme)", acik) { acik = it }

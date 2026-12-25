@@ -17,7 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -154,7 +154,7 @@ fun SonucEtiketi(sonuc: String) {
         u.contains("ONAMA") || u.contains("ONANMASI") -> Color(0xFF2E7D5B)
         u.contains("BOZMA") -> Color(0xFFB3261E)
         else -> Color(0xFF6B6B6B)
-    }
+    }.okunur()
     if (sonuc.isBlank()) return
     Box(Modifier.clip(RoundedCornerShape(8.dp)).background(renk.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
         Text(sonuc, color = renk, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -238,10 +238,11 @@ fun IctihatEkrani(vm: VM) {
             value = vm.kSorgu, onValueChange = { vm.kSorgu = it }, singleLine = true,
             placeholder = { Text("Kelime veya künye: 2020/1234 E. 2021/567 K.") },
             leadingIcon = { Text("⚖️", fontSize = 18.sp) },
-            trailingIcon = { IconButton(onClick = { vm.kararAra(vm.kSorgu) }) { Icon(Icons.Filled.Search, "Ara") } },
+            trailingIcon = { IconButton(onClick = { vm.kararAra(vm.kSorgu) }) { Icon(Icons.Rounded.Search, "Ara") } },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { vm.kararAra(vm.kSorgu) }),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
         Row(
@@ -285,10 +286,10 @@ fun IctihatEkrani(vm: VM) {
             !vm.kYapildi && !vm.kYukleniyor -> Katalog(vm)
             vm.kSonuc.isEmpty() && vm.kYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             vm.kSonuc.isEmpty() && vm.kHata != null -> BosDurum(
-                Icons.Filled.CloudOff, vm.kHata ?: "",
+                R.drawable.b_bulut, vm.kHata ?: "",
                 if (vm.kHata?.startsWith("En az") == true) "" else "Bağlantını kontrol edip tekrar dene.",
             )
-            vm.kSonuc.isEmpty() -> BosDurum(Icons.Filled.SearchOff, "Sonuç bulunamadı", "Farklı kelime veya filtre dene.")
+            vm.kSonuc.isEmpty() -> BosDurum(R.drawable.b_buyutec, "Sonuç bulunamadı", "Farklı kelime veya filtre dene.")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                 item {
                     Text(
@@ -298,11 +299,7 @@ fun IctihatEkrani(vm: VM) {
                     )
                 }
                 items(vm.kSonuc, key = { it.id }) { k ->
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.kararAc(k) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    ) {
+                    Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.kararAc(k) }) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(k.daire, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -359,7 +356,7 @@ fun DaireSecici(vm: VM, kapat: () -> Unit) {
             if (vm.daireler.isEmpty()) Text("Liste yükleniyor…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 gruplar.forEach { (baslik, liste) ->
-                    item { Text(baslik, Modifier.padding(top = 10.dp, bottom = 2.dp), fontWeight = FontWeight.SemiBold, color = Altin) }
+                    item { AltBaslik(baslik, Modifier.padding(top = 10.dp, bottom = 2.dp)) }
                     items(liste, key = { it.id }) { d ->
                         Row(
                             Modifier.fillMaxWidth().clickable { secili = if (d.id in secili) secili - d.id else secili + d.id },
@@ -427,28 +424,28 @@ fun KararEkrani(vm: VM) {
     val kayitli = d != null && vm.kayitlar.collectAsState().value.any { it.id == d.id }
     val tam = d?.let { "${it.baslik}\n${it.mahkeme} · ${it.tarih}\n\n${it.metin}" } ?: ""
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar("Karar", d?.baslik, geri = { vm.kararKapat() }) {
                 if (d != null) {
                     IconButton(onClick = { vm.kararKaydetDegistir(d, kayitli) }) {
-                        Icon(if (kayitli) Icons.Filled.Star else Icons.Filled.StarBorder, "Kaydet", tint = if (kayitli) Altin else Color.White)
+                        Icon(if (kayitli) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Kaydet", tint = if (kayitli) Altin else Color.White)
                     }
                     IconButton(onClick = {
                         pano.setText(AnnotatedString(tam))
                         Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
-                    }) { Icon(Icons.Filled.ContentCopy, "Kopyala") }
+                    }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                     IconButton(onClick = {
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tam), null))
-                    }) { Icon(Icons.Filled.Share, "Paylaş") }
+                    }) { Icon(Icons.Rounded.Share, "Paylaş") }
                 }
             }
             when {
                 vm.acikYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                d == null -> BosDurum(Icons.Filled.CloudOff, vm.acikHata ?: "Karar açılamadı", "Bağlantını kontrol edip tekrar dene.")
+                d == null -> BosDurum(R.drawable.b_bulut, vm.acikHata ?: "Karar açılamadı", "Bağlantını kontrol edip tekrar dene.")
                 else -> SelectionContainer {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                        Text(d.daire.uppercase(Locale("tr", "TR")), fontSize = 11.sp, letterSpacing = 1.sp, color = Altin, fontWeight = FontWeight.SemiBold)
+                        Text(d.daire.uppercase(Locale("tr", "TR")), fontSize = 11.sp, letterSpacing = 1.sp, color = AltinYazi, fontWeight = FontWeight.Bold)
                         Text(
                             "${d.esas} E. · ${d.karar} K.", fontSize = 26.sp, fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp),
@@ -488,15 +485,11 @@ fun FavoriEkrani(vm: VM) {
     Column(Modifier.fillMaxSize()) {
         UstBar("Favoriler", "${liste.size} madde · ${kayit.size} karar", geri = { vm.sekme = 0 })
         if (liste.isEmpty() && kayit.isEmpty()) {
-            BosDurum(Icons.Filled.StarBorder, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekle. Kaydedilen kararlar internetsiz de okunur.")
+            BosDurum(R.drawable.b_yildiz, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekle. Kaydedilen kararlar internetsiz de okunur.")
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
             if (liste.isNotEmpty()) item { BolumBasligi("📌 Maddeler", Altin) }
             items(liste) { f ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.maddeAc(f.kod, f.no) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
+                Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.maddeAc(f.kod, f.no) }) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -506,17 +499,13 @@ fun FavoriEkrani(vm: VM) {
                             }
                             if (f.baslik.isNotBlank()) Text(f.baslik, Modifier.padding(top = 4.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Icon(Icons.Filled.Star, null, tint = Altin)
+                        Icon(Icons.Rounded.Star, null, tint = Altin)
                     }
                 }
             }
             if (kayit.isNotEmpty()) item { BolumBasligi("📚 Kararlar", Altin) }
             items(kayit, key = { it.id }) { k ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.kayitAc(k) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
+                Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.kayitAc(k) }) {
                     Column(Modifier.padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(k.daire, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

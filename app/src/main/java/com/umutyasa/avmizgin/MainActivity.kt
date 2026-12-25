@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,14 +26,16 @@ import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -482,13 +485,13 @@ fun Uygulama(vm: VM = viewModel()) {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(vm.snack) },
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBar(Modifier.shadow(16.dp, ambientColor = Lacivert, spotColor = Lacivert), containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     listOf(
-                        Triple("Kanunlar", Icons.Filled.LibraryBooks, 0),
-                        Triple("Ara", Icons.Filled.Search, 1),
-                        Triple("İçtihat", Icons.Filled.Gavel, 2),
-                        Triple("Hesap", Icons.Filled.Event, 4),
-                        Triple("Dosyalar", Icons.Filled.Folder, 5),
+                        Triple("Kanunlar", Icons.Rounded.LibraryBooks, 0),
+                        Triple("Ara", Icons.Rounded.Search, 1),
+                        Triple("İçtihat", Icons.Rounded.Gavel, 2),
+                        Triple("Hesap", Icons.Rounded.Event, 4),
+                        Triple("Dosyalar", Icons.Rounded.Folder, 5),
                     ).forEach { (ad, ikon, i) ->
                         NavigationBarItem(
                             selected = sekme == i, onClick = { vm.sekme = i },
@@ -498,14 +501,20 @@ fun Uygulama(vm: VM = viewModel()) {
                 }
             },
         ) { p ->
-            Box(Modifier.padding(p).fillMaxSize()) {
-                when (sekme) {
-                    0 -> if (vm.kanunKod != null) KanunEkrani(vm) else AnaEkran(vm)
-                    1 -> AramaEkrani(vm)
-                    2 -> IctihatEkrani(vm)
-                    4 -> SureAraclari(vm)
-                    5 -> DosyaEkrani(vm)
-                    else -> FavoriEkrani(vm)
+            val kanun = if (sekme == 0) vm.kanunKod else null
+            val yerler = rememberSaveableStateHolder()
+            Box(Modifier.padding(p).fillMaxSize().belir(kanun ?: sekme, sagdan = kanun != null)) {
+                // Listeye dönünce kaldığı yerden sürer. Hesap ve Dosyalar her girişte baştan açılır: eski tarihle hesap yapılmasın.
+                if (sekme == 4) SureAraclari(vm)
+                else if (sekme == 5) DosyaEkrani(vm)
+                else yerler.SaveableStateProvider("$sekme $kanun") {
+                    when {
+                        kanun != null -> KanunEkrani(vm)
+                        sekme == 0 -> AnaEkran(vm)
+                        sekme == 1 -> AramaEkrani(vm)
+                        sekme == 2 -> IctihatEkrani(vm)
+                        else -> FavoriEkrani(vm)
+                    }
                 }
             }
         }
@@ -525,47 +534,30 @@ fun Uygulama(vm: VM = viewModel()) {
 fun AnaEkran(vm: VM) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
-            Box(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Lacivert, Color(0xFF22345F))))
-                    .padding(horizontal = 20.dp, vertical = 28.dp)
-            ) {
-                Icon(
-                    Icons.Filled.Balance, null, tint = Altin,
-                    modifier = Modifier.size(96.dp).align(Alignment.CenterEnd).alpha(0.25f),
-                )
-                IconButton(onClick = { vm.ayarGoster = true }, modifier = Modifier.align(Alignment.TopEnd)) {
-                    Icon(Icons.Filled.Settings, "Ayarlar", tint = Color.White)
+            Box {
+                Box(Modifier.padding(bottom = 27.dp)) {
+                    SayfaBasligi("Av.Mizgin", "Mevzuat ve içtihat, cebinizde", buyuk = true, altBosluk = 24.dp) {
+                        IconButton(onClick = { vm.ayarGoster = true }) { Icon(Icons.Rounded.Settings, "Ayarlar", tint = Color.White) }
+                    }
                 }
-                Column {
-                    Text("Av.Mizgin", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Mevzuat ve içtihat, cebinizde", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
+                Kutu(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 16.dp), kose = 18.dp, tikla = { vm.sekme = 1 }) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Search, null, tint = AltinYazi)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Madde veya kelime ara (örn. tck 81)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
         item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
-                    .clickable { vm.sekme = 1 }.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(10.dp))
-                Text("Madde veya kelime ara (örn. tck 81)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface).clickable { vm.sekme = FAVORI }.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("⭐", fontSize = 18.sp)
-                Spacer(Modifier.width(10.dp))
-                Text("Favorilerim", Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Kutu(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), tikla = { vm.sekme = FAVORI }) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EmojiResmi("⭐", 26.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Favorilerim", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", fontWeight = FontWeight.Bold, color = AltinYazi)
+                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         item { GunlukKartlar() }
@@ -613,12 +605,7 @@ fun AnaEkran(vm: VM) {
         }
         item { BolumBasligi("📚 İçtihat", Altin) }
         item {
-            Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.sekme = 2 },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            ) {
+            Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.sekme = 2 }) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     EmojiKutu("⚖️", Altin)
                     Spacer(Modifier.width(14.dp))
@@ -626,7 +613,7 @@ fun AnaEkran(vm: VM) {
                         Text("Yargıtay kararları", fontWeight = FontWeight.SemiBold)
                         Text("Daire ve yıla göre canlı arama", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -634,38 +621,8 @@ fun AnaEkran(vm: VM) {
 }
 
 @Composable
-fun BolumBasligi(ad: String, renk: Color) {
-    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 4.dp, height = 16.dp).clip(RoundedCornerShape(2.dp)).background(renk))
-        Spacer(Modifier.width(8.dp))
-        Text(ad, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onBackground)
-    }
-}
-
-@Composable
-fun EmojiKutu(emoji: String, renk: Color) {
-    Box(
-        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(renk.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) { Text(emoji, fontSize = 22.sp) }
-}
-
-@Composable
-fun IkonKutu(ikon: ImageVector, renk: Color) {
-    Box(
-        Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(renk.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
-    ) { Icon(ikon, null, tint = renk) }
-}
-
-@Composable
 fun KanunKart(k: Kanun, renk: Color, sayi: Int?, tikla: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable(onClick = tikla),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
+    Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = tikla) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             EmojiKutu(k.emoji, renk)
             Spacer(Modifier.width(14.dp))
@@ -676,21 +633,17 @@ fun KanunKart(k: Kanun, renk: Color, sayi: Int?, tikla: () -> Unit) {
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 fun GuncellemeKarti(vm: VM) {
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
+    Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), renk = MaterialTheme.colorScheme.primaryContainer, kenar = AltinYazi.copy(alpha = 0.5f)) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.SystemUpdate, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(Icons.Rounded.SystemUpdate, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 Spacer(Modifier.width(12.dp))
                 Text(vm.durum ?: "Yeni sürüm var", Modifier.weight(1f), color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Button(onClick = { vm.guncelle() }, enabled = vm.durum?.startsWith("İndiriliyor") != true) { Text("Güncelle") }
@@ -708,30 +661,16 @@ fun GuncellemeKarti(vm: VM) {
 // ---------- Kanun ekranı ----------
 
 @Composable
-fun UstBar(baslik: String, alt: String? = null, geri: (() -> Unit)? = null, aksiyonlar: @Composable RowScope.() -> Unit = {}) {
-    Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (geri != null) IconButton(onClick = geri) { Icon(Icons.Filled.ArrowBack, "Geri") }
-            else Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(baslik, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (alt != null) Text(alt, fontSize = 12.sp, modifier = Modifier.alpha(0.8f), maxLines = 1)
-            }
-            aksiyonlar()
-        }
-    }
-}
-
-@Composable
 fun AramaKutusu(deger: String, ipucu: String, degisti: (String) -> Unit) {
     OutlinedTextField(
         value = deger, onValueChange = degisti, singleLine = true,
         placeholder = { Text(ipucu) },
-        leadingIcon = { Icon(Icons.Filled.Search, null) },
+        leadingIcon = { Icon(Icons.Rounded.Search, null) },
         trailingIcon = if (deger.isNotEmpty()) ({
-            IconButton(onClick = { degisti("") }) { Icon(Icons.Filled.Close, "Temizle") }
+            IconButton(onClick = { degisti("") }) { Icon(Icons.Rounded.Close, "Temizle") }
         }) else null,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
     )
 }
@@ -765,12 +704,12 @@ fun KanunEkrani(vm: VM) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).background(renk.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 8.dp),
+                        Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(renk.okunur().copy(alpha = 0.09f), renk.okunur().copy(alpha = 0.20f)))).padding(horizontal = 8.dp, vertical = 9.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             m.maddeNo.replace("Geçici ", "G-").replace("Ek ", "Ek-"),
-                            color = renk, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                            color = renk.okunur(), fontWeight = FontWeight.Bold, fontSize = 14.sp,
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -812,35 +751,31 @@ fun OkumaEkrani(vm: VM, m: Madde) {
     var atlaNo by remember { mutableStateOf("") }
     val renkler = listOf(Color.Gray, Color(0xFFE9B800), Color(0xFF2E7D5B), Color(0xFF1F5FA8), Color(0xFFC0392B))
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar(
                 "${k?.kisa ?: m.kanunKodu} · ${maddeEtiket(m.maddeNo)}", k?.ad, geri = { vm.geri() },
             ) {
-                IconButton(onClick = {
-                    val sorgu = (k?.ad ?: "") + if (m.maddeNo.firstOrNull()?.isDigit() == true) " ${m.maddeNo}. madde" else ""
-                    vm.ictihatAra(sorgu)
-                }) { Icon(Icons.Filled.Gavel, "İlgili kararlar") }
                 IconButton(onClick = { vm.favoriDegistir(m, favori) }) {
-                    Icon(if (favori) Icons.Filled.Star else Icons.Filled.StarBorder, "Favori", tint = if (favori) Altin else Color.White)
+                    Icon(if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", tint = if (favori) Altin else Color.White)
                 }
                 IconButton(onClick = {
                     pano.setText(AnnotatedString(tamMetin))
                     Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
-                }) { Icon(Icons.Filled.ContentCopy, "Kopyala") }
+                }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                 IconButton(onClick = {
                     ctx.startActivity(Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tamMetin), null,
                     ))
-                }) { Icon(Icons.Filled.Share, "Paylaş") }
+                }) { Icon(Icons.Rounded.Share, "Paylaş") }
             }
             SelectionContainer(Modifier.weight(1f)) {
                 // Her madde kendi başından açılsın: kaydırma konumu maddeye bağlı.
                 val kaydirma = remember(m.id) { androidx.compose.foundation.ScrollState(0) }
-                Column(Modifier.fillMaxSize().verticalScroll(kaydirma).padding(horizontal = 20.dp, vertical = 20.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(kaydirma).belir(m.id).padding(horizontal = 20.dp, vertical = 20.dp)) {
                     Text(
                         (k?.ad ?: "").uppercase(TR), fontSize = 11.sp, letterSpacing = 1.sp,
-                        color = Altin, fontWeight = FontWeight.SemiBold,
+                        color = AltinYazi, fontWeight = FontWeight.Bold,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -853,10 +788,15 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                     }
                     Spacer(Modifier.height(14.dp))
                     Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(if ((kayitliNot?.renk ?: 0) > 0) renkler[kayitliNot!!.renk] else Altin))
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
+                    AssistChip(
+                        onClick = { vm.ictihatAra((k?.ad ?: "") + if (m.maddeNo.firstOrNull()?.isDigit() == true) " ${m.maddeNo}. madde" else "") },
+                        label = { Text("İlgili kararlar") }, leadingIcon = { Icon(Icons.Rounded.Gavel, null, Modifier.size(18.dp), tint = AltinYazi) },
+                    )
+                    Spacer(Modifier.height(10.dp))
                     if (eksik) EksikUyarisi("Bu maddenin metni eksik", "Metin resmî kaynaktan tam alınamadı. Bu maddeye dayanmadan önce resmî metne bakın.", k, Modifier.padding(bottom = 14.dp))
                     paragraflar.forEach { p ->
-                        val tx = atifli(p, vm.okuVurgu, m.kanunKodu)
+                        val tx = atifli(p, vm.okuVurgu, m.kanunKodu, AltinYazi)
                         ClickableText(
                             tx,
                             style = androidx.compose.ui.text.TextStyle(
@@ -871,12 +811,9 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                         )
                         Spacer(Modifier.height(14.dp))
                     }
-                    Card(
-                        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text("📝 Notum", fontWeight = FontWeight.SemiBold, color = Altin)
+                    Kutu(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
+                        Column(Modifier.padding(14.dp)) {
+                            AltBaslik("📝 Notum")
                             OutlinedTextField(
                                 notMetin, { notMetin = it }, Modifier.fillMaxWidth().padding(top = 6.dp),
                                 placeholder = { Text("Bu madde için not ekleyin") },
@@ -884,8 +821,8 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 renkler.forEachIndexed { i, c ->
                                     Box(
-                                        Modifier.size(if (notRenk == i) 30.dp else 24.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { notRenk = i },
+                                        Modifier.size(32.dp).border(if (notRenk == i) 2.dp else 0.dp, if (notRenk == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
+                                            .padding(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { notRenk = i },
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -900,14 +837,14 @@ fun OkumaEkrani(vm: VM, m: Madde) {
             }
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { vm.maddeSec(vm.aktif - 1) }, enabled = vm.aktif > 0) { Icon(Icons.Filled.ChevronLeft, "Önceki madde") }
+                    IconButton(onClick = { vm.maddeSec(vm.aktif - 1) }, enabled = vm.aktif > 0) { Icon(Icons.Rounded.ChevronLeft, "Önceki madde") }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { atlaNo = ""; atlaDlg = true }) { Icon(Icons.Filled.FormatListNumbered, "Maddeye git") }
-                    IconButton(onClick = { if (vm.punto > 13) { vm.punto -= 1; vm.kaydetPunto() } }) { Icon(Icons.Filled.Remove, "Küçült") }
+                    IconButton(onClick = { atlaNo = ""; atlaDlg = true }) { Icon(Icons.Rounded.FormatListNumbered, "Maddeye git") }
+                    IconButton(onClick = { if (vm.punto > 13) { vm.punto -= 1; vm.kaydetPunto() } }) { Icon(Icons.Rounded.Remove, "Küçült") }
                     Text("Aa", fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { if (vm.punto < 28) { vm.punto += 1; vm.kaydetPunto() } }) { Icon(Icons.Filled.Add, "Büyüt") }
+                    IconButton(onClick = { if (vm.punto < 28) { vm.punto += 1; vm.kaydetPunto() } }) { Icon(Icons.Rounded.Add, "Büyüt") }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { vm.maddeSec(vm.aktif + 1) }, enabled = vm.aktif < vm.maddeler.size - 1) { Icon(Icons.Filled.ChevronRight, "Sonraki madde") }
+                    IconButton(onClick = { vm.maddeSec(vm.aktif + 1) }, enabled = vm.aktif < vm.maddeler.size - 1) { Icon(Icons.Rounded.ChevronRight, "Sonraki madde") }
                 }
             }
         }
@@ -957,7 +894,7 @@ private fun EskiHatirlatmaUyarisi(vm: VM) {
 private fun UyariKarti(baslik: String, aciklama: String, mod: Modifier, dugme: String?, uyari: Boolean = true, tikla: () -> Unit) {
     val r = MaterialTheme.colorScheme
     val yazi = if (uyari) r.onErrorContainer else r.onPrimaryContainer
-    Card(mod.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = if (uyari) r.errorContainer else r.primaryContainer)) {
+    Kutu(mod.fillMaxWidth(), renk = if (uyari) r.errorContainer else r.primaryContainer, kenar = yazi.copy(alpha = 0.18f)) {
         Column(Modifier.padding(14.dp)) {
             Text("${if (uyari) "⚠️" else "✅"} $baslik", fontWeight = FontWeight.SemiBold, color = yazi)
             Spacer(Modifier.height(4.dp))
@@ -970,22 +907,8 @@ private fun UyariKarti(baslik: String, aciklama: String, mod: Modifier, dugme: S
 // ---------- Arama ve favoriler ----------
 
 @Composable
-fun BosDurum(ikon: ImageVector, baslik: String, alt: String) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(ikon, null, Modifier.size(64.dp), tint = Altin.copy(alpha = 0.7f))
-        Spacer(Modifier.height(12.dp))
-        Text(baslik, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(alt, fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 fun KanunEtiketi(kod: String) {
-    val renk = grupRengi(kod)
+    val renk = grupRengi(kod).okunur()
     Box(Modifier.clip(RoundedCornerShape(8.dp)).background(renk.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
         Text(kanunBul(kod)?.kisa ?: kod, color = renk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
@@ -1009,14 +932,10 @@ fun AramaEkrani(vm: VM) {
         )
         when {
             vm.aramaMetni.isBlank() -> AramaOnerileri(vm)
-            vm.sonuc.isEmpty() -> BosDurum(Icons.Filled.SearchOff, "Sonuç bulunamadı", "Farklı bir kelime deneyin.")
+            vm.sonuc.isEmpty() -> BosDurum(R.drawable.b_buyutec, "Sonuç bulunamadı", "Farklı bir kelime deneyin.")
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                 items(vm.sonuc) { m ->
-                    Card(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { vm.maddeAc(m.kanunKodu, m.maddeNo, true) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    ) {
+                    Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.maddeAc(m.kanunKodu, m.maddeNo, true) }) {
                         Column(Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 KanunEtiketi(m.kanunKodu)

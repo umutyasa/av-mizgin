@@ -6,7 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
@@ -33,7 +33,7 @@ fun SureAraclari(vm: VM) {
     var mod by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         TabRow(
-            selectedTabIndex = mod, containerColor = Lacivert, contentColor = Color.White,
+            selectedTabIndex = mod, containerColor = Lacivert, contentColor = Color.White, divider = {},
             // Varsayılan çizgi açık temada lacivert: zeminde kayboluyor, öteki sekme seçili görünüyordu.
             indicator = { yer -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(yer[mod]), color = Altin) },
         ) {
@@ -48,7 +48,7 @@ fun SureAraclari(vm: VM) {
 fun TarihSec(etiket: String, gun: LocalDate, degis: (LocalDate) -> Unit) {
     var ac by remember { mutableStateOf(false) }
     OutlinedButton({ ac = true }, Modifier.fillMaxWidth()) {
-        Icon(Icons.Filled.Event, null); Spacer(Modifier.width(8.dp)); Text("$etiket: ${tarihYaz(gun).substringBefore(",")}")
+        Icon(Icons.Rounded.Event, null); Spacer(Modifier.width(8.dp)); Text("$etiket: ${tarihYaz(gun).substringBefore(",")}")
     }
     if (ac) TarihDialog(gun, { ac = false }) { degis(it); ac = false }
 }
@@ -107,7 +107,7 @@ fun FaizEkrani(ilkBas: LocalDate = LocalDate.now().minusMonths(6), ilkBit: Local
             if (ozel) "Dönem içinde oran değiştiyse hesabı dönemlere bölerek ayrı ayrı yapın." else FAIZ_TURLERI[tur].aciklama,
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (oranEksik) Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+        if (oranEksik) Kutu(Modifier.fillMaxWidth(), renk = MaterialTheme.colorScheme.errorContainer) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("⚠️ ${gunKisa(ORAN_SONU.plusDays(1))} sonrasının oranı uygulamada yok", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onErrorContainer)
                 Text(
@@ -123,20 +123,18 @@ fun FaizEkrani(ilkBas: LocalDate = LocalDate.now().minusMonths(6), ilkBit: Local
         } else if (satirlar.isNotEmpty()) {
             val faiz = satirlar.sumOf { it.tutar }
             val eksik = satirlar.any { it.oran == null }
-            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Lacivert)) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(if (eksik) "İŞLEMİŞ FAİZ (EKSİK)" else "İŞLEMİŞ FAİZ", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(para2(faiz), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
-                    Text("Anapara + faiz: ${para2(anapara!! + faiz)}", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
-                    Spacer(Modifier.height(10.dp))
-                    satirlar.forEach {
-                        Text(
-                            "• ${gunKisa(it.bas)} – ${gunKisa(it.bit)}: ${it.gun} gün, " +
-                                (it.oran?.let { o -> "%${String.format(TRF, "%.2f", o)} → ${para2(it.tutar)}" } ?: "oran bilinmiyor, hesaba katılmadı"),
-                            color = if (it.oran == null) Color(0xFFFFB4A9) else Color.White.copy(alpha = 0.85f),
-                            fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp),
-                        )
-                    }
+            LacivertKart(Modifier.fillMaxWidth()) {
+                Text(if (eksik) "İŞLEMİŞ FAİZ (EKSİK)" else "İŞLEMİŞ FAİZ", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(para2(faiz), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+                Text("Anapara + faiz: ${para2(anapara!! + faiz)}", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                Spacer(Modifier.height(10.dp))
+                satirlar.forEach {
+                    Text(
+                        "• ${gunKisa(it.bas)} – ${gunKisa(it.bit)}: ${it.gun} gün, " +
+                            (it.oran?.let { o -> "%${String.format(TRF, "%.2f", o)} → ${para2(it.tutar)}" } ?: "oran bilinmiyor, hesaba katılmadı"),
+                        color = if (it.oran == null) Color(0xFFFFB4A9) else Color.White.copy(alpha = 0.85f),
+                        fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp),
+                    )
                 }
             }
         }
