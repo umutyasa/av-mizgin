@@ -126,10 +126,16 @@ def kilit():
         bekle("Av.Mizgin kilitli"); kilitli_mi(); goruntu("yayin_kilit_vazgec")
         bas("Kilidi aç"); time.sleep(2); pin_gir(); bas("Teşekkürler", sn=30); bekle("Ayşe Yılmaz")
         # Uygulama arkadayken yazı boyutu ya da tema değişince ekran baştan kurulur; kilit bununla atlanamaz.
+        bas("Kanunlar"); time.sleep(1)
         ev(); kabuk("settings", "put", "system", "font_scale", "1.15"); time.sleep(65); ac(); time.sleep(3); kilitli_mi()
+        for _ in range(3):
+            if ara("Kilidi aç"):
+                break
+            geri(); time.sleep(1)
+        goruntu("yayin_kilit_ekrani"); bas("Kilidi aç"); time.sleep(2)
         # Soru ekrandayken de değişirse tek PIN yeter.
         kabuk("settings", "put", "system", "font_scale", "1.0"); time.sleep(3); kilitli_mi(); pin_gir()
-        bas("Teşekkürler", sn=30); bekle("Ayşe Yılmaz")
+        bas("Teşekkürler", sn=30); bekle("Kanunlar")
     finally:
         kabuk("settings", "put", "system", "font_scale", "1.0"); kabuk("locksettings", "clear", "--old", PIN)
     # Telefonun kilidi kaldırılınca uygulama kullanıcıyı dışarıda bırakmaz.

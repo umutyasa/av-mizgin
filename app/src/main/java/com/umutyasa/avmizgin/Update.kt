@@ -53,6 +53,26 @@ private fun denemeSurumu(): Surum? {
     }.maxByOrNull { it.kod }
 }
 
+/** Yeni sürümü indirir. GitHub'ın verdiği özetle uyuşmazsa dosyayı siler ve hata verir. */
+internal suspend fun indir(c: Context, s: Surum, ilerleme: (Int) -> Unit): File = withContext(Dispatchers.IO) {
+    val out = File(File(c.cacheDir, "updates").apply { mkdirs() }, "update.apk")
+    val con = URL(s.url).openConnection()
+    val toplam = con.contentLength
+    val h = MessageDigest.getInstance("SHA-256")
+    con.getInputStream().use { i ->
+        out.outputStream().use { o ->
+            val buf = ByteArray(32 * 1024); var n: Int; var t = 0
+            while (i.read(buf).also { n = it } > 0) {
+                o.write(buf, 0, n); h.update(buf, 0, n); t += n
+                if (toplam > 0) ilerleme(t * 100 / toplam)
+            }
+        }
+    }
+    val gelen = h.digest().joinToString("") { "%02x".format(it) }
+    if (s.ozet != null && !s.ozet.equals(gelen, ignoreCase = true)) { out.delete(); throw IllegalStateException("bozuk") }
+    out
+}
+
 suspend fun indirVeKur(c: Context, s: Surum, ilerleme: (Int) -> Unit) {
     if (!c.packageManager.canRequestPackageInstalls()) {
         c.startActivity(
@@ -61,26 +81,7 @@ suspend fun indirVeKur(c: Context, s: Surum, ilerleme: (Int) -> Unit) {
         )
         throw IllegalStateException("izin")
     }
-    val f = withContext(Dispatchers.IO) {
-        val dir = File(c.cacheDir, "updates").apply { mkdirs() }
-        val out = File(dir, "update.apk")
-        val con = URL(s.url).openConnection()
-        val toplam = con.contentLength
-        val h = MessageDigest.getInstance("SHA-256")
-        con.getInputStream().use { i ->
-            out.outputStream().use { o ->
-                val buf = ByteArray(32 * 1024); var n: Int; var t = 0
-                while (i.read(buf).also { n = it } > 0) {
-                    o.write(buf, 0, n); h.update(buf, 0, n); t += n
-                    if (toplam > 0) ilerleme(t * 100 / toplam)
-                }
-            }
-        }
-        val gelen = h.digest().joinToString("") { "%02x".format(it) }
-        if (s.ozet != null && !s.ozet.equals(gelen, ignoreCase = true)) { out.delete(); throw IllegalStateException("bozuk") }
-        out
-    }
-    val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", f)
+    val uri = FileProvider.getUriForFile(c, "${c.packageName}.files", indir(c, s, ilerleme))
     c.startActivity(
         Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")

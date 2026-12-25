@@ -499,6 +499,18 @@ class EkranTesti {
         val eski = org.json.JSONObject("""{"body":null,"assets":[{"browser_download_url":"https://x/a.apk","digest":null}]}""")
         assertEquals(Surum(9, "https://x/a.apk", null, ""), surum(9, eski))
         assertEquals(null, surum(9, org.json.JSONObject("""{"assets":[]}""")))
+        ui { vm.guncel = Surum(99, "https://x/a.apk", null, "- Parolalı tam yedek: belgeler de dahil.\n- Uygulama kilidi."); vm.sekme = 0 }
+        bekle("Neler değişti"); cek("55_guncelleme_karti")
+        ui { vm.guncel = null }
+    }
+
+    @Test fun inen_dosya_ozeti_tutmazsa_kurulmaz() {
+        val a = File(ctx.cacheDir, "paket.apk").apply { writeText("paket") }
+        val adres = a.toURI().toString()
+        val ozet = java.security.MessageDigest.getInstance("SHA-256").digest(a.readBytes()).joinToString("") { "%02x".format(it) }
+        assertEquals("paket", runBlocking { indir(ctx, Surum(9, adres, ozet, "")) {} }.readText())
+        assertEquals("bozuk", runCatching { runBlocking { indir(ctx, Surum(9, adres, "0".repeat(64), "")) {} } }.exceptionOrNull()?.message)
+        assertFalse(File(ctx.cacheDir, "updates/update.apk").exists())
     }
 
     @Test fun kanun_yuklemesi_ekrani_dondurmaz() {
