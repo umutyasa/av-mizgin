@@ -1,6 +1,7 @@
 - Parolalı tam yedek: belgeler, kararlar ve hatırlatmalar dahil. Geri yüklerken telefondaki kayıtlar silinmez, yalnız eksikler eklenir.
 - Uygulama kilidi: Ayarlar'dan açılır, telefonunuzun parmak izi ya da PIN'i sorulur.
 - Duruşma bildiriminde müvekkil adı yazmaz.
-- Dosyalar bölümü son uygulamalar görüntüsünde gizlenir.
+- Dosyalar bölümü son uygulamalar görüntüsünde gizlenir, orada ekran görüntüsü alınamaz.
+- Kayıtlar telefonun Google yedeğine şifreli girer, belgeler girmez. Ayarlar'dan kapatılır.
 - Ayarlar'a "Tüm verileri sil" geldi.
-- Uygulama küçüldü ve hızlandı.
+- Uygulama küçüldü (17 MB yerine 3 MB) ve daha hızlı açılıyor.
