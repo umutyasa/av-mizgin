@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
@@ -155,7 +156,7 @@ class EkranTesti {
     // ---------- Süre ve faiz ekranları ----------
 
     @Test fun sure_adli_tatil_sorusu() {
-        ui { r.activity.setContent { AvTema(1) { SureEkrani(vm, LocalDate.of(2027, 7, 12)) } } }
+        ui { r.activity.setContent { AvTema(1) { Surface { SureEkrani(vm, LocalDate.of(2027, 7, 12)) } } } }
         bekle("EN ERKEN TARİH")
         r.onNodeWithText("26 Temmuz 2027, Pazartesi").performScrollTo().assertIsDisplayed()
         cek("30_sure_soru")
@@ -173,7 +174,7 @@ class EkranTesti {
     }
 
     @Test fun faiz_yeni_yilda_uyarir() {
-        ui { r.activity.setContent { AvTema(1) { FaizEkrani(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 2, 1)) } } }
+        ui { r.activity.setContent { AvTema(1) { Surface { FaizEkrani(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 2, 1)) } } } }
         r.onNodeWithText("Anapara (₺)").performTextInput("100000,50")
         bekle("= 100.000,50 ₺"); bekle("sonrasının oranı uygulamada yok"); bekle("İŞLEMİŞ FAİZ (EKSİK)")
         cek("33_faiz_uyari")

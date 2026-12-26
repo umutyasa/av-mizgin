@@ -1,3 +1,5 @@
+- Yeni görünüm: üç boyutlu simgeler, lacivert ve altın başlıklar, daha okunaklı yazılar, düzeltilmiş koyu tema.
+- Maddeden ya da karardan geri dönünce liste kaldığınız yerden sürer.
 - Parolalı tam yedek: belgeler, kararlar ve hatırlatmalar dahil. Geri yüklerken telefondaki kayıtlar silinmez, yalnız eksikler eklenir.
 - Uygulama kilidi: Ayarlar'dan açılır, telefonunuzun parmak izi ya da PIN'i sorulur.
 - Duruşma bildiriminde müvekkil adı yazmaz.

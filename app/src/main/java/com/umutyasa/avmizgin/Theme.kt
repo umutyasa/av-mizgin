@@ -34,13 +34,14 @@ private val Acik = lightColorScheme(
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFCFBF8), surfaceContainer = Color(0xFFF9F7F2),
     surfaceContainerHigh = Color(0xFFF4F1EA), surfaceContainerHighest = Color(0xFFEEEAE0),
     outline = Color(0xFFA9A79F), outlineVariant = Color(0xFFE4DFD3),
+    inverseSurface = Color(0xFF1D2C50), inverseOnSurface = Color.White, inversePrimary = Altin,
 )
 
 private val Koyu = darkColorScheme(
     primary = Color(0xFFB4C6F2), onPrimary = Color(0xFF0E1A33),
     primaryContainer = Color(0xFF243460), onPrimaryContainer = Color(0xFFDFE7FA),
     secondary = Color(0xFFE6C26A), onSecondary = Color(0xFF1B1400),
-    secondaryContainer = Color(0xFF4A3A12), onSecondaryContainer = Color(0xFFFBE7B2),
+    secondaryContainer = Color(0xFF40361F), onSecondaryContainer = Color(0xFFFBE7B2),
     tertiary = Color(0xFFF0B3BC), onTertiary = Color(0xFF3F0A13),
     tertiaryContainer = Color(0xFF55222C), onTertiaryContainer = Color(0xFFFBDDE1),
     background = Color(0xFF0E131E), onBackground = Color(0xFFE6E8EF),
@@ -49,6 +50,7 @@ private val Koyu = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0B0F18), surfaceContainerLow = Color(0xFF151C2A), surfaceContainer = Color(0xFF182030),
     surfaceContainerHigh = Color(0xFF1F283A), surfaceContainerHighest = Color(0xFF283246),
     outline = Color(0xFF6D7588), outlineVariant = Color(0xFF2C364B),
+    inverseSurface = Color(0xFFE6E8EF), inverseOnSurface = Color(0xFF1B1E26), inversePrimary = Color(0xFF85620C),
 )
 
 // Satır aralığı yazı boyuna göre: küçük yazılarda satırlar birbirinden kopmaz. Alan etiketi bodyLarge ile bodySmall arasında geçiş yapar, ikisinin birimi aynı kalmalı.

@@ -259,7 +259,7 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         }
 
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AltBaslik("📎 Belgeler", Modifier.weight(1f))
+            AltBaslik("📑 Belgeler", Modifier.weight(1f))
             TextButton({ dosyaSec.launch("*/*") }) { Text("Dosya") }
             TextButton({
                 val dn = "foto_${System.currentTimeMillis()}.jpg"

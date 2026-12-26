@@ -211,7 +211,8 @@ fun SayfaBasligi(baslik: String, alt: String, buyuk: Boolean = false, altBosluk:
     Column(Modifier.fillMaxWidth().background(LACIVERT_ZEMIN)) {
         Box(
             Modifier.fillMaxWidth().drawBehind {
-                drawRect(Brush.radialGradient(listOf(AltinAcik.copy(alpha = 0.26f), Color.Transparent), Offset(size.width * 0.74f, size.height * 0.6f), size.height * 1.1f))
+                // Hale üst kenara varmadan söner: durum çubuğuyla arada çizgi kalmaz.
+                drawRect(Brush.radialGradient(listOf(AltinAcik.copy(alpha = 0.24f), Color.Transparent), Offset(size.width * 0.74f, size.height * 0.56f), size.height * 0.56f))
             }
         ) {
             val boy = if (buyuk) 124.dp else 92.dp
