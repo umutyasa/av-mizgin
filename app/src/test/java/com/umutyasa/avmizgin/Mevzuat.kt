@@ -10,11 +10,13 @@ object Mevzuat {
             k as Map<*, *>
             (k["maddeler"] as List<*>).map { m ->
                 m as Map<*, *>
-                Madde(++id, k["kod"] as String, k["ad"] as String, m["no"] as String, m["baslik"] as String, m["metin"] as String)
+                Madde(++id, k["kod"] as String, k["ad"] as String, m["no"] as String, m["baslik"] as String, m["metin"] as String, m["ust"] as String? ?: "", m["dipnot"] as String? ?: "")
             }
         }
     }
     val indeks by lazy { Indeks(liste) }
+    val dizin: Map<String, MaddeDizini> by lazy { liste.groupBy { it.kanunKodu }.mapValues { (_, l) -> MaddeDizini(l.map { it.maddeNo }) } }
+    fun madde(kod: String, no: String): Madde = liste.first { it.kanunKodu == kod && it.maddeNo == no }
 }
 
 private class JsonOku(private val s: String) {

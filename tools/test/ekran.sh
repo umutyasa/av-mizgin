@@ -18,6 +18,7 @@ adb root >/dev/null; sleep 3; adb wait-for-device
 adb logcat -b crash -c
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
+adb shell settings put global hide_error_dialogs 1  # sanal telefonun kendi "yanıt vermiyor" penceresi testleri kapatmasın
 adb install -r "$1" && adb install -r "$2" || exit 1
 [ "$API" -ge 33 ] && adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 

@@ -46,7 +46,7 @@ object Yedek {
 
     private fun <T> yazDizi(l: List<T>, f: JSONObject.(T) -> Unit) = JSONArray().also { a -> l.forEach { a.put(JSONObject().apply { f(it) }) } }
 
-    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", 2).put("zaman", k.zaman)
+    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", 3).put("zaman", k.zaman)
         .put("dosya", yazDizi(k.dosya) {
             put("id", it.id).put("kimlik", it.kimlik).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme)
                 .put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)
@@ -63,14 +63,14 @@ object Yedek {
         .put("favori", yazDizi(k.favori) { put("kod", it.kod).put("no", it.no).put("baslik", it.baslik).put("eklenme", it.eklenme) })
         .put("hatirlatma", yazDizi(k.hatirlatma) { put("ms", it.ms).put("kod", it.kod).put("metin", it.metin).put("tarih", it.tarih).put("anahtar", it.anahtar).put("gun", it.gun) })
 
-    /** Sürüm 1, uygulamanın 51 ve öncesindeki parolasız yedeğidir; belge, karar, hatırlatma ve kimlik içermez. */
+    /** Sürüm 1, uygulamanın 51 ve öncesindeki parolasız yedeğidir; belge, karar, hatırlatma ve kimlik içermez. 2'de madde numaraları eskidir. */
     fun coz(o: JSONObject): Kayitlar {
         fun <T> dizi(ad: String, f: JSONObject.() -> T): List<T> {
             val a = o.optJSONArray(ad) ?: return emptyList()
             return (0 until a.length()).map { a.getJSONObject(it).f() }
         }
         val surum = o.getInt("surum")
-        if (surum > 2) throw YedekDegil("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin")
+        if (surum > 3) throw YedekDegil("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin")
         val k = Kayitlar(
             dosya = dizi("dosya") {
                 Dosya(getLong("id"), getString("muvekkil"), optString("karsiTaraf"), optString("mahkeme"), optString("esas"), optString("konu"),
@@ -89,7 +89,8 @@ object Yedek {
             hatirlatma = dizi("hatirlatma") { Hatirlatma.Kayit(getLong("ms"), getInt("kod"), getString("metin"), optString("tarih"), optString("anahtar"), optLong("gun")) },
             zaman = o.optLong("zaman"),
         )
-        return if (surum == 1) k.eskiKimlikle() else k
+        val n = if (surum < 3) k.yeniNumarayla() else k
+        return if (surum == 1) n.eskiKimlikle() else n
     }
 
     // ---------- Yedek alma ----------

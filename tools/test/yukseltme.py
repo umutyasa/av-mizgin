@@ -55,8 +55,8 @@ INSERT INTO durusma(id,dosyaId,zaman,aciklama) VALUES (9,77,5,'dosyası silinmi�
 INSERT INTO tahsilat(id,dosyaId,tutar,zaman,aciklama) VALUES (1,1,12500.75,{simdi - 3 * gun},'1. taksit'),(2,2,30000,{simdi - 2 * gun},''),(3,1,0.1,{simdi},'');
 INSERT INTO masraf(id,dosyaId,tutar,zaman,aciklama) VALUES (1,1,1850,{simdi - gun},'harç');
 INSERT INTO belge(id,dosyaId,ad,dosyaAdi,zaman) VALUES (1,1,'Vekâletname.pdf','1_vek.pdf',{simdi - gun});
-INSERT INTO madde_not(kod,no,metin,renk,guncelleme) VALUES ('TMK','166','Kusur',1,{simdi}),('TTK','608','eksikti',2,{simdi}),('SGK','Geçici 6','boştu',0,{simdi});
-INSERT INTO favori(kod,no,baslik,eklenme) VALUES ('TCK','81','Kasten öldürme',{simdi}),('TBK','522','Ücretin belirlenmesi',{simdi});
+INSERT INTO madde_not(kod,no,metin,renk,guncelleme) VALUES ('TMK','166','Kusur',1,{simdi}),('TTK','608','eksikti',2,{simdi}),('SGK','Geçici 6','boştu',0,{simdi}),('KMK','Geçici 3','taşınacak',3,{simdi}),('VUK','53','taşınacak',0,{simdi});
+INSERT INTO favori(kod,no,baslik,eklenme) VALUES ('TCK','81','Kasten öldürme',{simdi}),('TBK','522','Ücretin belirlenmesi',{simdi}),('AVUKATLIK','32','eski başlık',{simdi});
 INSERT INTO karar_kayit(id,daire,esas,karar,tarih,mahkeme,sonuc,tur,metin,eklenme) VALUES ('k1','12. Hukuk Dairesi','2024/1','2025/2','01.02.2025','Ankara','ONAMA','İtiraz','{"Uzun karar metni. " * 4000}',{simdi});
 """)
 c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); once = dokum(c); c.close()
@@ -112,10 +112,20 @@ else:
     k = sqlite3.connect(os.path.join(T, "kopya.db"))
     if k.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or dokum(k) != once:
         hata.append("değişiklikten önceki kopya kayıtlarla aynı değil")
+# Numarası düzelen maddenin notu ve favorisi yeni numaraya geçer, favorinin başlığı bugünkü metinden gelir; başka hiçbir şey değişmez.
+veri = {(k["kod"], m["no"]): m["baslik"] for k in json.load(open("app/src/main/assets/mevzuat.json", encoding="utf-8")) for m in k["maddeler"]}
+TASINAN = {("KMK", "Geçici 3"): "5711:Geçici 3", ("VUK", "53"): "53-55", ("AVUKATLIK", "32"): "32-33"}
+def yeni(t, satir):
+    r = list(eval(satir))
+    r[1] = TASINAN.get((r[0], r[1]), r[1])
+    if t == "favori":
+        r[2] = veri[r[0], r[1]]
+    return repr(tuple(r))
 for t in TABLOLAR:
-    if once[t] != sonra[t]:
-        hata.append(f"{t} değişti:\n önce {once[t]}\n sonra {sonra[t]}")
-beklenen = sum(len(k["maddeler"]) for k in json.load(open("app/src/main/assets/mevzuat.json", encoding="utf-8")))
+    olmali = sorted(yeni(t, x) for x in once[t]) if t in ("madde_not", "favori") else once[t]
+    if olmali != sonra[t]:
+        hata.append(f"{t} değişti:\n beklenen {olmali}\n gelen {sonra[t]}")
+beklenen = len(veri)
 if maddeler != beklenen:
     hata.append(f"madde sayısı {maddeler}, beklenen {beklenen}")
 if sh("shell", "md5sum", f"{VERI}/files/belgeler/1_vek.pdf").split()[0] != ozet:

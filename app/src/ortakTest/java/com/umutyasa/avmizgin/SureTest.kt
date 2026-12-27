@@ -13,10 +13,8 @@ class SureTest {
         return LocalDate.of(yil, ay, gun)
     }
 
-    private fun son(teblig: String, ad: String, yargi: Yargi, uzar: Boolean? = null): SureSonuc {
-        val o = ONAYARLAR.first { it.ad == ad && it.yargi == yargi }
-        return sureHesapla(g(teblig), o.birim, o.n, o.yargi, uzar, "")
-    }
+    private fun son(teblig: String, ad: String, yargi: Yargi, uzar: Boolean? = null, eTebligat: Boolean = false): SureSonuc =
+        sureHesapla(g(teblig), ONAYARLAR.single { it.ad == ad && it.yargi == yargi }, uzar, eTebligat)
 
     private fun bekle(beklenen: String, s: SureSonuc) = assertEquals(g(beklenen), s.son)
 
@@ -122,8 +120,73 @@ class SureTest {
         bekle("4.1.2027", son("2.1.2026", "İtirazın iptali davası", Yargi.ICRA))
     }
 
+    @Test fun e_tebligat_besinci_gunun_sonunda_yapilmis_sayilir() {
+        // 4.1.2027 Pazartesi ulaştı, 9 Ocak Cumartesi tebliğ, + 2 hafta = 23 Ocak Cumartesi, pazartesiye kayar
+        val s = son("4.1.2027", "İstinaf başvurusu", Yargi.HUKUK, eTebligat = true)
+        bekle("25.1.2027", s)
+        assertTrue(s.adimlar.first(), "9 Ocak 2027" in s.adimlar.first() && "7/a" in s.adimlar.first())
+        // Tebliğle başlamayan sürede seçim dikkate alınmaz
+        bekle("11.1.2027", son("4.1.2027", "İhalenin feshi", Yargi.ICRA, eTebligat = true))
+        bekle("4.2.2027", son("4.1.2027", "İşe iade için arabulucuya başvuru", Yargi.MADDI, eTebligat = true))
+    }
+
+    @Test fun arife_ve_28_Ekim_erken_tarihte_kalir_ve_uyarir() {
+        // 21.10.2026 + 7 gün = 28 Ekim Çarşamba
+        val s = son("21.10.2026", "Ödeme emrine itiraz", Yargi.ICRA)
+        bekle("28.10.2026", s)
+        assertTrue(s.uyarilar.single(), "28 Ekim" in s.uyarilar.single() && "13.00" in s.uyarilar.single())
+        // 1.3.2027 + 7 gün = 8 Mart Pazartesi, Ramazan Bayramı arifesi
+        val r = son("1.3.2027", "Ödeme emrine itiraz", Yargi.ICRA)
+        bekle("8.3.2027", r)
+        assertTrue(r.uyarilar.single(), "Ramazan Bayramı arifesi" in r.uyarilar.single())
+    }
+
+    @Test fun eski_yillarin_bayramlari() {
+        // Ramazan Bayramı 10-12 Nisan 2024 (çarşamba-cuma), ardından hafta sonu
+        bekle("15.4.2024", son("3.4.2024", "Ödeme emrine itiraz", Yargi.ICRA))
+        // Kurban Bayramı 20-23 Temmuz 2021 (salı-cuma)
+        bekle("26.7.2021", son("13.7.2021", "Ödeme emrine itiraz", Yargi.ICRA))
+    }
+
+    @Test fun surelerin_durdugu_donemlerde_uyarir() {
+        assertTrue(son("9.3.2020", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.any { "7226" in it })
+        assertTrue(son("1.2.2023", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.any { "120 sayılı" in it })
+        assertTrue(son("7.4.2023", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.isEmpty())
+    }
+
+    @Test fun is_gunu_pazar_ve_resmi_tatili_saymaz() {
+        // 28.12.2026 Pazartesi: 29, 30, 31 Aralık, 2, 4, 5 Ocak
+        val s = son("28.12.2026", "Haklı nedenle derhal fesih", Yargi.MADDI)
+        bekle("5.1.2027", s)
+        assertTrue(s.uyarilar.single(), "Cumartesi iş günü" in s.uyarilar.single())
+        // devamı 6, 7, 8 ve 9 Ocak Cumartesi
+        bekle("9.1.2027", son("28.12.2026", "İşe başlamak için işverene başvuru", Yargi.MADDI))
+    }
+
+    @Test fun adli_tatilde_de_gorulen_iste_soru_sorulmaz_sure_uzamaz() {
+        for ((ad, yargi) in listOf("İhtiyati tedbire itiraz" to Yargi.HUKUK, "Yürütmenin durdurulması kararına itiraz" to Yargi.IDARE)) {
+            val s = son("14.7.2027", ad, yargi)
+            assertFalse(s.soru)
+            bekle("21.7.2027", s)
+            assertTrue(s.adimlar.joinToString(), s.adimlar.any { "tatilde de görülür" in it })
+        }
+        val k = son("12.7.2027", "Kovuşturmaya yer olmadığı kararına itiraz", Yargi.CEZA)
+        bekle("26.7.2027", k)
+        assertTrue(k.uyarilar.isEmpty())
+    }
+
+    @Test fun dava_ve_hak_sureleri_adli_tatilde_uzamaz_tatil_gunu_kayar() {
+        // 1.5.2027 + 3 ay = 1 Ağustos Pazar
+        val s = son("1.5.2027", "Mirasın reddi", Yargi.MADDI)
+        assertFalse(s.soru)
+        bekle("2.8.2027", s)
+        assertTrue(s.adimlar.first(), s.adimlar.first().startsWith("Ölümün öğrenilmesi: 1 Mayıs 2027"))
+        // 31 Ocak + 1 ay = 28 Şubat Pazar
+        bekle("1.3.2027", son("31.1.2027", "Kat malikleri kurulu kararının iptali", Yargi.MADDI))
+    }
+
     @Test fun bilinmeyen_yillarda_bayram_uyarisi() {
-        assertTrue(son("3.4.2024", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.any { it.contains("2025 öncesinin") })
+        assertTrue(son("3.4.2019", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.any { it.contains("2020 öncesinin") })
         assertTrue(son("3.4.2028", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.any { it.contains("tahminidir") })
         assertTrue(son("4.1.2027", "Ödeme emrine itiraz", Yargi.ICRA).uyarilar.isEmpty())
     }
@@ -132,11 +195,14 @@ class SureTest {
         // Bir yılın her günü için: cevap verilmeden gösterilen tarih, verilebilecek cevapların en erkenidir.
         for (o in ONAYARLAR) for (i in 0L..365L) {
             val t = LocalDate.of(2027, 1, 1).plusDays(i)
-            val bos = sureHesapla(t, o.birim, o.n, o.yargi, null, "").son
-            val evet = sureHesapla(t, o.birim, o.n, o.yargi, true, "").son
-            val hayir = sureHesapla(t, o.birim, o.n, o.yargi, false, "").son
-            assertEquals("${o.ad} $t", minOf(evet, hayir), bos)
-            assertTrue("${o.ad} $t tatile denk geldi", tatilAdi(bos) == null)
+            val bos = sureHesapla(t, o, null)
+            assertEquals("${o.ad} $t", minOf(sureHesapla(t, o, true).son, sureHesapla(t, o, false).son), bos.son)
+            assertTrue("${o.ad} $t tatile denk geldi", tatilAdi(bos.son).let { it == null || it == "Cumartesi" && o.birim == IS_GUNU })
+            if (o.tatilde != null || o.yargi !in listOf(Yargi.HUKUK, Yargi.IDARE)) assertFalse("${o.ad} $t", bos.soru)
         }
+    }
+
+    @Test fun hazir_surelerin_adlari_grupta_tek() {
+        for ((_, grup, l) in SURE_GRUPLARI) assertEquals(grup, l.size, l.map { it.ad }.toSet().size)
     }
 }

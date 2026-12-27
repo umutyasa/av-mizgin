@@ -14,7 +14,7 @@ data class Paket(val sonuc: List<Madde>, val oneri: String?, val ilgili: List<St
 
 private val TRL = Locale("tr", "TR")
 private val TIRNAK = Regex("[\"“”„]([^\"“”„]+)[\"“”„]")
-private val SAYI = Regex("\\d+(?:/[a-z])?")
+private val SAYI = Regex("(?:(ek gecici|gecici|ek|mukerrer|muk)\\.?\\s+(?:madde\\s+)?)?(\\d+(?:/[a-z])?)")
 private val DURAK = setOf(
     "ve", "bir", "ile", "icin", "bu", "da", "de", "mi", "mu", "ne", "nasil", "olan", "gibi", "ama",
     "veya", "ya", "en", "cok", "her", "o", "su", "ki", "ise", "olarak", "hangi", "kadar", "madde", "md", "m",
@@ -92,11 +92,11 @@ private class Kel(val orijinal: String) { val g = ArrayList<Gonderi>() }
 
 class Indeks(private val liste: List<Madde>) {
     private val sozluk = TreeMap<String, Kel>()
-    private val metinN: List<String> = liste.map { norm(it.metin) }
+    private val metinN: List<String> = liste.map { norm(isaretsiz(it.metin)) }
     private val n = liste.size
 
     init {
-        liste.forEachIndexed { i, m -> ekle(i, m.baslik, true); ekle(i, m.metin, false) }
+        liste.forEachIndexed { i, m -> ekle(i, m.baslik, true); ekle(i, m.ust, false); ekle(i, m.metin, false) }
     }
 
     private fun ekle(i: Int, s: String, baslik: Boolean) {
@@ -138,6 +138,7 @@ class Indeks(private val liste: List<Madde>) {
         return adaylar.sortedWith(compareBy({ it.second }, { -it.third })).take(3).map { it.first }
     }
 
+    private val anahtarlar: List<String> by lazy { liste.map { norm(MaddeDizini.anahtar(it.maddeNo)) } }
     private val baslikN: List<String> by lazy { liste.map { norm(it.baslik) } }
 
     /** Tırnak içindeki ifadeler birebir (kelime sınırlı) aranır; tırnak dışı kelimeler normal aranır. */
@@ -159,7 +160,8 @@ class Indeks(private val liste: List<Madde>) {
 
     private fun araSerbest(q: String): Paket {
         val qn = norm(q).trim()
-        val sayilar = SAYI.findAll(qn).map { it.value }.toList()
+        // "vuk mükerrer 298" önce Mükerrer 298'i, sonra 298'i getirir
+        val sayilar = SAYI.findAll(qn).map { (it.groupValues[1].replace(Regex("^muk$"), "mukerrer") + it.groupValues[2]).filter(Char::isLetterOrDigit) to it.groupValues[2].replace("/", "") }.toList()
         val kanunlar = mutableSetOf<String>()
         var toks = kelimeListesi(qn).filter { it.length >= 2 && it !in DURAK }.distinct()
         if (sayilar.isNotEmpty()) toks = toks.filter { t -> KANUN_TOKEN[t]?.let { kanunlar += it; false } ?: true }
@@ -212,9 +214,13 @@ class Indeks(private val liste: List<Madde>) {
 
         val bonus = HashMap<Int, Double>()
         if (sayilar.isNotEmpty()) {
+            val tam = sayilar.map { it.first }.toSet()
+            val yalin = sayilar.map { it.second }.toSet()
             liste.forEachIndexed { i, m ->
-                if (m.maddeNo.lowercase() in sayilar && (kanunlar.isEmpty() || m.kanunKodu in kanunlar)) {
-                    bonus[i] = if (kanunlar.isEmpty()) 20.0 else 80.0
+                if (kanunlar.isEmpty() || m.kanunKodu in kanunlar) {
+                    val a = anahtarlar[i]
+                    val p = if (a in tam) 1.0 else if (a.trimStart { !it.isDigit() } in yalin) 0.5 else return@forEachIndexed
+                    bonus[i] = p * if (kanunlar.isEmpty()) 20.0 else 80.0
                 }
             }
         }

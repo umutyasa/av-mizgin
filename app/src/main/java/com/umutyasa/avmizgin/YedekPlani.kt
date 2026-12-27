@@ -17,6 +17,12 @@ data class Kayitlar(
         karar to "karar", not to "not", favori to "favori", hatirlatma to "hatırlatma",
     ).filter { it.first.isNotEmpty() }.joinToString { "${it.first.size} ${it.second}" }.ifEmpty { "kayıt yok" }
 
+    /** Sürüm 64 ve öncesinin yedeğindeki not ve favorileri bugünkü madde numaralarına taşır ([M7_8] ile aynı). */
+    fun yeniNumarayla(): Kayitlar = copy(
+        not = not.map { n -> TASINAN_MADDE[n.kod to n.no]?.let { n.copy(no = it) } ?: n },
+        favori = favori.map { f -> TASINAN_MADDE[f.kod to f.no]?.let { f.copy(no = it) } ?: f },
+    )
+
     /** Kimliği olmayan eski yedekte, veritabanı geçişinin ([M6_7]) verdiği kimliğin aynısını hesaplar. */
     fun eskiKimlikle(): Kayitlar {
         val eklenme = dosya.associate { it.id to it.eklenme }

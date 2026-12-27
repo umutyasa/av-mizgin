@@ -8,13 +8,11 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,30 +20,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,9 +53,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Locale
-
-private val TR = Locale("tr", "TR")
 
 class VM(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE)
@@ -76,7 +62,8 @@ class VM(app: Application) : AndroidViewModel(app) {
     val dosyalar = ddao.dosyalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val durusmalar = ddao.durusmalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val tahsilatlar = ddao.tahsilatlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    var sayilar by mutableStateOf<Map<String, Int>>(emptyMap())
+    /** Kanunlardaki madde numaraları; bağlantılar ve "maddeye git" bununla çalışır. */
+    var dizin by mutableStateOf<Map<String, MaddeDizini>>(emptyMap())
     var hazir by mutableStateOf(false)
     var hata by mutableStateOf<String?>(null)
     var guncel by mutableStateOf<Surum?>(null)
@@ -299,7 +286,7 @@ class VM(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("son", son.joinToString(",")).apply()
     }
 
-    fun ictihatAra(q: String) { geri(); kSorgu = q; sekme = 2; f = Filtre(); kararAra(q) }
+    fun ictihatAra(q: String) { kapat(); kSorgu = q; sekme = 2; f = Filtre(); kararAra(q) }
 
     private var acikIs: Job? = null
     /** Açık kararda sarıyla işaretlenecek kelimeler. Kaydedilen karar aramadan bağımsız açılır, işaretsizdir. */
@@ -344,7 +331,7 @@ class VM(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             runCatching {
                 ilkYukleme(app, dao)
-                sayilar = dao.sayilar().associate { it.kod to it.sayi }
+                dizin = dao.numaralar().groupBy({ it.kanunKodu }, { it.maddeNo }).mapValues { MaddeDizini(it.value) }
                 hazir = true
                 val liste = dao.hepsi()
                 indeks = withContext(Dispatchers.Default) { Indeks(liste) }
@@ -369,27 +356,59 @@ class VM(app: Application) : AndroidViewModel(app) {
     }
 
     fun kanunAc(kod: String) = viewModelScope.launch {
-        okuVurgu = emptyList()
+        okuVurgu = emptyList(); izler.clear()
         maddeler = dao.kanunMaddeleri(kod); kanunKod = kod; aktif = -1
     }
 
-    fun maddeAc(kod: String, no: String, vurgula: Boolean = false) = viewModelScope.launch {
-        okuVurgu = if (vurgula) vurgu else emptyList()
+    private class Iz(val kod: String, val no: String, val yer: Int, val disaridan: Boolean, val vurgu: List<String>)
+
+    /** Metindeki atıflarla gidilen yol: geri tuşu önceki maddeye, bırakılan satıra döner. */
+    private val izler = ArrayDeque<Iz>()
+
+    /** Açılan maddenin kaydırma konumu; yalnız geri dönülen madde yarıdan açılır. */
+    var acilisYeri = 0
+        private set
+
+    private suspend fun maddeyeGit(kod: String, no: String, yer: Int = 0) {
         if (kanunKod != kod || maddeler.isEmpty()) {
             maddeler = dao.kanunMaddeleri(kod)
             disaridan = true
         }
         kanunKod = kod
-        aktif = maddeler.indexOfFirst { it.maddeNo == no }
+        acilisYeri = yer
+        aktif = dizin[kod]?.ara(no) ?: -1
     }
 
-    fun maddeSec(i: Int) { aktif = i }
+    fun maddeAc(kod: String, no: String, vurgula: Boolean = false) = viewModelScope.launch {
+        okuVurgu = if (vurgula) vurgu else emptyList()
+        izler.clear()
+        maddeyeGit(kod, no)
+    }
+
+    /** Açık maddenin metnindeki atıfa dokunuldu. @param yer o anki kaydırma konumu */
+    fun atifAc(kod: String, no: String, yer: Int) = viewModelScope.launch {
+        maddeler.getOrNull(aktif)?.let { izler.addLast(Iz(it.kanunKodu, it.maddeNo, yer, disaridan, okuVurgu)) }
+        okuVurgu = emptyList()
+        maddeyeGit(kod, no)
+    }
+
+    fun maddeSec(i: Int) { acilisYeri = 0; aktif = i }
 
     fun geri() {
+        val iz = if (aktif >= 0) izler.removeLastOrNull() else null
+        if (iz == null) kapat()
+        else viewModelScope.launch {
+            maddeyeGit(iz.kod, iz.no, iz.yer)
+            disaridan = iz.disaridan; okuVurgu = iz.vurgu
+        }
+    }
+
+    private fun kapat() {
+        izler.clear()
         if (aktif >= 0) {
             aktif = -1
             if (disaridan) { kanunKod = null; disaridan = false }
-        } else if (kanunKod != null) kanunKod = null
+        } else kanunKod = null
     }
 
     fun ara(s: String) = viewModelScope.launch {
@@ -585,7 +604,7 @@ fun AnaEkran(vm: VM) {
                 ) {
                     vm.son.forEach { a ->
                         val (kod, no) = a.split("|", limit = 2)
-                        val etiket = (kanunBul(kod)?.kisa ?: kod) + " " + (if (no.firstOrNull()?.isDigit() == true) "m.$no" else no)
+                        val etiket = (kanunBul(kod)?.kisa ?: kod) + " " + maddeAnilis(no)
                         EmojiCipi(kanunBul(kod)?.emoji ?: "📄", etiket) { vm.maddeAc(kod, no) }
                     }
                 }
@@ -601,7 +620,7 @@ fun AnaEkran(vm: VM) {
         vm.hata?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
         GRUPLAR.forEach { g ->
             item { BolumBasligi("${g.emoji} ${g.baslik}", g.renk) }
-            items(g.kanunlar) { k -> KanunKart(k, g.renk, vm.sayilar[k.kod]) { vm.kanunAc(k.kod) } }
+            items(g.kanunlar) { k -> KanunKart(k, g.renk, vm.dizin[k.kod]?.nolar?.size) { vm.kanunAc(k.kod) } }
         }
         item { BolumBasligi("📚 İçtihat", Altin) }
         item {
@@ -675,209 +694,6 @@ fun AramaKutusu(deger: String, ipucu: String, degisti: (String) -> Unit) {
     )
 }
 
-@Composable
-fun KanunEkrani(vm: VM) {
-    val k = kanunBul(vm.kanunKod ?: "")
-    val renk = grupRengi(vm.kanunKod ?: "")
-    var q by rememberSaveable { mutableStateOf("") }
-    val liste = remember(vm.maddeler, q) {
-        val t = q.trim().lowercase(TR)
-        if (t.isEmpty()) vm.maddeler.withIndex().toList()
-        else if (t.all { it.isDigit() }) vm.maddeler.withIndex().filter { it.value.maddeNo.startsWith(t) }
-        else vm.maddeler.withIndex().filter {
-            it.value.baslik.lowercase(TR).contains(t) || it.value.metin.lowercase(TR).contains(t)
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        UstBar(k?.ad ?: "", "Kanun No. ${k?.no ?: ""} · ${vm.maddeler.size} madde", geri = { vm.geri() })
-        AramaKutusu(q, "Madde no veya kelime") { q = it }
-        LazyColumn(Modifier.fillMaxSize()) {
-            if (k?.kod == "SGK") item {
-                EksikUyarisi(
-                    "Ek ve geçici maddeler bu sürümde eksik", "Bu kanunun ek ve geçici maddelerinin metni henüz uygulamada yok (örneğin geçici 95). Bu maddeler için resmî metne bakın.",
-                    k, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            items(liste, key = { it.index }) { (i, m) ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { vm.okuVurgu = emptyList(); vm.maddeSec(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(renk.okunur().copy(alpha = 0.09f), renk.okunur().copy(alpha = 0.20f)))).padding(horizontal = 8.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            m.maddeNo.replace("Geçici ", "G-").replace("Ek ", "Ek-"),
-                            color = renk.okunur(), fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            m.baslik.ifBlank { maddeEtiket(m.maddeNo) }, fontWeight = FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            m.metin.ifBlank { "⚠️ Metni eksik" }, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                HorizontalDivider(Modifier.padding(start = 80.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        }
-    }
-}
-
-// ---------- Okuma ekranı ----------
-
-@Composable
-fun OkumaEkrani(vm: VM, m: Madde) {
-    val k = kanunBul(m.kanunKodu)
-    val ctx = LocalContext.current
-    val pano = LocalClipboardManager.current
-    val favori = vm.favoriler.collectAsState().value.any { it.kod == m.kanunKodu && it.no == m.maddeNo }
-    val paragraflar = remember(m) { m.metin.split(Regex("(?=\\(\\d+\\))")).map { it.trim() }.filter { it.isNotEmpty() } }
-    val eksik = m.metin.isBlank()
-    val tamMetin = "${k?.kisa ?: m.kanunKodu} ${maddeEtiket(m.maddeNo)}" +
-        (if (m.baslik.isNotBlank()) " - ${m.baslik}" else "") + "\n\n" +
-        if (eksik) "[Bu maddenin metni uygulamada eksik. Resmî metin: ${k?.let { resmiAdres(it) } ?: "mevzuat.gov.tr"}]" else paragraflar.joinToString("\n")
-
-    val kayitliNot = vm.notlar.collectAsState().value.firstOrNull { it.kod == m.kanunKodu && it.no == m.maddeNo }
-    var notMetin by remember(m, kayitliNot?.metin) { mutableStateOf(kayitliNot?.metin ?: "") }
-    var notRenk by remember(m, kayitliNot?.renk) { mutableIntStateOf(kayitliNot?.renk ?: 0) }
-    var atlaDlg by remember { mutableStateOf(false) }
-    var atlaNo by remember { mutableStateOf("") }
-    val renkler = listOf(Color.Gray, Color(0xFFE9B800), Color(0xFF2E7D5B), Color(0xFF1F5FA8), Color(0xFFC0392B))
-
-    Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
-            UstBar(
-                "${k?.kisa ?: m.kanunKodu} · ${maddeEtiket(m.maddeNo)}", k?.ad, geri = { vm.geri() },
-            ) {
-                IconButton(onClick = { vm.favoriDegistir(m, favori) }) {
-                    Icon(if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", tint = if (favori) Altin else Color.White)
-                }
-                IconButton(onClick = {
-                    pano.setText(AnnotatedString(tamMetin))
-                    Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
-                }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
-                IconButton(onClick = {
-                    ctx.startActivity(Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tamMetin), null,
-                    ))
-                }) { Icon(Icons.Rounded.Share, "Paylaş") }
-            }
-            SelectionContainer(Modifier.weight(1f)) {
-                // Her madde kendi başından açılsın: kaydırma konumu maddeye bağlı.
-                val kaydirma = remember(m.id) { androidx.compose.foundation.ScrollState(0) }
-                Column(Modifier.fillMaxSize().verticalScroll(kaydirma).belir(m.id).padding(horizontal = 20.dp, vertical = 20.dp)) {
-                    Text(
-                        (k?.ad ?: "").uppercase(TR), fontSize = 11.sp, letterSpacing = 1.sp,
-                        color = AltinYazi, fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        maddeEtiket(m.maddeNo), fontSize = 30.sp, fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary,
-                    )
-                    if (m.baslik.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(m.baslik, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(if ((kayitliNot?.renk ?: 0) > 0) renkler[kayitliNot!!.renk] else Altin))
-                    Spacer(Modifier.height(12.dp))
-                    AssistChip(
-                        onClick = { vm.ictihatAra((k?.ad ?: "") + if (m.maddeNo.firstOrNull()?.isDigit() == true) " ${m.maddeNo}. madde" else "") },
-                        label = { Text("İlgili kararlar") }, leadingIcon = { Icon(Icons.Rounded.Gavel, null, Modifier.size(18.dp), tint = AltinYazi) },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    if (eksik) EksikUyarisi("Bu maddenin metni eksik", "Metin resmî kaynaktan tam alınamadı. Bu maddeye dayanmadan önce resmî metne bakın.", k, Modifier.padding(bottom = 14.dp))
-                    paragraflar.forEach { p ->
-                        val tx = atifli(p, vm.okuVurgu, m.kanunKodu, AltinYazi)
-                        ClickableText(
-                            tx,
-                            style = androidx.compose.ui.text.TextStyle(
-                                fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
-                                fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
-                            ),
-                            onClick = { off ->
-                                tx.getStringAnnotations("atif", off, off).firstOrNull()?.let {
-                                    val (kk, nn) = it.item.split("|"); vm.maddeAc(kk, nn)
-                                }
-                            },
-                        )
-                        Spacer(Modifier.height(14.dp))
-                    }
-                    Kutu(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
-                        Column(Modifier.padding(14.dp)) {
-                            AltBaslik("📝 Notum")
-                            OutlinedTextField(
-                                notMetin, { notMetin = it }, Modifier.fillMaxWidth().padding(top = 6.dp),
-                                placeholder = { Text("Bu madde için not ekleyin") },
-                            )
-                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                renkler.forEachIndexed { i, c ->
-                                    Box(
-                                        Modifier.size(32.dp).border(if (notRenk == i) 2.dp else 0.dp, if (notRenk == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, androidx.compose.foundation.shape.CircleShape)
-                                            .padding(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { notRenk = i },
-                                    )
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Button(
-                                    onClick = { vm.notKaydet(m.kanunKodu, m.maddeNo, notMetin, notRenk); Toast.makeText(ctx, "Not kaydedildi", Toast.LENGTH_SHORT).show() },
-                                    enabled = notMetin != (kayitliNot?.metin ?: "") || notRenk != (kayitliNot?.renk ?: 0),
-                                ) { Text("Kaydet") }
-                            }
-                        }
-                    }
-                }
-            }
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { vm.maddeSec(vm.aktif - 1) }, enabled = vm.aktif > 0) { Icon(Icons.Rounded.ChevronLeft, "Önceki madde") }
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { atlaNo = ""; atlaDlg = true }) { Icon(Icons.Rounded.FormatListNumbered, "Maddeye git") }
-                    IconButton(onClick = { if (vm.punto > 13) { vm.punto -= 1; vm.kaydetPunto() } }) { Icon(Icons.Rounded.Remove, "Küçült") }
-                    Text("Aa", fontWeight = FontWeight.Bold)
-                    IconButton(onClick = { if (vm.punto < 28) { vm.punto += 1; vm.kaydetPunto() } }) { Icon(Icons.Rounded.Add, "Büyüt") }
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { vm.maddeSec(vm.aktif + 1) }, enabled = vm.aktif < vm.maddeler.size - 1) { Icon(Icons.Rounded.ChevronRight, "Sonraki madde") }
-                }
-            }
-        }
-    }
-    if (atlaDlg) AlertDialog(
-        onDismissRequest = { atlaDlg = false },
-        title = { Text("Maddeye git") },
-        text = {
-            OutlinedTextField(
-                atlaNo, { atlaNo = it.take(12) }, singleLine = true, label = { Text("Madde numarası") },
-            )
-        },
-        confirmButton = {
-            TextButton({
-                val i = vm.maddeler.indexOfFirst { it.maddeNo.equals(atlaNo.trim(), true) }
-                if (i >= 0) { vm.maddeSec(i); atlaDlg = false }
-                else Toast.makeText(ctx, "Bu numarada madde bulunamadı. Ek, geçici ve mükerrer maddelerin bir kısmı uygulamada ayrı değil; resmî metne bakın.", Toast.LENGTH_LONG).show()
-            }) { Text("Git") }
-        },
-        dismissButton = { TextButton({ atlaDlg = false }) { Text("Vazgeç") } },
-    )
-}
-
-/** Uygulamadaki kanun metni eksikse uyarır ve resmî metni tarayıcıda açar. */
-@Composable
-fun EksikUyarisi(baslik: String, aciklama: String, k: Kanun?, mod: Modifier = Modifier) {
-    val ctx = LocalContext.current
-    UyariKarti(baslik, aciklama, mod, if (k == null) null else "Resmî metni aç (mevzuat.gov.tr)") {
-        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(resmiAdres(k!!)))) }
-        catch (_: android.content.ActivityNotFoundException) { Toast.makeText(ctx, "Tarayıcı bulunamadı", Toast.LENGTH_SHORT).show() }
-    }
-}
-
 /** Eski süre kurallarıyla kurulmuş hatırlatma durdukça ana ekranda görünür: tarihi yanlış olabilir. */
 @Composable
 private fun EskiHatirlatmaUyarisi(vm: VM) {
@@ -944,7 +760,7 @@ fun AramaEkrani(vm: VM) {
                             }
                             if (m.baslik.isNotBlank()) Text(vurgula(m.baslik, vm.vurgu), Modifier.padding(top = 4.dp), fontWeight = FontWeight.Medium)
                             Text(
-                                vurgula(parca(m.metin, vm.vurgu).ifBlank { "⚠️ Metni eksik" }, vm.vurgu), Modifier.padding(top = 4.dp), fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                                vurgula(parca(remember(m) { isaretsiz(m.metin) }, vm.vurgu), vm.vurgu), Modifier.padding(top = 4.dp), fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

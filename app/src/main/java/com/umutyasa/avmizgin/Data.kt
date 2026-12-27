@@ -13,15 +13,21 @@ import org.json.JSONArray
 import java.io.File
 import java.util.UUID
 
-@Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
-@Entity(tableName = "madde")
+/**
+ * @param metin fıkra ve bentler ayrı satırdadır; dipnot işaretleri üst simgedir (¹²³), [isaretsiz] çıkarır
+ * @param ust üst başlıkların yolu: "Sözleşmenin kurulması › Öneri ve kabul"
+ * @param dipnot her satırı bir not: "12) 2/7/2012 tarihli ..."
+ */
+@Entity(tableName = "madde", indices = [Index("kanunKodu")])
 data class Madde(
-    @PrimaryKey @ColumnInfo(name = "rowid") val id: Int = 0,
+    @PrimaryKey val id: Int,
     val kanunKodu: String,
     val kanunAdi: String,
     val maddeNo: String,
     val baslik: String,
     val metin: String,
+    val ust: String = "",
+    val dipnot: String = "",
 )
 
 @Entity(tableName = "favori", primaryKeys = ["kod", "no"])
@@ -110,11 +116,11 @@ interface DosyaDao {
     @Query("SELECT * FROM madde_not") suspend fun notListe(): List<MaddeNot>
 }
 
-data class KanunSayi(val kod: String, val sayi: Int)
+data class MaddeNumarasi(val kanunKodu: String, val maddeNo: String)
 
 @Dao
 interface MaddeDao {
-    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde ORDER BY rowid")
+    @Query("SELECT * FROM madde ORDER BY id")
     suspend fun hepsi(): List<Madde>
 
     @Query("SELECT * FROM karar_kayit ORDER BY eklenme DESC")
@@ -129,8 +135,8 @@ interface MaddeDao {
     @Query("DELETE FROM karar_kayit WHERE id = :id")
     suspend fun kararSil(id: String)
 
-    @Query("SELECT kanunKodu AS kod, COUNT(*) AS sayi FROM madde GROUP BY kanunKodu")
-    suspend fun sayilar(): List<KanunSayi>
+    @Query("SELECT kanunKodu, maddeNo FROM madde ORDER BY id")
+    suspend fun numaralar(): List<MaddeNumarasi>
 
     @Query("SELECT * FROM favori ORDER BY eklenme DESC")
     fun favoriler(): Flow<List<Favori>>
@@ -141,10 +147,7 @@ interface MaddeDao {
     @Query("DELETE FROM favori WHERE kod = :kod AND no = :no")
     suspend fun favoriSil(kod: String, no: String)
 
-    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE madde MATCH :q LIMIT 100")
-    suspend fun ara(q: String): List<Madde>
-
-    @Query("SELECT rowid, kanunKodu, kanunAdi, maddeNo, baslik, metin FROM madde WHERE kanunKodu = :kod ORDER BY rowid")
+    @Query("SELECT * FROM madde WHERE kanunKodu = :kod ORDER BY id")
     suspend fun kanunMaddeleri(kod: String): List<Madde>
 
     @Query("SELECT COUNT(*) FROM madde")
@@ -155,6 +158,10 @@ interface MaddeDao {
 
     @Insert
     suspend fun ekle(m: List<Madde>)
+
+    /** Favoride saklanan başlık, metin yenilenince bugünkü başlıkla değişir. */
+    @Query("UPDATE favori SET baslik = (SELECT m.baslik FROM madde m WHERE m.kanunKodu = favori.kod AND m.maddeNo = favori.no) WHERE EXISTS (SELECT 1 FROM madde m WHERE m.kanunKodu = favori.kod AND m.maddeNo = favori.no)")
+    suspend fun favoriBasliklari()
 }
 
 val M2_3 = object : Migration(2, 3) {
@@ -199,8 +206,19 @@ val M6_7 = object : Migration(6, 7) {
     }
 }
 
+/** Kanun metinleri yeniden üretildi: madde tablosuna üst başlık ve dipnot geldi (içini [ilkYukleme] doldurur), yanlış madde numaraları düzeldi. */
+val M7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS `madde`")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `madde` (`id` INTEGER NOT NULL, `kanunKodu` TEXT NOT NULL, `kanunAdi` TEXT NOT NULL, `maddeNo` TEXT NOT NULL, `baslik` TEXT NOT NULL, `metin` TEXT NOT NULL, `ust` TEXT NOT NULL, `dipnot` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_madde_kanunKodu` ON `madde` (`kanunKodu`)")
+        for ((eski, yeni) in TASINAN_MADDE) for (t in listOf("favori", "madde_not"))
+            db.execSQL("UPDATE OR REPLACE `$t` SET no = ? WHERE kod = ? AND no = ?", arrayOf(yeni, eski.first, eski.second))
+    }
+}
+
 private const val DB_ADI = "mevzuat2.db"
-private const val DB_SURUM = 7
+private const val DB_SURUM = 8
 
 @Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class], version = DB_SURUM, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
@@ -214,7 +232,7 @@ abstract class AppDb : RoomDatabase() {
                 degisimdenOnceKopyala(c.applicationContext)
                 // Geçiş adımı eksikse kayıtları silme, hata ver: sürüm artırılınca yeni Migration mutlaka eklenmeli.
                 Room.databaseBuilder(c.applicationContext, AppDb::class.java, DB_ADI)
-                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7).build().also { inst = it }
+                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7, M7_8).build().also { inst = it }
             }
         }
     }
@@ -245,26 +263,22 @@ private fun degisimdenOnceKopyala(c: Context) {
     pref.edit().putInt("dbSurum", DB_SURUM).apply()
 }
 
-/** Kanun metinlerini ilk açılışta ve her sürüm değişiminde yükler. 5 MB veri okunduğu için arka planda çalışır. */
+/** Kanun metinlerini ilk açılışta ve her sürüm değişiminde yükler. 6 MB veri okunduğu için arka planda çalışır. */
 suspend fun ilkYukleme(c: Context, dao: MaddeDao) = withContext(Dispatchers.IO) {
     val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
     if (dao.sayi() > 0 && pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return@withContext
     dao.sil()
-    val json = c.assets.open("mevzuat.json").bufferedReader().readText()
-    val arr = JSONArray(json)
-    val list = mutableListOf<Madde>()
+    val arr = JSONArray(c.assets.open("mevzuat.json").bufferedReader().readText())
+    val list = ArrayList<Madde>(7000)
     for (i in 0 until arr.length()) {
         val k = arr.getJSONObject(i)
         val ms = k.getJSONArray("maddeler")
         for (j in 0 until ms.length()) {
             val m = ms.getJSONObject(j)
-            list += Madde(
-                kanunKodu = k.getString("kod"), kanunAdi = k.getString("ad"),
-                maddeNo = m.getString("no"), baslik = m.optString("baslik"),
-                metin = m.getString("metin"),
-            )
+            list += Madde(list.size + 1, k.getString("kod"), k.getString("ad"), m.getString("no"), m.getString("baslik"), m.getString("metin"), m.optString("ust"), m.optString("dipnot"))
         }
     }
     list.chunked(200).forEach { dao.ekle(it) }
+    dao.favoriBasliklari()
     pref.edit().putInt("surum", BuildConfig.VERSION_CODE).apply()
 }

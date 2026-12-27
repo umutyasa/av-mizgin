@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,8 +30,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
-// Süre ekranı. Hesabın kendisi SureHesap.kt'de, hatırlatmalar Hatirlatma.kt'de.
+// Süre ekranı. Hesabın kendisi ve hazır süreler SureHesap.kt'de, hatırlatmalar Hatirlatma.kt'de.
 
 private val OZEL_YARGI = listOf(Yargi.YOK, Yargi.HUKUK, Yargi.CEZA, Yargi.IDARE)
 
@@ -39,23 +41,21 @@ private val OZEL_YARGI = listOf(Yargi.YOK, Yargi.HUKUK, Yargi.CEZA, Yargi.IDARE)
 fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     val ctx = LocalContext.current
     var gun by rememberSaveable { mutableLongStateOf(ilkTeblig.toEpochDay()) }
+    var eTebligat by rememberSaveable { mutableStateOf(false) }
     var sec by rememberSaveable { mutableIntStateOf(0) }
+    var listeAcik by rememberSaveable { mutableStateOf(false) }
     var ozN by rememberSaveable { mutableStateOf("15") }
     var ozB by rememberSaveable { mutableIntStateOf(GUN) }
     var ozY by rememberSaveable { mutableIntStateOf(0) }
     // Tarih ya da süre değişince adli tatil sorusu yeniden cevaplanır.
-    var uzar by rememberSaveable(gun, sec, ozN, ozB, ozY) { mutableStateOf<Boolean?>(null) }
+    var uzar by rememberSaveable(gun, eTebligat, sec, ozN, ozB, ozY) { mutableStateOf<Boolean?>(null) }
     var takvim by remember { mutableStateOf(false) }
 
-    val teblig = LocalDate.ofEpochDay(gun)
-    val ozel = sec >= ONAYARLAR.size
-    val o = ONAYARLAR.getOrNull(sec)
-    val n = if (ozel) ozN.toIntOrNull()?.takeIf { it in 1..999 } else o?.n
-    val birim = if (ozel) ozB else (o?.birim ?: GUN)
-    val yargi = if (ozel) OZEL_YARGI[ozY] else (o?.yargi ?: Yargi.YOK)
-    val kaynak = o?.let { "${it.kod.replace("IIK", "İİK").replace("IYUK", "İYUK")} m.${it.no}" } ?: ""
-    val sonuc = n?.let { sureHesapla(teblig, birim, it, yargi, uzar, if (ozel) "" else kaynak) }
-    val baslik = if (ozel) "Özel süre" else (o?.ad ?: "")
+    val baslangic = LocalDate.ofEpochDay(gun)
+    val hazir = ONAYARLAR.getOrNull(sec)
+    val o = hazir ?: ozN.toIntOrNull()?.takeIf { it in 1..999 }?.let { Onayar("Özel süre", ozB, it, "", "", OZEL_YARGI[ozY]) }
+    val sonuc = o?.let { sureHesapla(baslangic, it, uzar, eTebligat) }
+    val baslik = hazir?.ad ?: "Özel süre"
 
     var hatirlatmalar by remember { mutableStateOf(Hatirlatma.liste(ctx)) }
     var bildirimKapali by remember { mutableStateOf(false) }
@@ -70,25 +70,34 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SayfaBasligi("Süre Hesaplama", "Tatil ve adli tatil dava türüne göre hesaplanır")
 
-        AltBaslik("📅 Tebliğ / öğrenme tarihi", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
+        AltBaslik("⏳ Hangi süre?", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
+        Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp), kenar = Altin, kenarKalinligi = 1.5.dp, tikla = { listeAcik = !listeAcik }) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(baslik, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(hazir?.let { "${it.n} ${BIRIM_AD[it.birim]} · ${it.kaynak}" } ?: "Süreyi aşağıya girin", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (listeAcik) "Kapat" else "Değiştir", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AltinYazi)
+                Icon(if (listeAcik) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = AltinYazi)
+            }
+        }
+        if (listeAcik) SureListesi(sec) { sec = it; listeAcik = false }
+
+        val bas = if (eTebligat && o?.tebligle != false) "elektronik adrese ulaştığı gün" else (o?.bas ?: "Tebliğ veya öğrenme").replaceFirstChar { it.lowercase(Locale("tr", "TR")) }
+        AltBaslik("📅 Başlangıç: $bas", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
         Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp), tikla = { takvim = true }) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Event, null, tint = AltinYazi)
                 Spacer(Modifier.width(10.dp))
-                Text(tarihYaz(teblig), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(tarihYaz(baslangic), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
+        }
+        if (o?.tebligle != false) Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!eTebligat, { eTebligat = false }, { Text("Elden, postayla") })
+            FilterChip(eTebligat, { eTebligat = true }, { Text("E-tebligat") })
         }
 
-        SURE_GRUPLARI.forEach { (emoji, ad, liste) ->
-            AltBaslik("$emoji $ad", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
-            liste.forEach { x ->
-                val i = ONAYARLAR.indexOf(x)
-                SureSatir(x.ad, "${x.n} ${BIRIM_AD[x.birim]}", sec == i) { sec = i }
-            }
-        }
-        AltBaslik("✏️ Diğer", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
-        SureSatir("Özel süre", "kendin gir", ozel) { sec = ONAYARLAR.size }
-        if (ozel) {
+        if (hazir == null) {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -96,36 +105,38 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
             ) {
                 OutlinedTextField(
                     ozN, { ozN = it.filter(Char::isDigit).take(3) },
-                    Modifier.width(90.dp), singleLine = true,
+                    Modifier.width(76.dp), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                BIRIM_AD.forEachIndexed { i, b ->
-                    FilterChip(ozB == i, { ozB = i }, { Text(b) })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BIRIM_AD.forEachIndexed { i, b -> FilterChip(ozB == i, { ozB = i }, { Text(b) }) }
                 }
             }
-            Text("Adli tatil uzaması", Modifier.padding(start = 16.dp, top = 6.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OZEL_YARGI.forEachIndexed { i, y -> FilterChip(ozY == i, { ozY = i }, { Text(y.ad) }) }
+            if (ozB != IS_GUNU) {
+                Text("Adli tatil uzaması", Modifier.padding(start = 16.dp, top = 6.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OZEL_YARGI.forEachIndexed { i, y -> FilterChip(ozY == i, { ozY = i }, { Text(y.ad) }) }
+                }
             }
         }
 
-        if (sonuc != null) {
-            if (sonuc.soru) AdliTatilSorusu(yargi, uzar) { uzar = it }
-            SonucKarti(sonuc, belirsiz = sonuc.soru && uzar == null)
+        if (o != null && sonuc != null) {
+            if (sonuc.soru) AdliTatilSorusu(o.yargi, uzar) { uzar = it }
+            SonucKarti(sonuc, o.yargi, belirsiz = sonuc.soru && uzar == null)
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AltinDugme(hatirlat) {
                     Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Hatırlat")
                 }
-                if (o != null) OutlinedButton(onClick = { vm.maddeAc(o.kod, o.no) }) { Text("Maddeyi aç") }
+                if (hazir != null) OutlinedButton(onClick = { vm.maddeAc(hazir.kod, hazir.no) }) { Text("Maddeyi aç") }
             }
         } else {
             Text("Geçerli bir süre girin.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
         }
 
         Text(
-            "Bu hesaplama yardımcı araçtır; e-tebligat, resmî tatil, tebliğ şekli ve özel kanun hükümleri sonucu değiştirebilir. Önemli süreleri mutlaka ayrıca doğrulayın.",
+            "Bu hesaplama yardımcı araçtır; tebliğ şekli ve özel kanun hükümleri sonucu değiştirebilir. Önemli süreleri mutlaka ayrıca doğrulayın.",
             Modifier.padding(16.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
@@ -136,7 +147,7 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     if (bildirimKapali) BildirimKapaliDialog { bildirimKapali = false }
     if (takvim) {
         val st = rememberDatePickerState(
-            initialSelectedDateMillis = teblig.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = baslangic.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
         )
         DatePickerDialog(
             onDismissRequest = { takvim = false },
@@ -150,6 +161,32 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
             },
             dismissButton = { TextButton({ takvim = false }) { Text("Vazgeç") } },
         ) { DatePicker(st) }
+    }
+}
+
+/** Hazır süreler; arama kutusu ad, kanun ve madde numarasına bakar. */
+@Composable
+private fun SureListesi(sec: Int, secildi: (Int) -> Unit) {
+    var ara by rememberSaveable { mutableStateOf("") }
+    val odak = LocalFocusManager.current
+    val sozler = remember(ara) { norm(ara).split(' ').filter { it.isNotEmpty() } }
+    fun uyar(grup: String, x: Onayar) = norm("$grup ${x.ad} ${x.kaynak} ${x.n} ${BIRIM_AD[x.birim]}").let { m -> sozler.all { it in m } }
+    fun bitir(i: Int) { odak.clearFocus(); secildi(i) }
+    Column(Modifier.padding(top = 6.dp)) {
+        AramaKutusu(ara, "Süre ara: kambiyo, işe iade, tedbir") { ara = it }
+        var sayi = 0
+        SURE_GRUPLARI.forEach { (emoji, ad, liste) ->
+            val uyan = liste.filter { uyar(ad, it) }
+            sayi += uyan.size
+            if (uyan.isNotEmpty()) AltBaslik("$emoji $ad", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
+            uyan.forEach { x ->
+                val i = ONAYARLAR.indexOf(x)
+                SureSatir(x.ad, "${x.n} ${BIRIM_AD[x.birim]}", sec == i) { bitir(i) }
+            }
+        }
+        if (sayi == 0) Text("Listede yok. Özel süreyi seçip kendiniz girebilirsiniz.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AltBaslik("✏️ Diğer", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp))
+        SureSatir("Özel süre", "kendiniz girin", sec >= ONAYARLAR.size) { bitir(ONAYARLAR.size) }
     }
 }
 
@@ -187,7 +224,7 @@ private fun Cevap(secili: Boolean, ad: String, aciklama: String, tikla: () -> Un
 }
 
 @Composable
-private fun SonucKarti(sonuc: SureSonuc, belirsiz: Boolean) {
+private fun SonucKarti(sonuc: SureSonuc, yargi: Yargi, belirsiz: Boolean) {
     val kalan = ChronoUnit.DAYS.between(LocalDate.now(), sonuc.son)
     LacivertKart(Modifier.fillMaxWidth().padding(16.dp)) {
         Text(if (belirsiz) "EN ERKEN TARİH" else "SON GÜN", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -206,7 +243,7 @@ private fun SonucKarti(sonuc: SureSonuc, belirsiz: Boolean) {
         if (belirsiz && sonuc.uzarsa != null) {
             Text("Süre uzuyorsa son gün: ${tarihYaz(sonuc.uzarsa)}. Yukarıdaki soruyu cevaplayın.", color = Color(0xFFFFD27A), fontSize = 13.sp)
         }
-        Text("Mesai saati bitimine kadar", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+        Text("Mesai saati bitimine kadar" + (yargi.uyap?.let { ", UYAP'tan gün sonuna kadar ($it)" } ?: ""), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         sonuc.adimlar.forEach {
             Text("• $it", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp))

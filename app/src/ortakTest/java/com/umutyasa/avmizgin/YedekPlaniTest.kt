@@ -83,4 +83,13 @@ class YedekPlaniTest {
         assertEquals(2, ilk.yeni.dosya.size)
         assertEquals(0, planla(ilk.yeni, kimliksiz).yeni.sayi)
     }
+
+    @Test fun eski_yedekteki_not_ve_favori_dogru_maddeye_tasinir() {
+        val k = Kayitlar(
+            not = listOf(MaddeNot("KMK", "Geçici 3", "a", 1, 1), MaddeNot("VUK", "53", "b", 0, 1), MaddeNot("TBK", "53", "c", 0, 1)),
+            favori = listOf(Favori("AVUKATLIK", "32", "", 1), Favori("TCK", "81", "", 1)),
+        ).yeniNumarayla()
+        assertEquals(listOf("5711:Geçici 3", "53-55", "53"), k.not.map { it.no })
+        assertEquals(listOf("32-33", "81"), k.favori.map { it.no })
+    }
 }

@@ -56,10 +56,4 @@ fun resmiAdres(k: Kanun) = "https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=${k.no}
 fun kanunBul(kod: String): Kanun? = GRUPLAR.flatMap { it.kanunlar }.firstOrNull { it.kod == kod }
 fun grupRengi(kod: String): Color = GRUPLAR.firstOrNull { g -> g.kanunlar.any { it.kod == kod } }?.renk ?: Lacivert
 
-fun maddeEtiket(no: String): String = when {
-    no.startsWith("Geçici ") -> "Geçici Madde " + no.removePrefix("Geçici ")
-    no.startsWith("Ek ") -> "Ek Madde " + no.removePrefix("Ek ")
-    else -> "Madde $no"
-}
-
 fun String.bas(): String = replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale("tr", "TR")) else it.toString() }

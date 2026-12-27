@@ -14,8 +14,10 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -112,10 +114,13 @@ class EkranTesti {
         runBlocking { dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımına dikkat", 1, 1)) }
         ekran("01_acilis") { ui { vm.acilis = true } }
         ekran("02_ana_ekran") { ui { vm.acilis = false } }
-        ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098"); geri() }
-        ekran("03_kanun_5510") { ui { vm.kanunAc("SGK") }; bekle("Ek ve geçici maddeler bu sürümde eksik") }
+        ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098") }
+        ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); bekle("M-298") }
         ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
-        ekran("05_eksik_madde") { ui { vm.maddeAc("SGK", "Geçici 6") }; bekle("Bu maddenin metni eksik") }
+        ekran("05_madde_sinir") { ui { vm.maddeAc("HMK", "341") }; bekle("İstinaf sınırı (TL)") }
+        ekran("05_madde_bent") { ui { vm.maddeAc("CMK", "100") }; bekle("Madde 100"); r.onNodeWithText("Soykırım ve insanlığa karşı", substring = true).performScrollTo() }
+        ekran("05_madde_dipnot") { r.onNodeWithText("Dipnotlar (", substring = true).performScrollTo().performClick(); r.onNodeWithText("📝 Notum").performScrollTo() }
+        ekran("05_madde_mukerrer") { ui { vm.maddeAc("VUK", "Mükerrer 298") }; bekle("Mükerrer Madde 298") }
         ekran("06_ara") { ui { vm.geri(); vm.kanunKod = null; vm.sekme = 1 }; bekle("Sık arananlar") }
         ekran("07_ara_sonuc") { ui { vm.ara("tck 81") }; bekle("Madde 81") }
         ekran("08_ictihat") {
@@ -134,6 +139,7 @@ class EkranTesti {
             bekle("2024/1234 E.")
         }
         ekran("11_sure") { ui { vm.kararKapat(); vm.sekme = 4 }; bekle("Süre Hesaplama") }
+        ekran("11_sure_listesi") { tikla("Değiştir"); bekle("Kambiyo ödeme emrine itiraz ve şikâyet") }
         ekran("12_faiz") { tikla("Faiz hesabı"); bekle("Basit faiz hesabı") }
         ekran("13_dosyalar") { ui { vm.sekme = 5 }; bekle("Dosyalarım") }
         ekran("14_dosya") { tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE") }
@@ -166,11 +172,34 @@ class EkranTesti {
         cek("31_sure_uzar")
         r.onNodeWithText("Adli tatilde de görülen iş").performScrollTo().performClick()
         r.onNodeWithText("26 Temmuz 2027, Pazartesi").performScrollTo().assertIsDisplayed()
-        // Ceza istinafı: soru yok, 3 Eylül
-        r.onAllNodesWithText("İstinaf başvurusu")[1].performScrollTo().performClick()
+        // Ceza istinafı: soru yok, 3 Eylül. İlk yazı seçili sürenin kartı, sonra hukuk, ceza ve idare satırları gelir.
+        r.onNodeWithText("Değiştir").performScrollTo().performClick()
+        r.onAllNodesWithText("İstinaf başvurusu")[2].performScrollTo().performClick()
         r.onNodeWithText("3 Eylül 2027, Cuma").performScrollTo().assertIsDisplayed()
         assertFalse(gorunur("Son gün adli tatile rastlıyor") && gorunur("Dava hangisi?"))
         cek("32_sure_ceza")
+    }
+
+    @Test fun sure_listede_aranir_e_tebligat_bes_gun_ekler() {
+        ui { r.activity.setContent { AvTema(1) { Surface { SureEkrani(vm, LocalDate.of(2027, 1, 4)) } } } }
+        r.onNodeWithText("18 Ocak 2027, Pazartesi").performScrollTo().assertIsDisplayed()
+        r.onNodeWithText("E-tebligat").performScrollTo().performClick()
+        r.onNodeWithText("25 Ocak 2027, Pazartesi").performScrollTo().assertIsDisplayed()
+        assertTrue(gorunur("Başlangıç: elektronik adrese ulaştığı gün")); cek("32_sure_etebligat")
+        r.onNodeWithText("Değiştir").performScrollTo().performClick()
+        r.onNodeWithText("Süre ara", substring = true).performTextInput("kambiyo")
+        r.waitUntil(5_000) { !gorunur("Bilirkişi raporuna itiraz") }
+        cek("32_sure_arama")
+        r.onNodeWithText("Kambiyo ödeme emrine itiraz ve şikâyet").performScrollTo().performClick()
+        bekle("5 gün · İİK m.168")
+        // 9 Ocak tebliğ + 5 gün
+        r.onNodeWithText("14 Ocak 2027, Perşembe").performScrollTo().assertIsDisplayed()
+        // Tebliğle başlamayan sürede e-tebligat sorulmaz
+        r.onNodeWithText("Değiştir").performScrollTo().performClick()
+        r.onNodeWithText("Süre ara", substring = true).performTextInput("ihale")
+        r.onNodeWithText("İhalenin feshi").performScrollTo().performClick()
+        r.waitUntil(5_000) { !gorunur("E-tebligat") }
+        r.onNodeWithText("11 Ocak 2027, Pazartesi").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun faiz_yeni_yilda_uyarir() {
@@ -190,6 +219,56 @@ class EkranTesti {
         r.onNodeWithText("📝 Notum").performScrollTo()
         r.onNodeWithContentDescription("Sonraki madde").performClick()
         r.onNodeWithText("Madde 167").assertIsDisplayed()
+    }
+
+    /** Metnin [soz] geçen yerine gerçekten dokunur. */
+    private fun metneDokun(satir: String, soz: String) {
+        val dugum = r.onNodeWithText(satir, substring = true).performScrollTo()
+        val l = mutableListOf<TextLayoutResult>()
+        val duzen = dugum.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!
+        ui { duzen(l) }
+        val yer = l.first().layoutInput.text.text.indexOf(soz)
+        assertTrue("metinde yok: $soz", yer >= 0)
+        val nokta = l.first().getBoundingBox(yer).center
+        dugum.performTouchInput { click(nokta) }
+        r.waitForIdle()
+    }
+
+    @Test fun atif_maddeyi_acar_geri_tusu_birakilan_yere_doner() {
+        ui { vm.kanunAc("HMK") }; bekle("Kanun No. 6100")
+        ui { vm.maddeAc("HMK", "366") }; bekle("Madde 366")
+        // Kanunun kendi maddesi
+        metneDokun("kıyas yoluyla uygulanır", "343"); bekle("Madde 343")
+        geri(); bekle("Madde 366")
+        // Başka kanun, oradan bir başkası; geri tuşu aynı yoldan döner
+        ui { vm.maddeSec(vm.aktif + 1) }; bekle("Madde 367")
+        metneDokun("icranın geri bırakılmasıyla", "36 ncı"); bekle("İİK · Madde 36")
+        geri(); bekle("HMK · Madde 367")
+        geri(); bekle("Kanun No. 6100")
+        assertEquals("HMK", vm.kanunKod)
+        // Uzun maddede kaydırılan yere dönülür
+        ui { vm.maddeAc("CMK", "100") }; bekle("CMK · Madde 100")
+        metneDokun("Hırsızlık (madde 141", "141"); bekle("TCK · Madde 141")
+        geri(); bekle("CMK · Madde 100")
+        r.onNodeWithText("Hırsızlık (madde 141", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun dipnot_ve_maddeye_git() {
+        ui { vm.maddeAc("CMK", "100") }; bekle("Madde 100")
+        metneDokun("Kasten yaralama (madde 86", "¹⁶")
+        r.waitUntil(5_000) { r.onAllNodesWithText("Dipnot").fetchSemanticsNodes().isNotEmpty() }
+        cek("05_dipnot_penceresi")
+        tikla("Kapat")
+        ui { vm.maddeAc("VUK", "1") }; bekle("VUK · Madde 1")
+        fun git(no: String) {
+            r.onNodeWithContentDescription("Maddeye git").performClick()
+            r.onNodeWithText("Madde numarası").performTextInput(no)
+            tikla("Git")
+        }
+        git("9999"); bekle("Bu kanunda böyle bir madde yok."); cek("05_maddeye_git")
+        tikla("Vazgeç")
+        git("mük. 298"); bekle("VUK · Mükerrer 298")
+        git("54"); bekle("VUK · Madde 53-55")
     }
 
     @Test fun favorilerde_geri_tusu_uygulamayi_kapatmaz() {

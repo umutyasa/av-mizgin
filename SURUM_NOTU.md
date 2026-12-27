@@ -1,9 +1,7 @@
-- Yeni görünüm: üç boyutlu simgeler, lacivert ve altın başlıklar, daha okunaklı yazılar, düzeltilmiş koyu tema.
-- Maddeden ya da karardan geri dönünce liste kaldığınız yerden sürer.
-- Parolalı tam yedek: belgeler, kararlar ve hatırlatmalar dahil. Geri yüklerken telefondaki kayıtlar silinmez, yalnız eksikler eklenir.
-- Uygulama kilidi: Ayarlar'dan açılır, telefonunuzun parmak izi ya da PIN'i sorulur.
-- Duruşma bildiriminde müvekkil adı yazmaz.
-- Dosyalar bölümü son uygulamalar görüntüsünde gizlenir, orada ekran görüntüsü alınamaz.
-- Kayıtlar telefonun Google yedeğine şifreli girer, belgeler girmez. Ayarlar'dan kapatılır.
-- Ayarlar'a "Tüm verileri sil" geldi.
-- Uygulama küçüldü (17 MB yerine 3 MB) ve daha hızlı açılıyor.
+- Kanun metinleri resmî PDF'lerden baştan üretildi: 20 kanun, 6.800 madde. Ek, geçici ve mükerrer maddeler artık ayrı duruyor, eksik ya da kesik madde kalmadı.
+- Fıkra ve bentler ayrı satırda, dipnotlar altta açılıp kapanıyor.
+- Metinde geçen maddeye dokununca o madde açılıyor, geri tuşu kaldığınız yere döndürüyor (4.000'den fazla bağlantı).
+- Her kanunda metnin tarihi, son değişiklik ve resmî sayfanın bağlantısı var.
+- İstinaf, temyiz, senetle ispat ve hakem heyeti maddelerinde 2024-2027 parasal sınırları gösteriliyor.
+- Süre hesabında 59 hazır süre, arama kutusu ve e-tebligat seçeneği var.
+- Önceki deneme sürümlerinden: yeni görünüm, parolalı yedek ve uygulama kilidi.

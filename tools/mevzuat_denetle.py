@@ -1,57 +1,101 @@
 #!/usr/bin/env python3
-"""Kanun verisini denetler; bilinen listede olmayan yeni bir hata varsa derlemeyi durdurur.
-  mevzuat_denetle.py            denetle
-  mevzuat_denetle.py --kaydet   bugünkü hataları bilinen liste olarak yaz (yalnız hata azaldığında kullanın)"""
-import json, os, re, sys
-from collections import Counter
+"""Kanun verisini denetler; bir hata varsa derleme durur. Veriyi mevzuat_uret.py üretir.
+  mevzuat_denetle.py [PDF klasörü]   klasör verilirse metin, PDF'in ikinci bir kitaplıkla (pdfminer) okunmuş haliyle harf harf karşılaştırılır"""
+import collections, json, os, re, sys
 
 K = os.path.dirname(os.path.abspath(__file__))
-VERI = os.path.join(K, "..", "app/src/main/assets/mevzuat.json")
-BILINEN = os.path.join(K, "mevzuat_bilinen_hatalar.json")
-KANUNLAR = os.path.join(K, "..", "app/src/main/java/com/umutyasa/avmizgin/Kanunlar.kt")
-
-data = json.load(open(VERI, encoding="utf-8"))
-bos, noktasiz, kirinti, sayi = [], [], [], {}
-gorulen = Counter()
-for k in data:
-    sayi[k["kod"]] = len(k["maddeler"])
-    for m in k["maddeler"]:
-        ad = f'{k["kod"]} {m["no"]}'
-        gorulen[ad] += 1
-        if gorulen[ad] > 1:
-            ad += f" ({gorulen[ad]})"
-        metin = m["metin"].strip()
-        if not metin:
-            bos.append(ad)
-        elif re.match(r"(Geçici|Ek) Madde\b", metin):
-            kirinti.append(ad)
-        elif not re.search(r'[.;:)\]”"\'’…!?]\s*$', metin):
-            noktasiz.append(ad)
-durum = {"kayit_sayisi": sayi, "bos": bos, "sonu_noktasiz": noktasiz, "tekrar": sorted(a for a, n in gorulen.items() if n > 1)}
-
-if "--kaydet" in sys.argv:
-    json.dump(durum, open(BILINEN, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print("Bilinen hatalar yazıldı")
-    sys.exit()
-
-eski = json.load(open(BILINEN, encoding="utf-8"))
+KOTLIN = os.path.join(K, "..", "app/src/main/java/com/umutyasa/avmizgin")
+data = json.load(open(os.path.join(K, "..", "app/src/main/assets/mevzuat.json"), encoding="utf-8"))
+UST = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 hata = []
-for tur in ("bos", "sonu_noktasiz", "tekrar"):
-    hata += [f"{tur}: {a}" for a in durum[tur] if a not in set(eski[tur])]
-for kod, n in eski["kayit_sayisi"].items():
-    if sayi.get(kod, 0) < n:
-        hata.append(f"{kod}: {n} kayıt vardı, {sayi.get(kod, 0)} kaldı")
-# Ana maddelerde boş metin hiç kabul edilmez.
-hata += [f"boş ana madde: {a}" for a in bos if not re.search(r" (Geçici|Ek|GEÇİCİ|EK) ", a)]
-# Değişiklik tablosundan madde sanılan satır da kabul edilmez (mevzuat_yama.py ayıklar).
-hata += [f"tablo kırıntısı: {a}" for a in kirinti]
-# Uygulamadaki kanun listesiyle veri aynı kanunları içermeli.
-listede = set(re.findall(r'Kanun\("([A-Z]+)"', open(KANUNLAR, encoding="utf-8").read()))
-hata += [f"uygulama listesinde var, veride yok: {k}" for k in listede - set(sayi)]
-hata += [f"veride var, uygulama listesinde yok: {k}" for k in set(sayi) - listede]
+# Kanunun numaralı son maddesi; araya giren harfli maddelerle birlikte sıra kesintisiz olmalı.
+SON = {"TBK": 649, "TCK": 345, "ANAYASA": 177, "TMK": 1030, "HMK": 452, "CMK": 335, "ISK": 122, "IIK": 370, "TTK": 1535, "TUKETICI": 88, "KVKK": 33,
+       "IYUK": 65, "KMK": 76, "AVUKATLIK": 201, "VUK": 417, "SGK": 109, "IMK": 39, "ARABULUCULUK": 38, "INFAZ": 124, "TEBLIGAT": 64}
+# Resmî metinde de noktasız biten maddeler
+NOKTASIZ = {"TMK 717", "HMK 230", "AVUKATLIK 79", "VUK 321"}
+# PDF ile gözle karşılaştırıldı: ilkinde araya gövde boyunda basılmış dipnot giriyor, ikincisinde sondaki eski "(1)" küçük punto
+GOZLE = {"ARABULUCULUK 17/B", "TEBLIGAT 21"}
 
-print(f"{len(sayi)} kanun, {sum(sayi.values())} kayıt. Bilinen: {len(bos)} boş ek/geçici, {len(noktasiz)} sonu noktasız, {len(durum['tekrar'])} tekrar eden numara.")
+for k in data:
+    kod, sira = k["kod"], 0
+    gor = collections.Counter(m["no"] for m in k["maddeler"])
+    hata += [f"{kod}: {n} iki kez var" for n, a in gor.items() if a > 1]
+    for m in k["maddeler"]:
+        ad, metin = f'{kod} {m["no"]}', m["metin"].strip()
+        if not metin:
+            hata.append(f"{ad}: metin boş")
+            continue
+        if ad not in NOKTASIZ and not re.search(r'[.;:)\]”"\'’…!?]$', metin.rstrip(UST + " \u202f\n")) and "Cetvel" not in ad:
+            hata.append(f"{ad}: sonu noktasız: …{metin[-60:]}")
+        if re.search(r"\bMADDE\b|(?<!\()\bMadde \d+\s*[-–]", metin):
+            hata.append(f"{ad}: içine başka madde karışmış")
+        if re.search(r"[^\W\d_]-\n", metin):
+            hata.append(f"{ad}: satır sonunda bölünmüş sözcük")
+        isaret = {int(x.translate(str.maketrans(UST, "0123456789"))) for x in re.findall(f"[{UST}]+", metin)} if kod != "SGK" or m["no"] != "40" else set()
+        notlar = {int(x) for x in re.findall(r"^(\d+)\) ", m.get("dipnot", ""), re.M)}
+        if isaret - notlar:
+            hata.append(f"{ad}: karşılığı olmayan dipnot {sorted(isaret - notlar)}")
+        d = re.fullmatch(r"(\d+)(?:/\S)?(?:-(\d+))?", m["no"])
+        if d:
+            if int(d[1]) not in (sira, sira + 1):
+                hata.append(f"{ad}: {sira}. maddeden sonra geliyor")
+            sira = int(d[2] or d[1])
+    for tur in ("Ek", "Geçici"):
+        n = {int(x[1]) for m in k["maddeler"] if (x := re.match(rf"{tur} (\d+)", m["no"]))}
+        if n and n != set(range(1, max(n) + 1)):
+            hata.append(f"{kod}: {tur} maddelerde atlanan numara {sorted(set(range(1, max(n) + 1)) - n)}")
+    if sira != SON.get(kod):
+        hata.append(f"{kod}: son madde {sira}, {SON.get(kod)} olmalı")
+
+listede = set(re.findall(r'Kanun\("([A-Z]+)"', open(os.path.join(KOTLIN, "Kanunlar.kt"), encoding="utf-8").read()))
+bilgide = set(re.findall(r'"([A-Z]+)" to MetinBilgi', open(os.path.join(KOTLIN, "MetinBilgi.kt"), encoding="utf-8").read()))
+veride = {k["kod"] for k in data}
+if not listede == bilgide == veride:
+    hata.append(f"kanun listeleri tutmuyor: uygulama {listede ^ veride}, metin bilgisi {bilgide ^ veride}")
+
+
+def pdf_ile(klasor):
+    from pdfminer.high_level import extract_pages
+    from pdfminer.layout import LAParams, LTChar, LTTextLine
+    from mevzuat_uret import KANUNLAR
+    duz = lambda t: "".join(c for c in t.replace("İ", "i").replace("I", "ı").lower() if c.isalnum() and c not in UST)
+    cizelge = {(c["kod"], c["no"]) for c in json.load(open(os.path.join(K, "mevzuat_cizelge.json"), encoding="utf-8"))}
+    for kod, dosya, _ in KANUNLAR:
+        # gövde 12 punto; dipnotlar, işaretler ve sayfa numaraları daha küçük
+        C, blok = "", []
+
+        def gez(o, l):
+            if isinstance(o, LTTextLine):
+                l.append((-round(o.y1), o.x0, "".join(duz(c.get_text()) for c in o if isinstance(c, LTChar) and c.size >= 11.4)))
+            elif hasattr(o, "__iter__"):
+                for x in o:
+                    gez(x, l)
+
+        for s in extract_pages(os.path.join(klasor, dosya + ".pdf"), laparams=LAParams(boxes_flow=None, line_margin=0.1, char_margin=60)):
+            l = []
+            gez(s, l)
+            C += "".join(x[2] for x in sorted(l))
+        p = tam = 0
+        for m in next(k for k in data if k["kod"] == kod)["maddeler"]:
+            if (kod, m["no"]) in cizelge:
+                continue
+            T = duz(m["metin"])
+            q = C.find(T, p)
+            if q >= 0:
+                p, tam = q + len(T), tam + 1
+                continue
+            # Sayfa altındaki 12 puntoluk dipnot metni bölmüş olabilir: baş ve son ayrı ayrı aranır
+            b = next((b for b in range(len(T), 19, -1) if C.find(T[:b], p) >= 0), 0) if C.find(T[:20], p) >= 0 else 0
+            q = C.find(T[b:], p) if b else -1
+            if q >= 0:
+                p, tam = q + len(T) - b, tam + 1
+            elif f"{kod} {m['no']}" not in GOZLE:
+                hata.append(f"{kod} {m['no']}: PDF'teki metinle aynı değil")
+        print(f"{kod}: {tam} madde PDF ile harfi harfine aynı", flush=True)
+
+
+if len(sys.argv) > 1:
+    pdf_ile(sys.argv[1])
+print(f"{len(data)} kanun, {sum(len(k['maddeler']) for k in data)} kayıt")
 if hata:
-    print("\nYENİ HATA:")
-    print("\n".join(hata[:50]))
-    sys.exit(1)
+    sys.exit("HATA:\n" + "\n".join(hata[:60]))
