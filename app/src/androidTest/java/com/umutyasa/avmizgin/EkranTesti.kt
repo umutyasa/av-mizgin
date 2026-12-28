@@ -644,6 +644,7 @@ class EkranTesti {
         tikla("Davacı"); bekle("TEMYİZ EDEN (DAVACI)")
         r.onNode(alan).performTextReplacement("Davacı metni")
         tikla("Davalı"); bekle("Davalı metni")
+        r.onNode(alan).performClick(); SystemClock.sleep(1_500); cek("60_dilekce_klavye")
         yenidenKur(); bekle("Davalı metni"); cek("60_dilekce_taslak")
         geri(); bekle("KALAN BAKİYE")
         // Kayıt diske de yazıldı mı?
@@ -693,7 +694,7 @@ class EkranTesti {
         ui { vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81"); assertFalse(gorunur("Emsal bak"))
         alan().performTextInput("Kalıcı not")
         r.onNodeWithContentDescription("Sonraki madde").performClick(); bekle("Yazdıklarınız kaydedilsin mi?")
-        tikla("Kaydet"); bekle("TCK · Madde 82")
+        r.onAllNodesWithText("Kaydet").onLast().performClick(); bekle("TCK · Madde 82")
         r.waitUntil(5_000) { runBlocking { dd.notListe() }.singleOrNull()?.metin == "Kalıcı not" && vm.taslaklar!!.isEmpty() }
         ui { vm.maddeSec(vm.aktif - 1) }; bekle("Kalıcı not")
         // Kaydet düğmesi de notu yazar, taslak bırakmaz.

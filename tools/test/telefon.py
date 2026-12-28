@@ -49,8 +49,8 @@ def acilis_suresi():
 
 def hazirlik_suresi():
     """Uygulamanın günlüğe yazdığı süreler: kanunlar ve arama kaç milisaniyede hazır oldu."""
-    kapat(); sh("logcat", "-c"); ac(); time.sleep(20)
-    return ", ".join(x.split("SURE ")[1] for x in sh("logcat", "-d", "-s", "AvMizgin").split("\n") if "SURE " in x)
+    kapat(); ac(); time.sleep(20)
+    return ", ".join([x.split("SURE ")[1] for x in sh("logcat", "-d", "-s", "AvMizgin").split("\n") if "SURE " in x][-2:])
 
 
 def veritabani(sorgu):

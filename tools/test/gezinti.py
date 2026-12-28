@@ -78,7 +78,7 @@ def taslak():
 
 def klavye():
     """Klavye açıkken Kaydet düğmesine basılabilmeli."""
-    acilis(); bas("Ara"); bekle("Sık arananlar"); kutuya_yaz(0, "tck 82"); bas("Nitelikli"); bekle("Notum")
+    acilis(); bas("Ara"); bekle("Sık arananlar"); kutuya_yaz(0, "tck 82"); bas("Nitelikli"); bekle("Madde 82"); klavye_kapat()
     dokun(kaydirarak_bul("Bu madde için not ekleyin")[4]); time.sleep(2); yaz("klavyenotu"); time.sleep(1.5)
     if not klavye_acik():
         raise Hata("klavye açılmadı, deneme bir şey göstermez")
@@ -103,7 +103,7 @@ def konum():
     kaydir(); onceki = [y for y in yazilar() if len(y) > 40][:3]
 
     def oldur():
-        ev(); time.sleep(3); kabuk("am", "kill", PKG); time.sleep(2)
+        ev(); time.sleep(3); kabuk("kill", "-9", kabuk("pidof", PKG).strip()); time.sleep(2)
         if kabuk("pidof", PKG, kontrol=False).strip():
             raise Hata("uygulama arka planda kapanmadı")
         ac(); bas("Teşekkürler", sn=60)
