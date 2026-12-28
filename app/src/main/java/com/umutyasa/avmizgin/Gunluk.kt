@@ -1,6 +1,8 @@
 package com.umutyasa.avmizgin
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,10 +16,10 @@ import java.time.LocalDate
 
 val MOTIVASYON = listOf(
     "Büyük davalar, küçük ve düzenli hazırlıkların üzerine kurulur.",
-    "Bugün okuduğun bir madde, yarın kazanacağın bir davanın temeli olabilir.",
+    "Bugün okuduğunuz bir madde, yarın kazanacağınız bir davanın temeli olabilir.",
     "Haklı olmak yetmez; haklılığı doğru anlatabilmek de gerekir.",
     "Sabır, hukukçunun en az konuşulan ama en çok işe yarayan aracıdır.",
-    "Her dosya, bir insanın hayatındaki önemli bir bölümdür. Özenle çalış.",
+    "Her dosya, bir insanın hayatındaki önemli bir bölümdür. Özenle çalışılır.",
     "Dikkatli okunan bir belge, yarım bırakılmış bin savunmadan değerlidir.",
     "Zor gün de geçer; hazırlıklı olan ise o günü avantaja çevirir.",
     "Adalet, her gün yeniden verilen küçük kararların toplamıdır.",
@@ -25,23 +27,23 @@ val MOTIVASYON = listOf(
     "Bir dosyayı bitirmenin en iyi yolu, onu bugün başlatmaktır.",
     "Sakin kalan, doğru cümleyi bulur.",
     "Bilgi eskir, öğrenme alışkanlığı eskimez.",
-    "Karşı tarafı iyi anlamak, kendi savunmanı güçlendirir.",
-    "Bugün yapacağın küçük bir iyileştirme, yarının büyük farkıdır.",
+    "Karşı tarafı iyi anlamak, kendi savunmanızı güçlendirir.",
+    "Bugün yapacağınız küçük bir iyileştirme, yarının büyük farkıdır.",
     "Titizlik, hukukta bir erdem değil, bir gerekliliktir.",
-    "Müvekkilin güveni, kazandığın davadan daha uzun yaşar.",
+    "Müvekkilin güveni, kazandığınız davadan daha uzun yaşar.",
     "Süreleri takip eden, hakları da korur.",
     "İyi bir hukukçu cevapları bilir, çok iyi bir hukukçu doğru soruyu sorar.",
-    "Yorulduğunda dinlen, ama bırakma.",
+    "Yorulduğunuzda dinlenin, ama bırakmayın.",
     "Her duruşma yeni bir şeyler öğretir.",
     "Emek verilen iş, er ya da geç karşılığını bulur.",
     "Hak arama yolu uzun olabilir; önemli olan yürümeye devam etmektir.",
     "Hazırlık, şansı yenen tek şeydir.",
     "Dürüst çalışma, uykuyu da rahat ettirir.",
     "Bir cümleyi sadeleştirmek, bir davayı sadeleştirmektir.",
-    "Bugün kendine bir hedef koy ve akşam onu işaretle.",
+    "Bugün kendinize bir hedef koyun ve akşam onu işaretleyin.",
     "Başarı, dosya sayısında değil, her dosyaya verilen özende saklıdır.",
     "Hukuk, sabırla öğrenilir ve sabırla uygulanır.",
-    "Hata yapmaktan korkma; aynı hatayı iki kez yapmaktan kork.",
+    "Hata yapmaktan korkmayın; aynı hatayı iki kez yapmaktan korkun.",
     "Yeni bir gün, yeni bir savunma, yeni bir fırsat.",
 )
 
@@ -79,27 +81,31 @@ val HUKUK_BILGI = listOf(
 
 private fun gunIndeks(n: Int, kaydir: Int = 0) = ((LocalDate.now().toEpochDay() + kaydir) % n).toInt()
 
+/** Günün sözü ve bilgisi, tek küçük kart. Kapatılınca Ayarlar'dan yeniden açılır. */
 @Composable
-fun GunlukKartlar() {
+fun GunlukKart(kapat: () -> Unit) {
     val soz = remember { MOTIVASYON[gunIndeks(MOTIVASYON.size)] }
     val bilgi = remember { HUKUK_BILGI[gunIndeks(HUKUK_BILGI.size, 7)] }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        GunlukKart("✨", "Günün sözü", soz, FontStyle.Italic)
-        GunlukKart("⚖️", "Biliyor muydunuz?", bilgi)
+    Kutu(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+        Row(Modifier.padding(start = 14.dp, top = 10.dp, bottom = 12.dp)) {
+            Column(Modifier.weight(1f)) {
+                GunlukSatir("✨", "Günün sözü", soz, FontStyle.Italic)
+                Spacer(Modifier.height(8.dp))
+                GunlukSatir("⚖️", "Biliyor muydunuz?", bilgi)
+            }
+            IconButton(kapat, Modifier.offset(y = (-8).dp)) { Icon(Icons.Rounded.Close, "Günlük kartı kapat", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 
 @Composable
-private fun GunlukKart(emoji: String, baslik: String, metin: String, bicim: FontStyle? = null) {
-    Kutu(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(14.dp)) {
-            EmojiKutu(emoji, Altin)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(baslik, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = AltinYazi)
-                Spacer(Modifier.height(3.dp))
-                Text(metin, fontStyle = bicim, fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 22.sp)
-            }
+private fun GunlukSatir(emoji: String, baslik: String, metin: String, bicim: FontStyle? = null) {
+    Row {
+        EmojiResmi(emoji, 20.dp)
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(baslik, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AltinYazi)
+            Text(metin, fontStyle = bicim, fontFamily = FontFamily.Serif, fontSize = 14.sp, lineHeight = 19.sp)
         }
     }
 }

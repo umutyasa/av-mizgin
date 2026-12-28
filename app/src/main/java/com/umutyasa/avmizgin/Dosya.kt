@@ -52,7 +52,8 @@ fun DosyaEkrani(vm: VM) {
     val dosyalar = vm.dosyalar.collectAsState().value
     val scope = rememberCoroutineScope()
     val d = dosyalar.firstOrNull { it.id == vm.dosyaId }
-    if (d != null) DosyaDetay(vm, d, { vm.geri() }, { form = d.id })
+    if (vm.genis && d != null) IkiBolme({ DosyaListe(vm, { vm.dosyaAc(it) }, { form = 0 }) }) { key(d.id) { DosyaDetay(vm, d, { vm.geri() }, { form = d.id }) } }
+    else if (d != null) DosyaDetay(vm, d, { vm.geri() }, { form = d.id })
     else DosyaListe(vm, { vm.dosyaAc(it) }, { form = 0 })
 
     (if (form == 0L) YENI_DOSYA else dosyalar.firstOrNull { it.id == form })?.let { f ->
@@ -92,11 +93,10 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
             SayfaBasligi("Dosyalarım", "Duruşma ve müvekkil bakiyesi takibi")
         }
         item {
-            Row(Modifier.padding(16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Ozet("📁", "${acik.size}", "Açık dosya", Modifier.weight(1f).fillMaxHeight())
-                Ozet("📅", "$hafta", "7 gün içinde duruşma", Modifier.weight(1f).fillMaxHeight())
-                Ozet("💰", tutarYaz(acik.sumOf { bakiye[it.id]?.kalan ?: 0L }), "Toplam bakiye", Modifier.weight(1f).fillMaxHeight())
-            }
+            YanYana(
+                Modifier.padding(16.dp), { Ozet("📁", "${acik.size}", "Açık dosya", it) }, { Ozet("📅", "$hafta", "7 gün içinde duruşma", it) },
+                { Ozet("💰", tutarYaz(acik.sumOf { b -> bakiye[b.id]?.kalan ?: 0L }), "Toplam bakiye", it) },
+            )
             if (fazla > 0) Text("Fazla ödeme toplamı ${tutarYaz(fazla)}; bakiyeden düşülmedi.", Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
@@ -124,7 +124,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
         }
         item { BolumBasligi("📂 Tüm dosyalar", Altin) }
         if (dosyalar.isEmpty()) item {
-            Text("Henüz dosya yok. \"Yeni dosya\" ile başla.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Henüz dosya yok. \"Yeni dosya\" ile başlayın.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(dosyalar, key = { it.id }) { x ->
             val b = bakiye[x.id] ?: Bakiye()
@@ -162,7 +162,7 @@ private fun Ozet(emoji: String, deger: String, etiket: String, mod: Modifier) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 12.dp)) {
             EmojiResmi(emoji, 24.dp)
             Spacer(Modifier.height(6.dp))
-            Text(deger, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(deger, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text(etiket, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -386,6 +386,7 @@ tapu şerhi = TMK 1009
 inanılarak iktisap, tapuya güven = TMK 1023
 kaynak hakkı, su hakkı = TMK 756
 satıcının ayıptan sorumluluğu, satılanın ayıbı = TBK 219, TBK 227
+ayıp = TBK 219, TBK 304, TBK 474, TUKETICI 8
 ayıp ihbarı = TBK 223
 zapttan sorumluluk = TBK 214
 üçüncü kişinin fiilini üstlenme, garanti sözleşmesi = TBK 128

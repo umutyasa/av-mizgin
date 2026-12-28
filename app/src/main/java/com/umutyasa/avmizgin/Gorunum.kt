@@ -39,6 +39,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
@@ -79,9 +83,20 @@ fun koyuTema() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 val AltinYazi: Color
     @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.secondary
 
-/** Etiket ve tutar renginin koyu temada okunan tonu. */
+/** Etiket, tutar ve kanun renginin o anki temada okunan tonu. */
 @Composable @ReadOnlyComposable
-fun Color.okunur() = if (koyuTema()) lerp(this, Color.White, 0.5f) else this
+fun Color.okunur() = okunurTon(this, koyuTema())
+
+/** Telefonda yazılar çok büyütülmüş: yan yana duran kartlar alt alta geçer. */
+@Composable @ReadOnlyComposable
+fun buyukYazi() = LocalDensity.current.fontScale > 1.3f
+
+/** Yan yana kartlar; büyük yazıda alt alta. */
+@Composable
+fun YanYana(mod: Modifier = Modifier, vararg kartlar: @Composable (Modifier) -> Unit) {
+    if (buyukYazi()) Column(mod.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { kartlar.forEach { it(Modifier.fillMaxWidth()) } }
+    else Row(mod.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { kartlar.forEach { it(Modifier.weight(1f).fillMaxHeight()) } }
+}
 
 // ---------- Emoji ----------
 
@@ -189,7 +204,7 @@ fun LacivertKart(mod: Modifier = Modifier, icerik: @Composable ColumnScope.() ->
 fun AltinDugme(tikla: () -> Unit, mod: Modifier = Modifier, icerik: @Composable RowScope.() -> Unit) {
     Button(
         tikla,
-        mod.height(48.dp).shadow(5.dp, CircleShape, ambientColor = Color(0xFF8A6610), spotColor = Color(0xFF8A6610))
+        mod.heightIn(min = 48.dp).shadow(5.dp, CircleShape, ambientColor = Color(0xFF8A6610), spotColor = Color(0xFF8A6610))
             .background(Brush.verticalGradient(listOf(AltinAcik, Color(0xFFCFA03A))), CircleShape),
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Lacivert), content = icerik,
     )
@@ -210,8 +225,9 @@ fun UstBar(baslik: String, alt: String? = null, geri: (() -> Unit)? = null, aksi
                 if (geri != null) IconButton(onClick = geri) { Icon(Icons.Rounded.ArrowBack, "Geri") }
                 else Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(baslik, fontWeight = FontWeight.Bold, fontSize = 19.sp, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (alt != null) Text(alt, fontSize = 12.sp, modifier = Modifier.alpha(0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val satir = if (buyukYazi()) 2 else 1
+                    Text(baslik, Modifier.semantics { heading() }, fontWeight = FontWeight.Bold, fontSize = 19.sp, fontFamily = FontFamily.Serif, maxLines = satir, overflow = TextOverflow.Ellipsis)
+                    if (alt != null) Text(alt, fontSize = 12.sp, modifier = Modifier.alpha(0.8f), maxLines = satir, overflow = TextOverflow.Ellipsis)
                 }
                 aksiyonlar()
             }
@@ -233,7 +249,7 @@ fun SayfaBasligi(baslik: String, alt: String, buyuk: Boolean = false, altBosluk:
             val boy = if (buyuk) 124.dp else 92.dp
             Image(painterResource(R.drawable.terazi), null, Modifier.align(Alignment.BottomEnd).padding(end = if (buyuk) 40.dp else 14.dp, bottom = altBosluk).size(boy))
             Column(Modifier.padding(start = 20.dp, end = if (buyuk) 168.dp else 112.dp, top = if (buyuk) 30.dp else 22.dp, bottom = altBosluk + if (buyuk) 34.dp else 22.dp)) {
-                Text(baslik, color = Color.White, fontSize = if (buyuk) 30.sp else 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, lineHeight = 1.15.em)
+                Text(baslik, Modifier.semantics { heading() }, color = Color.White, fontSize = if (buyuk) 30.sp else 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, lineHeight = 1.15.em)
                 Spacer(Modifier.height(5.dp))
                 Text(alt, color = Color.White.copy(alpha = 0.82f), fontSize = if (buyuk) 14.sp else 13.sp)
             }
@@ -248,7 +264,8 @@ fun BolumBasligi(ad: String, renk: Color) {
     Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(Brush.verticalGradient(listOf(lerp(renk, Color.White, 0.35f), renk))))
         Spacer(Modifier.width(9.dp))
-        Text(ad, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
+        // Ekran okuyucu bölümler arasında başlıktan başlığa atlar ve emojiyi okumaz.
+        Text(ad, Modifier.semantics { heading(); contentDescription = ad.replace(EMOJI, "").trim() }, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 

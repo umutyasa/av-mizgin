@@ -67,6 +67,14 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     val masraflar = ddao.masraflar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val belgeler = ddao.belgeler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val notlar = ddao.notlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Ana ekrandaki günün sözü ve bilgisi kartı. */
+    var gunlukAcik by mutableStateOf(prefs.getBoolean("gunluk", true))
+        private set
+    fun gunlukAyarla(acik: Boolean) { gunlukAcik = acik; prefs.edit().putBoolean("gunluk", acik).apply() }
+    fun gunlukKapat() {
+        gunlukAyarla(false)
+        viewModelScope.launch { if (snack.showSnackbar("Kart kapatıldı, Ayarlar'dan açabilirsiniz", "Geri al", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) gunlukAyarla(true) }
+    }
     fun kaydetPunto() { prefs.edit().putInt("punto", punto).apply() }
     fun temaSec(i: Int) { tema = i; prefs.edit().putInt("tema", i).apply() }
     fun aramaSakla() {
@@ -273,7 +281,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             // Süren arama bırakılır; ekranda seçili görünen filtre her zaman uygulanmış olur.
             kIs?.cancel()
             kYukleniyor = false; kSayfa = 0; kSonuc = emptyList(); kToplam = 0; kAranan = t; kYapildi = true; kBitti = false
-            if (t.isNotEmpty() && t.length < 3) { kHata = "En az 3 harf yaz"; return }
+            if (t.isNotEmpty() && t.length < 3) { kHata = "En az 3 harf yazın"; return }
         }
         kYukleniyor = true; kHata = null
         val aranan = kAranan
@@ -432,7 +440,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         gezIs?.cancel()
         gezIs = viewModelScope.launch {
             val uygula = hazirla() ?: return@launch
-            if (!(degistir && genis && (aktif >= 0 || acikGoster))) yol = yol.ekle(simdi(kaydirma))
+            if (!(degistir && genis && (aktif >= 0 || acikGoster || (sekme == Sekme.DOSYALAR && dosyaId != null)))) yol = yol.ekle(simdi(kaydirma))
             uygula()
         }
     }
@@ -482,7 +490,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     /** Yolu silip doğrudan bir yere gider (bildirimden açılış). */
     fun yereGit(y: Yer) = nottanCik { yol = Yol(); don(y) }
 
-    fun dosyaAc(id: Long) = gec { { dosyaId = id } }
+    fun dosyaAc(id: Long) = gec(degistir = true) { { dosyaId = id } }
 
     /** Bildirime dokunuldu: duruşma hatırlatması dosyasını, süre hatırlatması hesap ekranını açar. */
     fun bildirimdenAc(anahtar: String) {
@@ -577,8 +585,8 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             .onFailure {
                 if (it !is IOException && it.message !in setOf("izin", "bozuk")) Hata.yaz(getApplication(), "Güncelleme", it)
                 durum = when (it.message) {
-                    "izin" -> "İzin verip tekrar bas"
-                    "bozuk" -> "İnen dosya doğrulanamadı, kurulmadı. Tekrar dene"
+                    "izin" -> "İzin verip yeniden dokunun"
+                    "bozuk" -> "İnen dosya doğrulanamadı, kurulmadı. Tekrar deneyin"
                     else -> "İndirme hatası"
                 }
             }

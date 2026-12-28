@@ -21,7 +21,7 @@ val Lacivert = Color(0xFF14213D)
 /** Lacivert zemin üstündeki altın. Açık zemindeki yazılarda [AltinYazi] kullanılır, bu renk orada soluk kalır. */
 val Altin = Color(0xFFD9AE45)
 
-private val Acik = lightColorScheme(
+internal val Acik = lightColorScheme(
     primary = Lacivert, onPrimary = Color.White,
     primaryContainer = Color(0xFFE2E8F6), onPrimaryContainer = Lacivert,
     secondary = Color(0xFF85620C), onSecondary = Color.White,
@@ -33,11 +33,11 @@ private val Acik = lightColorScheme(
     surfaceVariant = Color(0xFFEEEAE0), onSurfaceVariant = Color(0xFF585A63),
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFCFBF8), surfaceContainer = Color(0xFFF9F7F2),
     surfaceContainerHigh = Color(0xFFF4F1EA), surfaceContainerHighest = Color(0xFFEEEAE0),
-    outline = Color(0xFFA9A79F), outlineVariant = Color(0xFFE4DFD3),
+    outline = Color(0xFF89877F), outlineVariant = Color(0xFFE4DFD3),
     inverseSurface = Color(0xFF1D2C50), inverseOnSurface = Color.White, inversePrimary = Altin,
 )
 
-private val Koyu = darkColorScheme(
+internal val Koyu = darkColorScheme(
     primary = Color(0xFFB4C6F2), onPrimary = Color(0xFF0E1A33),
     primaryContainer = Color(0xFF243460), onPrimaryContainer = Color(0xFFDFE7FA),
     secondary = Color(0xFFE6C26A), onSecondary = Color(0xFF1B1400),
@@ -49,7 +49,7 @@ private val Koyu = darkColorScheme(
     surfaceVariant = Color(0xFF242D40), onSurfaceVariant = Color(0xFFB3B8C6),
     surfaceContainerLowest = Color(0xFF0B0F18), surfaceContainerLow = Color(0xFF151C2A), surfaceContainer = Color(0xFF182030),
     surfaceContainerHigh = Color(0xFF1F283A), surfaceContainerHighest = Color(0xFF283246),
-    outline = Color(0xFF6D7588), outlineVariant = Color(0xFF2C364B),
+    outline = Color(0xFF7A8296), outlineVariant = Color(0xFF2C364B),
     inverseSurface = Color(0xFFE6E8EF), inverseOnSurface = Color(0xFF1B1E26), inversePrimary = Color(0xFF85620C),
 )
 

@@ -116,14 +116,14 @@ fun AramaOnerileri(vm: VM) {
                 Box(Modifier.weight(1f)) { BolumBasligi("🕘 Son aramalar", Altin) }
                 TextButton(onClick = { vm.aramalariTemizle() }, modifier = Modifier.padding(end = 8.dp, top = 12.dp)) { Text("Temizle", fontSize = 13.sp) }
             }
-            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 vm.sonAramalar.forEach { a -> EmojiCipi("🕘", a) { vm.ara(a) } }
             }
         }
         BolumBasligi("📚 Sık arananlar", Altin)
         FlowRow(
             Modifier.padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(
                 "⚖️" to "kasten öldürme", "🔢" to "tck 81", "💼" to "kıdem tazminatı", "📄" to "boşanma",

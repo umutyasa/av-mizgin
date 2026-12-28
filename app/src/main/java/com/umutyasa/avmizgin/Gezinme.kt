@@ -3,6 +3,9 @@ package com.umutyasa.avmizgin
 import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -47,49 +50,85 @@ fun Uygulama(vm: VM = viewModel()) {
     if (vm.kilitli) KilitEkrani(vm)
 }
 
-/** Menüler ve onların üstünde açılan madde, karar, ayar ve site ekranları. */
+private val MENU = listOf(
+    Triple("Kanunlar", Icons.Rounded.LibraryBooks, Sekme.KANUNLAR), Triple("Ara", Icons.Rounded.Search, Sekme.ARA), Triple("İçtihat", Icons.Rounded.Gavel, Sekme.ICTIHAT),
+    Triple("Hesap", Icons.Rounded.Event, Sekme.HESAP), Triple("Dosyalar", Icons.Rounded.Folder, Sekme.DOSYALAR),
+)
+
+/** Bundan geniş ekranda (tablet, yatay telefon) menü sola geçer, liste ile metin yan yana durur. */
+private val GENIS = 700.dp
+
+/** Solda liste, sağda metin. */
 @Composable
-private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(vm.snack) },
-        bottomBar = {
-            NavigationBar(Modifier.shadow(16.dp, ambientColor = Lacivert, spotColor = Lacivert), containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                listOf(
-                    Triple("Kanunlar", Icons.Rounded.LibraryBooks, 0),
-                    Triple("Ara", Icons.Rounded.Search, 1),
-                    Triple("İçtihat", Icons.Rounded.Gavel, 2),
-                    Triple("Hesap", Icons.Rounded.Event, 4),
-                    Triple("Dosyalar", Icons.Rounded.Folder, 5),
-                ).forEach { (ad, ikon, i) ->
-                    NavigationBarItem(
-                        selected = sekme == i, onClick = { vm.sekmeSec(i) },
-                        icon = { Icon(ikon, ad) }, label = { Text(ad) },
-                    )
-                }
-            }
-        },
-    ) { p ->
-        val kanun = if (sekme == 0) vm.kanunKod else null
-        val yerler = rememberSaveableStateHolder()
-        Box(Modifier.padding(p).consumeWindowInsets(p).imePadding().fillMaxSize().belir(kanun ?: sekme, sagdan = kanun != null)) {
-            // Listeye dönünce kaldığı yerden sürer. Hesap ve Dosyalar her girişte baştan açılır: eski tarihle hesap yapılmasın.
-            if (sekme == 4) SureAraclari(vm)
-            else if (sekme == 5) DosyaEkrani(vm)
-            else yerler.SaveableStateProvider("$sekme $kanun") {
-                when {
-                    kanun != null -> KanunEkrani(vm)
-                    sekme == 0 -> AnaEkran(vm)
-                    sekme == 1 -> AramaEkrani(vm)
-                    sekme == 2 -> IctihatEkrani(vm)
-                    else -> FavoriEkrani(vm)
-                }
+fun IkiBolme(liste: @Composable () -> Unit, metin: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(0.42f).fillMaxHeight()) { liste() }
+    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Box(Modifier.weight(0.58f).fillMaxHeight()) { metin() }
+}
+
+/** Menüler ve onların üstünde ya da geniş ekranda yanında açılan madde ile karar; en üstte ayar ve site ekranları. */
+@Composable
+private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val genis = maxWidth >= GENIS
+    SideEffect { vm.genis = genis }
+    val metinAcik = aktifMadde != null || vm.acikGoster
+    Row(Modifier.fillMaxSize()) {
+        if (genis) YanMenu(vm, sekme)
+        Box(Modifier.weight(if (genis && metinAcik) 0.42f else 1f)) {
+            Scaffold(
+                contentWindowInsets = if (genis) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom) else WindowInsets(0),
+                containerColor = MaterialTheme.colorScheme.background,
+                snackbarHost = { SnackbarHost(vm.snack) },
+                bottomBar = { if (!genis) AltMenu(vm, sekme) },
+            ) { p -> SekmeEkrani(vm, sekme, Modifier.padding(p).consumeWindowInsets(p).imePadding().fillMaxSize()) }
+        }
+        if (genis && metinAcik) {
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Box(Modifier.weight(0.58f)) { if (vm.acikGoster) KararEkrani(vm) else if (aktifMadde != null) OkumaEkrani(vm, aktifMadde) }
+        }
+    }
+    if (!genis) {
+        if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
+        if (vm.acikGoster) KararEkrani(vm)
+    }
+    if (vm.ayarGoster) AyarEkrani(vm)
+    vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
+}
+
+@Composable
+private fun AltMenu(vm: VM, sekme: Int) {
+    NavigationBar(Modifier.shadow(16.dp, ambientColor = Lacivert, spotColor = Lacivert), containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+        MENU.forEach { (ad, ikon, i) ->
+            NavigationBarItem(selected = sekme == i, onClick = { vm.sekmeSec(i) }, icon = { Icon(ikon, null) }, label = { Text(ad, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+        }
+    }
+}
+
+@Composable
+private fun YanMenu(vm: VM, sekme: Int) {
+    Surface(Modifier.fillMaxHeight(), color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
+        Column(Modifier.fillMaxHeight().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            MENU.forEach { (ad, ikon, i) -> NavigationRailItem(selected = sekme == i, onClick = { vm.sekmeSec(i) }, icon = { Icon(ikon, null) }, label = { Text(ad) }) }
+        }
+    }
+}
+
+@Composable
+private fun SekmeEkrani(vm: VM, sekme: Int, mod: Modifier) {
+    val kanun = if (sekme == Sekme.KANUNLAR) vm.kanunKod else null
+    val yerler = rememberSaveableStateHolder()
+    Box(mod.belir(kanun ?: sekme, sagdan = kanun != null)) {
+        // Listeye dönünce kaldığı yerden sürer. Hesap ve Dosyalar her girişte baştan açılır: eski tarihle hesap yapılmasın.
+        if (sekme == Sekme.HESAP) SureAraclari(vm)
+        else if (sekme == Sekme.DOSYALAR) DosyaEkrani(vm)
+        else yerler.SaveableStateProvider("$sekme $kanun") {
+            when {
+                kanun != null -> KanunEkrani(vm)
+                sekme == Sekme.KANUNLAR -> AnaEkran(vm)
+                sekme == Sekme.ARA -> AramaEkrani(vm)
+                sekme == Sekme.ICTIHAT -> IctihatEkrani(vm)
+                else -> FavoriEkrani(vm)
             }
         }
     }
-    if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
-    if (vm.acikGoster) KararEkrani(vm)
-    if (vm.ayarGoster) AyarEkrani(vm)
-    vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
 }

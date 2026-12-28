@@ -1,5 +1,12 @@
 package com.umutyasa.avmizgin
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -103,8 +110,9 @@ fun KanunEkrani(vm: VM) {
             itemsIndexed(liste, key = { _, x -> x.index }) { sira, (i, m) ->
                 if (m.ust.isNotEmpty() && m.ust != liste.getOrNull(sira - 1)?.value?.ust)
                     Text(m.ust, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = renk)
+                val secili = vm.genis && vm.aktif == i && vm.maddeler === vm.kanunMaddeleri
                 Row(
-                    Modifier.fillMaxWidth().clickable { vm.listedenAc(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().background(if (secili) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f) else Color.Transparent).clickable { vm.listedenAc(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -126,6 +134,7 @@ fun KanunEkrani(vm: VM) {
     }
 }
 
+private val NOT_RENK_ADI = listOf("Renksiz", "Sarı", "Yeşil", "Mavi", "Kırmızı")
 private val NOT_RENKLERI = listOf(Color.Gray, Color(0xFFE9B800), Color(0xFF2E7D5B), Color(0xFF1F5FA8), Color(0xFFC0392B))
 
 @Composable
@@ -142,7 +151,7 @@ fun OkumaEkrani(vm: VM, m: Madde) {
         Column(Modifier.fillMaxSize().altaSigdir()) {
             UstBar("$kisa · ${ustBaslik(m.maddeNo)}", k?.ad, geri = { vm.geri() }) {
                 IconButton(onClick = { vm.favoriDegistir(m, favori) }) {
-                    Icon(if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", tint = if (favori) Altin else Color.White)
+                    Icon(if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (favori) "Favorilerden çıkar" else "Favorilere ekle", tint = if (favori) Altin else Color.White)
                 }
                 IconButton(onClick = { metinKopyala(ctx, paylasMetni(m, kisa)) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                 IconButton(onClick = { metinPaylas(ctx, paylasMetni(m, kisa), "$kisa ${maddeAnilis(m.maddeNo)}") }) { Icon(Icons.Rounded.Share, "Paylaş") }
@@ -242,7 +251,14 @@ private fun MaddeMetni(vm: VM, m: Madde, atifAc: (String, String) -> Unit, dipno
     satirlar.forEachIndexed { i, (p, bas) ->
         val tx = remember(p, bas, atif, vm.okuVurgu, renk) { atifli(p, bas, atif, vm.okuVurgu, renk) }
         ClickableText(
-            tx, Modifier.padding(start = 16.dp * minOf(girinti[i], 3)),
+            // Ekran okuyucuyla gezen, satırdaki atıf ve dipnotları eylem menüsünden açar.
+            tx, Modifier.padding(start = 16.dp * minOf(girinti[i], 3)).semantics {
+                customActions = tx.getStringAnnotations("atif", 0, tx.length).map { a ->
+                    val (kod, no) = a.item.split("|"); CustomAccessibilityAction("${kanunBul(kod)?.kisa ?: kod} ${maddeAnilis(no)} aç") { atifAc(kod, no); true }
+                } + tx.getStringAnnotations("dipnot", 0, tx.length).mapNotNull { d ->
+                    notlar[d.item]?.let { n -> CustomAccessibilityAction("Dipnot ${d.item}") { dipnotAc(n); true } }
+                }
+            },
             style = TextStyle(fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground),
             onClick = { yer ->
                 val a = tx.getStringAnnotations("atif", yer, yer).firstOrNull()
@@ -275,7 +291,7 @@ private fun Dipnotlar(m: Madde) {
 fun notAnahtari(m: Madde) = "not|${m.kanunKodu}|${m.maddeNo}"
 fun notTaslagi(t: Taslak): Pair<Int, String> = (t.metin.substringBefore('|').toIntOrNull() ?: 0) to t.metin.substringAfter('|')
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NotKutusu(vm: VM, m: Madde, kayitli: MaddeNot?, ekranBoyu: Int) {
     val ctx = LocalContext.current
@@ -293,12 +309,18 @@ private fun NotKutusu(vm: VM, m: Madde, kayitli: MaddeNot?, ekranBoyu: Int) {
                 metin, { yaz(renk, it) }, Modifier.fillMaxWidth().padding(top = 6.dp).onFocusChanged { yaziliyor = it.isFocused },
                 placeholder = { Text("Bu madde için not ekleyin") },
             )
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp).selectableGroup(), verticalArrangement = Arrangement.Center) {
                 NOT_RENKLERI.forEachIndexed { i, c ->
+                    // Daire küçük, dokunma alanı 48 dp; ekran okuyucu rengin adını söyler.
                     Box(
-                        Modifier.size(32.dp).border(if (renk == i) 2.dp else 0.dp, if (renk == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
-                            .padding(4.dp).clip(CircleShape).background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { yaz(i, metin) },
-                    )
+                        Modifier.size(48.dp).clip(CircleShape).selectable(renk == i, role = Role.RadioButton) { yaz(i, metin) }.semantics { contentDescription = "Not rengi: ${NOT_RENK_ADI[i]}" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).border(if (renk == i) 2.dp else 0.dp, if (renk == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                                .padding(4.dp).clip(CircleShape).background(if (i == 0) c.copy(alpha = 0.35f) else c),
+                        )
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Button(

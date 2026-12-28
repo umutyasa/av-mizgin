@@ -183,7 +183,7 @@ private val KONULAR = listOf(
 fun EmojiCipi(emoji: String, etiket: String, tikla: () -> Unit) {
     val sekil = RoundedCornerShape(20.dp)
     Row(
-        Modifier.clip(sekil).background(MaterialTheme.colorScheme.surface)
+        Modifier.minimumInteractiveComponentSize().clip(sekil).background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, sekil)
             .clickable(onClick = tikla).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -202,7 +202,7 @@ fun Katalog(vm: VM) {
             BolumBasligi(baslik, Altin)
             FlowRow(
                 Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) { liste.forEach { (e, l) -> EmojiCipi(e, l) { vm.kSorgu = l; vm.kararAra(l) } } }
         }
         if (vm.daireler.isNotEmpty()) {
@@ -212,7 +212,7 @@ fun Katalog(vm: VM) {
                 BolumBasligi(baslik, Altin)
                 FlowRow(
                     Modifier.padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ac.filter { it.title.contains(anahtar) }.forEach { d ->
                         EmojiCipi(e, d.title.removeSuffix(" Dairesi")) { vm.daireSec(d.id) }
@@ -304,7 +304,7 @@ fun IctihatEkrani(vm: VM) {
             vm.kSonuc.isEmpty() && vm.kYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             vm.kSonuc.isEmpty() && vm.kHata != null -> BosDurum(
                 R.drawable.b_bulut, vm.kHata ?: "",
-                if (vm.kHata?.startsWith("En az") == true) "" else "Bağlantını kontrol edip tekrar dene.",
+                if (vm.kHata?.startsWith("En az") == true) "" else "İnternet bağlantınızı kontrol edip tekrar deneyin.",
             )
             vm.kSonuc.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 GenisAra(vm, "Bu ifadelerin birebir geçtiği karar yok.")
@@ -342,7 +342,7 @@ fun IctihatEkrani(vm: VM) {
                     Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
                         when {
                             vm.kYukleniyor -> CircularProgressIndicator()
-                            vm.kHata != null -> TextButton(onClick = { vm.kararAra(vm.kAranan, true) }) { Text("Hata oluştu, tekrar dene") }
+                            vm.kHata != null -> TextButton(onClick = { vm.kararAra(vm.kAranan, true) }) { Text("Hata oluştu, tekrar deneyin") }
                             !vm.kBitti -> FilledTonalButton(onClick = { vm.kararAra(vm.kAranan, true) }) { Text("Daha fazla göster") }
                         }
                     }
@@ -408,7 +408,7 @@ fun YilSecici(vm: VM, kapat: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text("Karar yılı", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Son 1 yıl" to 1, "Son 3 yıl" to 3, "Son 5 yıl" to 5, "Son 10 yıl" to 10).forEach { (l, n) ->
                     EmojiCipi("📅", l) { min = (bu - n + 1).toString(); max = bu.toString() }
                 }
@@ -452,7 +452,7 @@ fun KararEkrani(vm: VM) {
             UstBar("Karar", d?.baslik, geri = { vm.geri() }) {
                 if (d != null) {
                     IconButton(onClick = { vm.kararKaydetDegistir(d, kayitli) }) {
-                        Icon(if (kayitli) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Kaydet", tint = if (kayitli) Altin else Color.White)
+                        Icon(if (kayitli) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (kayitli) "Kaydedilenlerden çıkar" else "Kararı kaydet", tint = if (kayitli) Altin else Color.White)
                     }
                     IconButton(onClick = { metinKopyala(ctx, tam(d)) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                     IconButton(onClick = { metinPaylas(ctx, tam(d), d.baslik) }) { Icon(Icons.Rounded.Share, "Paylaş") }
@@ -460,7 +460,7 @@ fun KararEkrani(vm: VM) {
             }
             when {
                 vm.acikYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                d == null -> BosDurum(R.drawable.b_bulut, vm.acikHata ?: "Karar açılamadı", "Bağlantını kontrol edip tekrar dene.")
+                d == null -> BosDurum(R.drawable.b_bulut, vm.acikHata ?: "Karar açılamadı", "İnternet bağlantınızı kontrol edip tekrar deneyin.")
                 else -> KararMetni(d, vm.punto, vm.acikVurgu)
             }
         }
@@ -524,7 +524,7 @@ fun FavoriEkrani(vm: VM) {
     Column(Modifier.fillMaxSize()) {
         UstBar("Favoriler", "${liste.size} madde · ${kayit.size} karar", geri = { vm.geri() })
         if (liste.isEmpty() && kayit.isEmpty()) {
-            BosDurum(R.drawable.b_yildiz, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekle. Kaydedilen kararlar internetsiz de okunur.")
+            BosDurum(R.drawable.b_yildiz, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekleyin. Kaydedilen kararlar internetsiz de okunur.")
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
             if (liste.isNotEmpty()) item { BolumBasligi("📌 Maddeler", Altin) }
             items(liste) { f ->

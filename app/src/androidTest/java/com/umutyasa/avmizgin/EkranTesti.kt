@@ -13,6 +13,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -59,7 +62,7 @@ class EkranTesti {
             dd.notlar().first().forEach { dd.notSil(it.kod, it.no) }
         }
         r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java] }
-        r.runOnUiThread { vm.sekme = 0 }
+        r.runOnUiThread { vm.yereGit(Yer()) }
         // İlk açılışta bütün kanunlar yüklenir; yavaş sanal telefonda dakikalar sürebilir.
         r.waitUntil(300_000) { (vm.indeksHazir || vm.hata != null) && vm.taslaklar != null }
         assertEquals(null, vm.hata)
@@ -101,7 +104,24 @@ class EkranTesti {
     /** Bir ekran açılmasa da ötekiler denensin; hepsi birlikte bildirilir. */
     private val hatalar = mutableListOf<String>()
     private fun ekran(ad: String, f: () -> Unit) {
-        try { f(); cek(ad) } catch (e: Throwable) { hatalar += "$ad: ${e.toString().take(300)}"; cek("HATA_$ad") }
+        try { f(); cek(ad); erisim(ad) } catch (e: Throwable) { hatalar += "$ad: ${e.toString().take(300)}"; cek("HATA_$ad") }
+    }
+
+    /** Dokunulan her öğenin ekran okuyucuda adı olmalı ve en az 48 dp dokunma alanı bulunmalı. Eksikler günlüğe yazılır, sonda bildirilir. */
+    private val erisimEksik = sortedSetOf<String>()
+    private fun erisim(ad: String) {
+        val yogunluk = ctx.resources.displayMetrics.density
+        r.onAllNodes(hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).forEach { n ->
+            fun yazi(d: SemanticsNode): String = d.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ") +
+                d.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } + (d.config.getOrNull(SemanticsProperties.EditableText)?.text ?: "")
+            val etiket = (yazi(n) + n.children.joinToString(" ") { yazi(it) }).trim()
+            if (etiket.isEmpty()) erisimEksik += "$ad: adsız öğe ${n.boundsInRoot}"
+            // Kaydırılan listenin kenarında kesilen öğe ölçülmez.
+            val b = n.boundsInRoot
+            if (b.width < n.size.width - 1 || b.height < n.size.height - 1) return@forEach
+            val (en, boy) = n.touchBoundsInRoot.let { it.width / yogunluk to it.height / yogunluk }
+            if (en < 47 || boy < 47) erisimEksik += "$ad: küçük \"${etiket.take(30)}\" ${en.toInt()}x${boy.toInt()}"
+        }
     }
 
     @Test fun ekranlar() {
@@ -115,8 +135,10 @@ class EkranTesti {
         ekran("05_madde_bent") { ui { vm.maddeAc("CMK", "100") }; bekle("Madde 100"); r.onNodeWithText("Soykırım ve insanlığa karşı", substring = true).performScrollTo() }
         ekran("05_madde_dipnot") { r.onNodeWithText("Dipnotlar (", substring = true).performScrollTo().performClick(); r.onNodeWithText("📝 Notum").performScrollTo() }
         ekran("05_madde_mukerrer") { ui { vm.maddeAc("VUK", "Mükerrer 298") }; bekle("Mükerrer Madde 298") }
-        ekran("06_ara") { ui { vm.geri(); vm.kanunKod = null; vm.sekme = 1 }; bekle("Sık arananlar") }
+        ekran("06_ara") { ui { vm.yereGit(Yer(Sekme.ARA)) }; bekle("Sık arananlar") }
         ekran("07_ara_sonuc") { ui { vm.ara("tck 81") }; bekle("Madde 81") }
+        ekran("07_ara_kanun") { ui { vm.ara("borçlar kanunu") }; bekle("Kanunu aç") }
+        ekran("07_ara_terim") { ui { vm.ara("kira artışı") }; bekle("Madde 344") }
         ekran("08_ictihat") {
             ui {
                 vm.sekme = 2
@@ -145,7 +167,78 @@ class EkranTesti {
         ekran("18_dosya_formu") { geri(); r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick(); bekle("Dosyayı düzenle") }
         ekran("19_favoriler") { tikla("Vazgeç"); ui { vm.sekme = 3 }; bekle("Favoriler") }
         ekran("20_ayarlar") { ui { vm.sekme = 0; vm.ayarGoster = true }; bekle("Yedekleme") }
+        erisimEksik.forEach { println("ERISIM $it") }
         assertEquals("", hatalar.joinToString("\n"))
+    }
+
+    // ---------- Gezinme: geri tuşu her yerde bir önceki ekrana ----------
+
+    @Test fun geri_aramadan_maddeye_ilgili_kararlara_ve_ayni_yoldan_geri() {
+        ui { vm.sekmeSec(Sekme.ARA) }; bekle("Sık arananlar")
+        ui { vm.ara("kasten öldürme") }; bekle("Madde 81"); tikla("Madde 81"); bekle("TCK · Madde 81")
+        tikla("İlgili kararlar"); bekle("Yargıtay kararları · canlı arama")
+        assertEquals("\"Türk Ceza Kanunu\" \"81. maddesi\"", vm.kSorgu)
+        geri(); bekle("TCK · Madde 81")
+        geri(); assertFalse(gorunur("TCK · Madde 81")); assertEquals("kasten öldürme", vm.aramaMetni); assertEquals(Sekme.ARA, vm.sekme)
+        geri(); bekle("Mevzuat ve içtihat, cebinizde"); assertFalse(vm.geriVar)
+    }
+
+    @Test fun geri_menuden_gecilen_ekranlara_doner() {
+        val id = ornekDosya()
+        ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098")
+        ui { vm.sekmeSec(Sekme.HESAP) }; bekle("Süre Hesaplama")
+        ui { vm.sekmeSec(Sekme.DOSYALAR) }; bekle("Dosyalarım"); tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE"); assertEquals(id, vm.dosyaId)
+        geri(); bekle("Dosyalarım"); geri(); bekle("Süre Hesaplama"); geri(); bekle("Kanun No. 6098")
+        geri(); bekle("Mevzuat ve içtihat, cebinizde"); assertFalse(vm.geriVar)
+        // Açık sekmeye yeniden basınca başa dönülür
+        ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098"); ui { vm.sekmeSec(Sekme.KANUNLAR) }; bekle("Mevzuat ve içtihat, cebinizde")
+    }
+
+    @Test fun geri_onceki_karar_aramasina_doner() {
+        ui {
+            vm.sekmeSec(Sekme.ICTIHAT); vm.kSorgu = "kira"; vm.kYapildi = true; vm.kAranan = "kira"
+            vm.kararEkle(listOf(ornekKarar), 57, 0)
+        }
+        bekle("57 sonuç")
+        ui { vm.maddeAc("KMK", "3") }; bekle("KMK · Madde 3"); tikla("İlgili kararlar"); r.waitUntil(5_000) { vm.kSorgu.startsWith("\"Kat") }
+        geri(); bekle("KMK · Madde 3"); geri(); bekle("57 sonuç"); assertEquals("kira", vm.kSorgu); assertEquals(1, vm.kSonuc.size)
+    }
+
+    @Test fun bildirime_dokununca_ilgili_yer_acilir() {
+        val id = ornekDosya()
+        val durusma = runBlocking { dd.durusmalar().first() }.first { it.dosyaId == id }
+        ui { vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81")
+        r.activity.startActivity(android.content.Intent(r.activity, MainActivity::class.java).putExtra(Hatirlatma.ANAHTAR, "${Hatirlatma.DURUSMA}${durusma.id}").addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        bekle("KALAN BAKİYE"); assertEquals(id, vm.dosyaId); assertTrue(vm.aktif < 0)
+        ui { vm.bildirimdenAc("${Hatirlatma.SURE}20500:Temyiz") }; bekle("Süre Hesaplama")
+        geri(); bekle("Mevzuat ve içtihat, cebinizde")
+    }
+
+    @Test fun ana_ekran_gunluk_kart_kapanir_dilekceye_kisayol() {
+        ui { vm.gunlukAyarla(true) }; bekle("Biliyor muydunuz?")
+        r.onNodeWithContentDescription("Günlük kartı kapat").performClick(); r.waitUntil(5_000) { !gorunur("Biliyor muydunuz?") }
+        bekle("Geri al"); tikla("Geri al"); bekle("Biliyor muydunuz?")
+        tikla("Dilekçe yaz"); bekle("Dilekçe türü"); assertEquals(Sekme.DOSYALAR, vm.sekme)
+    }
+
+    @Test fun arama_kanun_karti_ve_son_aramalar() {
+        ui { vm.aramalariTemizle(); vm.sekmeSec(Sekme.ARA); vm.ara("borçlar kanunu") }; bekle("Kanunu aç")
+        r.onNodeWithText("Kanunu aç", substring = true).performClick(); bekle("Kanun No. 6098 ·")
+        geri(); bekle("Kanunu aç"); ui { vm.ara("kira artışı") }; bekle("Madde 344"); tikla("Madde 344"); bekle("TBK · Madde 344"); geri()
+        ui { vm.ara("") }; bekle("Son aramalar"); cek("07_son_aramalar")
+        assertEquals(listOf("kira artışı", "borçlar kanunu"), vm.sonAramalar)
+        tikla("borçlar kanunu"); bekle("Kanunu aç")
+        ui { vm.aramalariTemizle(); vm.ara("") }; bekle("Sık arananlar"); assertFalse(gorunur("Son aramalar"))
+    }
+
+    @Test fun not_rengi_ekran_okuyucuda_adiyla_secilir() {
+        ui { vm.maddeAc("TCK", "82") }; bekle("TCK · Madde 82")
+        r.onNodeWithContentDescription("Not rengi: Yeşil").performScrollTo().performClick().assertIsSelected()
+        r.onNodeWithContentDescription("Not rengi: Renksiz").performClick().assertIsSelected()
+        // Metindeki atıf, dokunmadan da açılır
+        ui { vm.maddeAc("HMK", "366") }; bekle("HMK · Madde 366")
+        val eylem = r.onNodeWithText("kıyas yoluyla uygulanır", substring = true).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        ui { eylem.first { it.label == "HMK m.343 aç" }.action() }; bekle("HMK · Madde 343")
     }
 
     private fun geri() = ui { r.activity.onBackPressedDispatcher.onBackPressed() }

@@ -55,6 +55,7 @@ fun AyarEkrani(vm: VM) {
                     Text("Okuma yazı boyutu: ${vm.punto}", fontSize = 13.sp)
                     Slider(vm.punto.toFloat(), { vm.punto = it.toInt() }, valueRange = 13f..28f, onValueChangeFinished = { vm.kaydetPunto() })
                 }
+                Kart("🏠 Ana ekran") { Anahtar("Günün sözü ve hukuk bilgisi", "Ana ekranda her gün değişen küçük kart.", vm.gunlukAcik, true) { vm.gunlukAyarla(it) } }
                 Kart("💾 Yedekleme") { Yedekleme(vm) }
                 Kart("🔒 Gizlilik") { Gizlilik(vm) }
                 Kart("🛠️ Hata kaydı") { HataKaydi() }
@@ -224,7 +225,7 @@ private fun ColumnScope.Gizlilik(vm: VM) {
     TextButton({ silinsin = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(0.dp)) { Text("Tüm verileri sil") }
 
     if (silinsin) OnayPenceresi(
-        "Tüm veriler silinsin mi?", "Dosyalar, belgeler, kararlar, notlar, favoriler, hatırlatmalar, ayarlar ve açılış fotoğrafı bu telefondan silinir, uygulama kapanır. Geri alınamaz. Önce yedek almanız önerilir.",
+        "Tüm veriler silinsin mi?", "Dosyalar, belgeler, kararlar, notlar, favoriler, hatırlatmalar ve ayarlar bu telefondan silinir, uygulama kapanır. Geri alınamaz. Önce yedek almanız önerilir.",
         "Hepsini sil", { silinsin = false },
     ) { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }
 }

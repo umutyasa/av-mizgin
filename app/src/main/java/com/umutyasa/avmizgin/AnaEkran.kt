@@ -40,19 +40,8 @@ fun AnaEkran(vm: VM) {
                 }
             }
         }
-        item {
-            Kutu(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), tikla = { vm.sekmeSec(Sekme.FAVORI) }) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EmojiResmi("⭐", 26.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Favorilerim", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", fontWeight = FontWeight.Bold, color = AltinYazi)
-                    Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item { GunlukKartlar() }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
+        vm.hata?.let { item { UyariKarti("Kanunlar açılamadı", it, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tekrar dene") { vm.veriYukle() } } }
         vm.otoGelen?.let { ozet ->
             item {
                 UyariKarti(
@@ -62,11 +51,20 @@ fun AnaEkran(vm: VM) {
             }
         }
         item { EskiHatirlatmaUyarisi(vm) }
+        item {
+            val favori = vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size
+            YanYana(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                { Kisayol("⭐", "Favorilerim", "$favori kayıt", it) { vm.sekmeSec(Sekme.FAVORI) } },
+                { Kisayol("📝", "Dilekçe yaz", "Hazır şablonlar", it) { vm.dilekceYaz() } },
+            )
+        }
+        if (vm.gunlukAcik) item { GunlukKart { vm.gunlukKapat() } }
         if (vm.son.isNotEmpty()) {
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { BolumBasligi("🕘 Son bakılanlar", Altin) }
-                    TextButton(onClick = { vm.sonTemizle() }, modifier = Modifier.padding(end = 8.dp, top = 12.dp)) { Text("Temizle", fontSize = 12.sp) }
+                    TextButton(onClick = { vm.sonTemizle() }, modifier = Modifier.padding(end = 8.dp, top = 12.dp)) { Text("Temizle", fontSize = 13.sp) }
                 }
             }
             item {
@@ -89,14 +87,13 @@ fun AnaEkran(vm: VM) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
-        vm.hata?.let { item { UyariKarti("Kanunlar açılamadı", it, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tekrar dene") { vm.veriYukle() } } }
         GRUPLAR.forEach { g ->
             item { BolumBasligi("${g.emoji} ${g.baslik}", g.renk) }
             items(g.kanunlar) { k -> KanunKart(k, g.renk, vm.dizin[k.kod]?.nolar?.size) { vm.kanunAc(k.kod) } }
         }
         item { BolumBasligi("📚 İçtihat", Altin) }
         item {
-            Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.sekme = 2 }) {
+            Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.sekmeSec(Sekme.ICTIHAT) }) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     EmojiKutu("⚖️", Altin)
                     Spacer(Modifier.width(14.dp))
@@ -112,13 +109,27 @@ fun AnaEkran(vm: VM) {
 }
 
 @Composable
+private fun Kisayol(emoji: String, ad: String, alt: String, mod: Modifier, tikla: () -> Unit) {
+    Kutu(mod, tikla = tikla) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            EmojiResmi(emoji, 26.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(ad, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(alt, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
 fun KanunKart(k: Kanun, renk: Color, sayi: Int?, tikla: () -> Unit) {
     Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = tikla) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             EmojiKutu(k.emoji, renk)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(k.ad, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(k.ad, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     "Kanun No. ${k.no}" + (sayi?.let { " · $it madde" } ?: ""),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
