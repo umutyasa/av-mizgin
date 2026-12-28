@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -130,7 +131,7 @@ class EkranTesti {
         runBlocking { dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımına dikkat", 1, 1)) }
         ekran("02_ana_ekran") { bekle("Av.Mizgin") }
         ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098") }
-        ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); r.onNodeWithText("298").performImeAction(); bekle("M-298") }
+        ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); r.onNode(hasImeAction(ImeAction.Search)).performImeAction(); bekle("M-298") }
         ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
         ekran("05_madde_sinir") { ui { vm.maddeAc("HMK", "341") }; bekle("İstinaf sınırı (TL)") }
         ekran("05_madde_bent") { ui { vm.maddeAc("CMK", "100") }; bekle("Madde 100"); r.onNodeWithText("Soykırım ve insanlığa karşı", substring = true).performScrollTo() }
@@ -169,7 +170,7 @@ class EkranTesti {
         ekran("19_favoriler") { tikla("Vazgeç"); ui { vm.sekme = 3 }; bekle("Favoriler") }
         ekran("20_ayarlar") { ui { vm.sekme = 0; vm.ayarGoster = true }; bekle("Yedekleme") }
         erisimEksik.forEach { println("ERISIM $it") }
-        assertEquals("", hatalar.joinToString("\n"))
+        assertEquals("", (hatalar + erisimEksik).joinToString("\n"))
     }
 
     // ---------- Gezinme: geri tuşu her yerde bir önceki ekrana ----------
