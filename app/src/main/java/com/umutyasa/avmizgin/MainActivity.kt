@@ -91,8 +91,6 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     var punto by mutableIntStateOf(prefs.getInt("punto", 17))
     var tema by mutableIntStateOf(prefs.getInt("tema", 0))
     var ayarGoster by mutableStateOf(false)
-    var ask by mutableStateOf(false)
-    var acilis by mutableStateOf(false)
     var bildirim by mutableStateOf<String?>(null)
     val masraflar = ddao.masraflar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val belgeler = ddao.belgeler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -549,7 +547,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
 
 class MainActivity : ComponentActivity() {
     private val vm: VM by viewModels()
-    // Kamera, dosya seçici, paylaşma gibi bir ekranı uygulama kendisi açtıysa dönüşte açılış penceresi çıkmaz.
+    // Kamera, dosya seçici, paylaşma gibi bir ekranı uygulama kendisi açtıysa kilit hemen sorulmaz.
     private var disaCikti = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -563,7 +561,6 @@ class MainActivity : ComponentActivity() {
         // Kilit: bir dakikadan uzun ayrılınca yeniden sorulur. Uygulamanın kendi açtığı kamera, dosya seçici gibi ekranlarda on dakika beklenir.
         val gecen = SystemClock.elapsedRealtime() - vm.ayrilis
         if (vm.kilitAcik && vm.ayrilis > 0 && gecen > (if (disaCikti) 600_000 else 60_000)) vm.kilitli = true
-        if (!disaCikti) vm.acilis = true
     }
 
     override fun onResume() {
@@ -579,7 +576,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        // Ekran döndürme de yeni bir açılış değildir.
         outState.putBoolean("disaCikti", disaCikti || isChangingConfigurations)
     }
 
@@ -660,8 +656,6 @@ fun Uygulama(vm: VM = viewModel()) {
         if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
         if (vm.acikGoster) KararEkrani(vm)
         if (vm.ayarGoster) AyarEkrani(vm)
-        if (vm.ask) AskEkrani(vm)
-        if (vm.acilis) AcilisEkrani { vm.acilis = false }
         vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
     }
     if (vm.kilitli) KilitEkrani(vm)

@@ -1,7 +1,1 @@
-- Yarım kalan dilekçe, dosya formu ve madde notu artık kaybolmuyor. Dilekçe türünü seçerken "Devam et" bölümünden kaldığınız yere dönersiniz.
-- Telefon uygulamayı arka planda kapatırsa açtığınız madde, karar ve menü geri geliyor.
-- Kanunlar uygulamayla hazır geliyor; güncellemeden sonraki ilk açılış hızlandı.
-- Tutarlar kuruşu kuruşuna saklanıyor. Fazla ödeme ayrı gösteriliyor, başka müvekkilin borcunu azaltmıyor.
-- Duruşma saati kadrandan seçiliyor, klavye Kaydet düğmesini kapatmıyor.
-- Çok uzun kararlar takılmadan açılıyor ve dosya olarak paylaşılıyor.
-- Ayarlar'da hata kaydı var; içinde müvekkil bilgisi yok, siz paylaşmadıkça telefondan çıkmıyor.
+- Açılıştaki fotoğraflı pencere ve sevgi sözleri kaldırıldı.

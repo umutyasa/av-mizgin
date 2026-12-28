@@ -3,14 +3,12 @@ package com.umutyasa.avmizgin
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Surface
@@ -18,7 +16,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -62,8 +59,7 @@ class EkranTesti {
             dd.notlar().first().forEach { dd.notSil(it.kod, it.no) }
         }
         r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java] }
-        assertTrue("açılış penceresi görünmeli", vm.acilis)
-        r.runOnUiThread { vm.acilis = false; vm.sekme = 0 }
+        r.runOnUiThread { vm.sekme = 0 }
         // İlk açılışta bütün kanunlar yüklenir; yavaş sanal telefonda dakikalar sürebilir.
         r.waitUntil(300_000) { (vm.indeksHazir || vm.hata != null) && vm.taslaklar != null }
         assertEquals(null, vm.hata)
@@ -111,8 +107,7 @@ class EkranTesti {
     @Test fun ekranlar() {
         ornekDosya()
         runBlocking { dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımına dikkat", 1, 1)) }
-        ekran("01_acilis") { ui { vm.acilis = true } }
-        ekran("02_ana_ekran") { ui { vm.acilis = false } }
+        ekran("02_ana_ekran") { bekle("Av.Mizgin") }
         ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098") }
         ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); bekle("M-298") }
         ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
@@ -343,21 +338,6 @@ class EkranTesti {
         assertTrue("karar metni boş", (vm.acik?.metin?.length ?: 0) > 200)
         cek("42_canli_karar")
         ui { vm.kararKapat() }
-    }
-
-    @Test fun acilis_penceresi_kendi_actigi_ekrandan_donunce_cikmaz() {
-        val s = r.activityRule.scenario
-        s.moveToState(Lifecycle.State.CREATED); s.moveToState(Lifecycle.State.RESUMED)
-        assertTrue("çıkıp girince açılmalı", vm.acilis)
-        ui { vm.acilis = false }
-        s.onActivity { it.startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        SystemClock.sleep(3000)
-        geriTusu()
-        r.waitUntil(15_000) { r.activityRule.scenario.state == Lifecycle.State.RESUMED }
-        assertFalse("kamera ve dosya seçiciden dönünce açılmamalı", vm.acilis)
-        s.recreate()
-        r.waitForIdle()
-        assertFalse("ekran dönünce açılmamalı", vm.acilis)
     }
 
     @Test fun durusma_hatirlatmasi_dosyayi_izler() {
@@ -632,7 +612,7 @@ class EkranTesti {
 
     // ---------- Taslaklar ----------
 
-    private fun yenidenKur() { r.activityRule.scenario.recreate(); r.waitForIdle(); r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java]; vm.acilis = false }; r.waitForIdle() }
+    private fun yenidenKur() { r.activityRule.scenario.recreate(); r.waitForIdle(); r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java] }; r.waitForIdle() }
 
     @Test fun yarim_dilekce_kaybolmaz() {
         ornekDosya()
@@ -796,9 +776,10 @@ class EkranTesti {
         fun dosya(yer: File, ad: String, eskiMi: Boolean, icerik: String = "x") = File(yer.apply { mkdirs() }, ad).apply { writeText(icerik); if (eskiMi) assertTrue(setLastModified(eski)) }
         val b = belgeKlasor(ctx)
         val kayitli = File(b, "ornek.txt").apply { setLastModified(eski) }
+        val resim = dosya(ctx.filesDir, "mizgin.jpg", false)
         val yarim = dosya(b, "foto_1.jpg", true); val yeni = dosya(b, "foto_2.jpg", false); val apk = dosya(File(ctx.cacheDir, "updates"), "update.apk", true)
         runBlocking { artikSil(ctx, dd) }
-        assertEquals(listOf(true, false, true, false), listOf(kayitli, yarim, yeni, apk).map { it.exists() })
+        assertEquals(listOf(true, false, true, false, false), listOf(kayitli, yarim, yeni, apk, resim).map { it.exists() })
         // Belge kaydı hiç yoksa dolu dosyaya dokunulmaz.
         runBlocking { dd.belgeListe().forEach { dd.belgeSil(it.id) }; val bos = dosya(b, "foto_3.jpg", true, ""); artikSil(ctx, dd); assertFalse(bos.exists()) }
         assertTrue(kayitli.exists())

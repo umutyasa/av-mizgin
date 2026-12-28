@@ -17,8 +17,6 @@ val EMOJI_RESIM = mapOf(
     "1f477" to R.drawable.e_1f477,
     "1f48a" to R.drawable.e_1f48a,
     "1f494" to R.drawable.e_1f494,
-    "1f495" to R.drawable.e_1f495,
-    "1f497" to R.drawable.e_1f497,
     "1f4b0" to R.drawable.e_1f4b0,
     "1f4bc" to R.drawable.e_1f4bc,
     "1f4be" to R.drawable.e_1f4be,

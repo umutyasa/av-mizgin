@@ -16,7 +16,7 @@ def kur(apk, *ek):
 kok()
 sh("uninstall", PKG, kontrol=False)
 assert "Success" in kur(ESKI)
-ac(); bekle("Teşekkürler", sn=90); ev(); kapat()
+ac(); bekle("Kanunlar", sn=90); ev(); kapat()
 sahip = kabuk("stat", "-c", "%U:%G", VERI).strip()
 kabuk(f"echo duruyor > {VERI}/files/isaret.txt && chown {sahip} {VERI}/files/isaret.txt")
 o = kur(YENI, "-r")
@@ -24,7 +24,7 @@ if "Success" not in o:
     sys.exit("Yeni imzalı paket eskinin üzerine kurulmadı: " + o)
 if "duruyor" not in kabuk("cat", f"{VERI}/files/isaret.txt", kontrol=False):
     sys.exit("İmza geçişinde kayıtlar silindi")
-ac(); bas("Teşekkürler", sn=90); bekle("Kanunlar")
+ac(); bekle("Kanunlar", sn=90)
 o = kur(ESKI, "-r")
 if API >= 28 and "Success" in o:
     sys.exit("Eski anahtarla imzalı paket hâlâ kurulabiliyor")

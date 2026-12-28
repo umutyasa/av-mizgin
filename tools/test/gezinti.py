@@ -28,7 +28,7 @@ def acilis():
     kapat()
     for p in ("com.android.documentsui", "com.google.android.documentsui"):  # önceki bölümden açık kalmış dosya seçici
         kabuk("am", "force-stop", p, kontrol=False)
-    ac(); bas("Teşekkürler", sn=60); bekle("Kanunlar")
+    ac(); bekle("Kanunlar", sn=60)
 
 
 def gizli():
@@ -107,14 +107,14 @@ def konum():
         ev(); time.sleep(3); kabuk("kill", "-9", kabuk("pidof", PKG).strip()); time.sleep(2)
         if kabuk("pidof", PKG, kontrol=False).strip():
             raise Hata("uygulama arka planda kapanmadı")
-        ac(); bas("Teşekkürler", sn=60)
+        ac()
 
-    oldur(); bekle("TMK · Madde 166"); time.sleep(2); goruntu("yayin_konum")
+    oldur(); bekle("TMK · Madde 166", sn=60); time.sleep(2); goruntu("yayin_konum")
     simdi = [y for y in yazilar() if len(y) > 40][:3]
     if onceki[0] not in simdi and simdi[0] not in onceki:
         raise Hata(f"maddenin başka yeri açıldı:\n{onceki}\n{simdi}")
     geri(); bekle("tmk 166")  # Ara menüsü, yazılan aramayla
-    bas("Kanunlar"); dosyayi_ac(); oldur(); bekle("KALAN BAKİYE")
+    bas("Kanunlar"); dosyayi_ac(); oldur(); bekle("KALAN BAKİYE", sn=60)
     geri(); bekle("Dosyalarım")
 
 
@@ -184,9 +184,9 @@ def kilit():
     try:
         ayarlar(); dokun(kaydirarak_bul("Uygulama kilidi")[4]); time.sleep(1)
         kapat(); ac(); time.sleep(3); kilitli_mi(); goruntu("yayin_kilit"); pin_gir()
-        bas("Teşekkürler", sn=30); bas("Dosyalar"); bekle("Ayşe Yılmaz")
+        bas("Dosyalar", sn=30); bekle("Ayşe Yılmaz")
         # Kısa ayrılıkta yeniden sorulmaz.
-        ev(); time.sleep(4); ac(); bas("Teşekkürler"); bekle("Ayşe Yılmaz")
+        ev(); time.sleep(4); ac(); bekle("Ayşe Yılmaz")
         # Uzun ayrılıkta sorulur; vazgeçince içerik görünmez, düğmeyle yeniden sorulur.
         ev(); time.sleep(65); ac(); time.sleep(3); kilitli_mi()
         for _ in range(3):
@@ -194,7 +194,7 @@ def kilit():
                 break
             geri(); time.sleep(1)
         bekle("Av.Mizgin kilitli"); kilitli_mi(); goruntu("yayin_kilit_vazgec")
-        bas("Kilidi aç"); time.sleep(2); pin_gir(); bas("Teşekkürler", sn=30); bekle("Ayşe Yılmaz")
+        bas("Kilidi aç"); time.sleep(2); pin_gir(); bekle("Ayşe Yılmaz", sn=30)
         # Uygulama arkadayken yazı boyutu ya da tema değişince ekran baştan kurulur; kilit bununla atlanamaz.
         bas("Kanunlar"); time.sleep(1)
         ev(); kabuk("settings", "put", "system", "font_scale", "1.15"); time.sleep(65); ac(); time.sleep(3); kilitli_mi()
@@ -205,11 +205,11 @@ def kilit():
         goruntu("yayin_kilit_ekrani"); bas("Kilidi aç"); time.sleep(2)
         # Soru ekrandayken de değişirse tek PIN yeter.
         kabuk("settings", "put", "system", "font_scale", "1.0"); time.sleep(3); kilitli_mi(); pin_gir()
-        bas("Teşekkürler", sn=30); bekle("Kanunlar")
+        bekle("Kanunlar", sn=30)
     finally:
         kabuk("settings", "put", "system", "font_scale", "1.0"); kabuk("locksettings", "clear", "--old", PIN)
     # Telefonun kilidi kaldırılınca uygulama kullanıcıyı dışarıda bırakmaz.
-    kapat(); ac(); bas("Teşekkürler", sn=30); bekle("Kanunlar")
+    kapat(); ac(); bekle("Kanunlar", sn=30)
 
 
 def kablo():
@@ -259,11 +259,11 @@ def google():
     sahip = kabuk("stat", "-c", "%U:%G", VERI).strip()
     kabuk("mkdir", "-p", f"{VERI}/files/oto_yedek"); sh("push", DOLU, f"{VERI}/files/oto_yedek/kayitlar.json")
     kabuk("chown", "-R", sahip, f"{VERI}/files"); kabuk("restorecon", "-R", VERI, kontrol=False)
-    ac(); bas("Teşekkürler", sn=90); bekle("Kayıtlarınız geri geldi", sn=30); time.sleep(3); ev()
+    ac(); bekle("Kayıtlarınız geri geldi", sn=90); time.sleep(3); ev()
     l = dene(True)
     if not any(x.endswith("oto_yedek/kayitlar.json") for x in l) or any("databases" in x or "belgeler" in x for x in l):
         raise Hata(f"şifreli yedekten yalnız küçük kopya gelmeliydi: {l}")
-    ac(); bas("Teşekkürler", sn=90); bekle("Kayıtlarınız geri geldi", sn=30); goruntu("yayin_google"); bas("Dosyalar"); bekle("Ayşe Yılmaz")
+    ac(); bekle("Kayıtlarınız geri geldi", sn=90); goruntu("yayin_google"); bas("Dosyalar"); bekle("Ayşe Yılmaz")
 
 
 def sil():
@@ -271,7 +271,7 @@ def sil():
     kalan = kabuk("find", VERI, "-type", "f", kontrol=False).split()
     if any("mevzuat2" in x or "hatirlatma" in x or "belgeler" in x for x in kalan):
         raise Hata(f"silinmeyen dosya var: {kalan}")
-    ac(); bas("Teşekkürler", sn=60); bas("Dosyalar"); time.sleep(2)
+    ac(); bas("Dosyalar", sn=60); time.sleep(2)
     if ara("Ayşe"):
         raise Hata("silinen kayıt görünüyor")
 

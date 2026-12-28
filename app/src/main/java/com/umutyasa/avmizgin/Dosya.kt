@@ -464,11 +464,12 @@ suspend fun belgeKopyala(ctx: android.content.Context, uri: android.net.Uri): Pa
 }
 
 /**
- * Yarım kalmış fotoğrafı, geri alma süresi dolunca silinememiş belgeyi, paylaşılan metin dosyasını ve eski kurulum dosyasını siler.
+ * Yarım kalmış fotoğrafı, kaldırılan açılış penceresinin resmini, geri alma süresi dolunca silinememiş belgeyi, paylaşılan metin dosyasını ve eski kurulum dosyasını siler.
  * Kayıtlarda adı geçen ve son bir günde yazılan dosyaya dokunmaz. Hiç belge kaydı yoksa yalnız boş dosyaları siler: kayıtlar
  * bir nedenle okunamadıysa belgeler gitmesin.
  */
 suspend fun artikSil(ctx: android.content.Context, dao: DosyaDao) = withContext(Dispatchers.IO) {
+    java.io.File(ctx.filesDir, "mizgin.jpg").delete()
     val dun = System.currentTimeMillis() - 86_400_000L
     val kayitli = dao.belgeListe().mapTo(HashSet()) { it.dosyaAdi }
     belgeKlasor(ctx).listFiles { f -> f.name !in kayitli && f.lastModified() < dun && (kayitli.isNotEmpty() || f.length() == 0L) }?.forEach { it.delete() }
