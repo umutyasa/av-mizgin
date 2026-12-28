@@ -56,8 +56,15 @@ if bildirim():
 kabuk("am", "force-stop", PKG); kabuk(*AC); time.sleep(6)
 if not var("^Maddeyi aç$", 60):
     sys.exit("KART YENİDEN AÇILIŞTA GÖRÜNMEDİ")
-if not var("TCK m.81", 60):
-    sys.exit("ESKİ KAYIT GÜNCELLEMEDEN SONRA GÖRÜNMEDİ")
+if "TCK|81" not in kabuk("run-as", PKG, "cat", VERI):
+    sys.exit("ESKİ KAYIT GÜNCELLEMEDEN SONRA SİLİNMİŞ")
+for _ in range(4):
+    if var("TCK m.81", 6):
+        break
+    kabuk("input", "swipe", "500", "1500", "500", "700", "400"); time.sleep(1)
+else:
+    sys.exit("ESKİ KAYIT EKRANDA GÖRÜNMEDİ")
+print("Eski kayıt duruyor")
 if bildirim():
     sys.exit("İLETİ İKİNCİ KEZ BİLDİRİLDİ")
 c = kabuk("logcat", "-d", "-b", "crash", kontrol=False)
