@@ -26,11 +26,16 @@ fun maddeKisa(no: String): String = no.substringBefore(" (").replace(':', ' ')
 /** Kanun kısaltmasının yanına yazılan biçim: "TCK m.81", "HMK Geçici 3". */
 fun maddeAnilis(no: String): String = if (no.first().isDigit() && ':' !in no && !no.endsWith("Cetvel")) "m.$no" else no.replace(":", " s.K. ")
 
-/** Yargıtay aramasına yazılacak söz: "Türk Ceza Kanunu 81. madde", "Vergi Usul Kanunu mükerrer 298". */
-fun ictihatSorgusu(kanun: String, no: String): String = when {
-    ':' in no || no.endsWith("Cetvel") || no == "Başlangıç" || no.endsWith(")") -> kanun
-    no.first().isDigit() -> "$kanun ${no.substringBefore('-')}. madde"
-    else -> "$kanun " + no.replaceFirstChar { it.lowercase() }
+/**
+ * Maddenin ilgili kararları için Yargıtay'a yazılacak söz. Kanun adı ve madde ayrı ayrı tırnaklanır: kararda ikisi de birebir geçmelidir
+ * ("Kat Mülkiyeti Kanunu 3. madde" tırnaksızken 121.569, böyle 555 karar buluyor).
+ */
+fun ictihatSorgusu(kanun: String, no: String): String {
+    val ad = "\"" + (if (kanun.endsWith("Anayasası")) "Anayasa" else kanun) + "\""
+    return when {
+        ':' in no || no.endsWith("Cetvel") || no == "Başlangıç" || no.endsWith(")") -> ad
+        else -> "$ad \"${no.substringBefore('-').replaceFirstChar { it.lowercase(java.util.Locale("tr", "TR")) }}" + (if (no.last().isDigit()) "." else "") + " maddesi\""
+    }
 }
 
 /** Üst çubuğa sığan biçim: "Madde 341", "Mükerrer 298", "5711 s.K. Geçici 3". */

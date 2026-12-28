@@ -40,6 +40,8 @@ object Hatirlatma {
     const val KANAL = "sure"
     const val DURUSMA = "durusma:"
     const val SURE = "sure:"
+    /** Bildirimden açılan uygulamaya giden kayıt anahtarı. */
+    const val ANAHTAR = "hatirlatma"
     private const val DENEME = "deneme"
     private const val PREF = "hatirlatma"
     private const val AYRAC = "\u0001"
@@ -183,7 +185,7 @@ object Hatirlatma {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(KANAL, "Süre hatırlatmaları", NotificationManager.IMPORTANCE_HIGH))
         val ac = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java),
+            ctx, k.kod, Intent(ctx, MainActivity::class.java).putExtra(ANAHTAR, k.anahtar).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         // Geç gösterilen hatırlatmada "Yarın" sözü yanlış kalmasın.

@@ -1,0 +1,247 @@
+# Arama sıralaması denetimi: "aranan|beklenen madde;diğer uygun madde". AramaTest okur.
+# terim: hepsinde beklenen madde ilk üçte olmalı
+cinayet|TCK 81
+kasten öldürme|TCK 81
+kira artışı|TBK 344
+borçlar kanunu 49|TBK 49
+boşanma|TMK 166;TMK 161
+yoksulluk nafakası|TMK 175
+velayet|TMK 335;TMK 336;TMK 182
+mirasın reddi|TMK 605
+hırsızlık|TCK 141
+dolandırıcılık|TCK 157
+hakaret|TCK 125
+tehdit|TCK 106
+uyuşturucu ticareti|TCK 188
+taksirle yaralama|TCK 89
+meşru müdafaa|TCK 25
+tutuklama nedenleri|CMK 100
+gözaltı süresi|CMK 91
+uzlaşma|CMK 253
+hagb|CMK 231
+işe iade|ISK 20;ISK 21
+ihbar süresi|ISK 17
+fazla mesai|ISK 41
+yıllık izin|ISK 53
+itirazın iptali|IIK 67
+menfi tespit|IIK 72
+ihalenin feshi|IIK 134
+konkordato|IIK 285
+haczedilemeyen mallar|IIK 82
+ihtiyati tedbir|HMK 389
+ihtiyati haciz|IIK 257
+istinaf süresi|HMK 345
+ıslah|HMK 176
+belirsiz alacak davası|HMK 107
+bilirkişi|HMK 266
+cayma hakkı|TUKETICI 48;TUKETICI 24;TUKETICI 18;TUKETICI 50
+ayıplı mal|TUKETICI 8
+yürütmenin durdurulması|IYUK 27
+aidat|KMK 20
+kat malikleri kurulu|KMK 29
+avukatlık ücreti|AVUKATLIK 164
+usulsüz tebligat|TEBLIGAT 32
+haksız fiil|TBK 49
+haksız fiil zamanaşımı|TBK 72
+kefalet eş rızası|TBK 584
+tahliye taahhüdü|TBK 352
+haksız rekabet|TTK 54;TTK 55
+vergi ziyaı|VUK 341;VUK 344
+iş kazası|SGK 13
+medeni kanun 166|TMK 166
+TCK'nın 81. maddesi|TCK 81
+zina|TMK 161
+saklı pay|TMK 505;TMK 506
+vasiyetname|TMK 531;TMK 532
+nitelikli hırsızlık|TCK 142
+trafik kazası ölüm|TCK 85
+susma hakkı|CMK 147
+haklı nedenle fesih işçi|ISK 24
+itirazın kaldırılması|IIK 68
+istihkak davası|IIK 97;IIK 99;IIK 96
+tasarrufun iptali|IIK 277
+temyiz süresi|HMK 361
+delil tespiti|HMK 400
+yetkili mahkeme|HMK 6
+tüketici hakem heyeti|TUKETICI 66;TUKETICI 68;TUKETICI 67;TUKETICI 70
+idari dava açma süresi|IYUK 7
+apartman yöneticisi|KMK 34;KMK 35
+muhtara tebligat|TEBLIGAT 21
+aydınlatma yükümlülüğü|KVKK 10
+açık rıza|KVKK 3;KVKK 5
+sebepsiz zenginleşme|TBK 77
+ev sahibi ihtiyaç|TBK 350
+manevi tazminat|TBK 56;TBK 58
+çek ibraz süresi|TTK 796
+limited şirket müdür|TTK 623
+denetimli serbestlik|INFAZ 105/A
+koşullu salıverilme|INFAZ 107
+bireysel başvuru|ANAYASA 148
+soyadı değiştirme|TMK 27
+evlat edinme|TMK 305
+ortaklığın giderilmesi|TMK 698;TMK 699
+önalım hakkı|TMK 732
+cinsel taciz|TCK 105
+rüşvet|TCK 252
+gasp|TCK 148
+muris muvazaası|TBK 19
+yaşlılık aylığı|SGK 28
+iş kanunu 17|ISK 17
+icra iflas 72|IIK 72
+tck 81/1|TCK 81
+6098 344|TBK 344
+81 tck|TCK 81
+iş k. 41|ISK 41
+anayasa 36|ANAYASA 36
+hukuk muhakemeleri kanunu 107|HMK 107
+kardeşler miras alır mı|TMK 496
+evlilik dışı çocuk miras|TMK 498
+boşanma davası nerede açılır|TMK 168
+boşanmada bekleme süresi reddedilen dava|TMK 166
+ayrılık kararı|TMK 170;TMK 171
+nişanlılık|TMK 118
+tüzel kişilik kazanma|TMK 47
+dernek kurma|TMK 56;TMK 57;TMK 59
+vakıf senedi|TMK 106
+üst hakkı|TMK 826;TMK 834
+rehin taşınır|TMK 939
+kayyım atanması|TMK 426;TMK 427
+satıcının ayıptan sorumluluğu|TBK 219
+garanti sözleşmesi üçüncü kişinin fiili|TBK 128
+borcun üstlenilmesi|TBK 196;TBK 195
+faiz oranı sözleşmede|TBK 88
+aşırı ceza indirimi|TBK 182
+simsarlık|TBK 520
+kusursuz imkansızlık|TBK 136
+kısmi ödeme|TBK 84;TBK 100
+fidye için adam kaçırma|TCK 109
+kişiyi hürriyetinden yoksun kılma|TCK 109
+suç örgütü kurma|TCK 220
+kumar oynatma|TCK 228
+silahla tehdit|TCK 106
+etkin pişmanlık malvarlığı|TCK 168
+resmi belgeyi bozma|TCK 205
+müstehcenlik|TCK 226
+kaçak sanık|CMK 247;CMK 248
+gizli tanık|CMK 58
+elkoyma|CMK 123;CMK 127
+beden muayenesi şüpheli|CMK 75
+itiraz süresi ceza|CMK 268
+katılma talebi müşteki|CMK 237;CMK 238
+tahkim şartı|HMK 412
+ticari defterlerin delil olması|HMK 222
+basit yargılama usulü|HMK 316
+hukuki yarar|HMK 114
+iflasın ertelenmesi depo kararı|IIK 158
+rehnin paraya çevrilmesi|IIK 145;IIK 148;IIK 149
+haciz isteme süresi|IIK 78
+satış isteme süresi|IIK 106
+kambiyo senedine itiraz|IIK 169
+telafi çalışması|ISK 64
+kısa çalışma ödeneği|ISK 65
+işyerinde kreş|ISK 88
+çalışma belgesi|ISK 28
+sigortalı işe giriş bildirgesi|SGK 8
+hisse devri anonim|TTK 490;TTK 491
+birleşme şirket|TTK 136;TTK 137
+# cümle: gündelik dille yazılanlar; en az onda sekizi
+komşunun ağacının dalları bahçeme uzanıyor|TMK 740
+köpek ısırdı|TBK 67;TBK 68
+hayvanın verdiği zarar|TBK 67
+bina yıkılması sorumluluk|TBK 69
+işçiye maaş bordrosu verilmesi|ISK 37
+eşin soyadını kullanma|TMK 187;TMK 173
+boşanan kadının soyadı|TMK 173
+tanığın dinlenmesi hukuk|HMK 240;HMK 243;HMK 254;HMK 259;HMK 261
+tanıklıktan çekinme|HMK 248;CMK 45;CMK 46
+yemin teklifi|HMK 227;HMK 225
+hakimin reddi|HMK 36;CMK 24;CMK 25
+haciz sırasında evin kapısının açılması|IIK 80
+çocuk düşürtme|TCK 99
+kürtaj|TCK 99;TCK 100
+işkence|TCK 94
+suç delillerini gizleme|TCK 281
+suçu bildirmeme|TCK 278
+resmi nikah olmadan dini nikah|TMK 143
+ölüm karinesi|TMK 31
+arsa payı karşılığı|KMK 3;TBK 470
+asansör masrafı|KMK 20
+kat irtifakı|KMK 1;KMK 2;KMK 3
+yöneticinin görevleri apartman|KMK 35
+şirketin feshi haklı sebep|TTK 531;TTK 636
+pay devri limited|TTK 595
+tek kişilik anonim şirket|TTK 338
+ticaret unvanı|TTK 39;TTK 41;TTK 43;TTK 46
+taşıyıcının sorumluluğu|TTK 875
+fatura düzenleme süresi|VUK 231
+defter tutma saklama süresi|VUK 253
+vergi hatası düzeltme|VUK 116;VUK 122
+uzlaşma vergi|VUK Ek 1
+kişisel veri tanımı|KVKK 3
+yurt dışına veri aktarma|KVKK 9
+sağlık verisi|KVKK 6
+avukatlığa kabul şartları|AVUKATLIK 3
+staj süresi avukat|AVUKATLIK 15
+baroya kayıt|AVUKATLIK 7;AVUKATLIK 66
+arabulucu tarafsızlığı|ARABULUCULUK 9
+gizlilik arabuluculuk|ARABULUCULUK 4
+prim ödeme borcu işveren|SGK 87;SGK 88
+cenaze ödeneği|SGK 37
+işten çıkarılan sendikalı işçi|ISK 18
+gece çalışması|ISK 69
+çocuk işçi çalıştırma yaşı|ISK 71
+engelli çalıştırma zorunluluğu|ISK 30
+iptal davası danıştay ilk derece|IYUK 2
+seyahat özgürlüğü|ANAYASA 23
+dilekçe hakkı|ANAYASA 74
+grev hakkı|ANAYASA 54
+kiracı evi boyasız bıraktı|TBK 334
+kiracı ölürse|TBK 333
+kiraya verenin eve girmesi|TBK 319
+elden ele geçen senet ciro|TTK 681;TTK 683;TTK 788
+kefilin sorumluluğu ne zaman biter|TBK 598;TBK 599
+ustanın işi geç teslim etmesi|TBK 473
+arkadaşına borç verme geri ödeme süresi|TBK 392
+nişan hediyeleri|TMK 122
+eşin borcundan sorumluluk|TMK 188;TMK 189;TMK 224
+boşanınca soyadı|TMK 173
+çocuğun malları|TMK 352;TMK 354
+çocuğu okula göndermeme|TMK 340;TMK 339
+bulunmuş eşya|TMK 769;TCK 160
+apartmanda köpek besleme|KMK 18
+sahte kimlik|TCK 206;TCK 268;TCK 204
+başkasının hesabına girme|TCK 243;TCK 244
+ölüyü rahatsız etme|TCK 130
+rüşvet teklif etme|TCK 252;TCK 254
+sahte diploma|TCK 204
+hayvana eziyet|TCK 151
+savcının takipsizlik kararına kaç gün içinde itiraz|CMK 173
+duruşmanın gizli yapılması|CMK 182;CMK 184;HMK 28
+sanık duruşmaya gelmezse|CMK 193;CMK 199
+tercüman hakkı|CMK 202
+ses kaydı delil|HMK 199;CMK 217;TCK 133
+yabancı dilde belge|HMK 223
+davayı kaybeden masrafları öder|HMK 326
+duruşmaya mazeret|HMK 150
+vekaletname sunulmaması|HMK 77;HMK 76
+birden fazla davacı|HMK 57;HMK 59
+borçlu mal kaçırırsa|IIK 277;IIK 280;IIK 331
+üçüncü kişinin elindeki mal haciz|IIK 99;IIK 89
+işverenin iflası işçi alacağı|IIK 206
+işçinin istifa etmesi bildirim|ISK 17
+ücretsiz izin|ISK 22;ISK 56;ISK 74
+hastalık raporu işten çıkarma|ISK 25
+işverenin el değiştirmesi|ISK 6
+prim gün sayısı|SGK 28
+eşi ölene maaş|SGK 34;SGK 32
+şirket müdürünün vergi borcu|VUK 10
+tebligatı almaktan kaçınma|TEBLIGAT 21;TEBLIGAT 24
+idare cevap vermezse|IYUK 10
+avukatın dosya saklama süresi|AVUKATLIK 39
+avukat tutamayan|HMK 334;AVUKATLIK 176;AVUKATLIK 178;CMK 150
+veri sorumlusu kaydı|KVKK 16
+kredi kartı aidatı|TUKETICI 31
+hediye çeki kampanya|TUKETICI 53
+konut dokunulmazlığı anayasa|ANAYASA 21
+oy hakkı|ANAYASA 67
+çalışma hakkı|ANAYASA 48;ANAYASA 49

@@ -71,9 +71,14 @@ class MaddeTest {
     }
 
     @Test fun ictihat_sorgusu() {
-        assertEquals("Türk Ceza Kanunu 81. madde", ictihatSorgusu("Türk Ceza Kanunu", "81"))
-        assertEquals("Vergi Usul Kanunu mükerrer 298", ictihatSorgusu("Vergi Usul Kanunu", "Mükerrer 298"))
-        assertEquals("Vergi Usul Kanunu 53. madde", ictihatSorgusu("Vergi Usul Kanunu", "53-55"))
-        assertEquals("Kat Mülkiyeti Kanunu", ictihatSorgusu("Kat Mülkiyeti Kanunu", "5711:Geçici 3"))
+        assertEquals("\"Türk Ceza Kanunu\" \"81. maddesi\"", ictihatSorgusu("Türk Ceza Kanunu", "81"))
+        assertEquals("\"Türk Ceza Kanunu\" \"123/A maddesi\"", ictihatSorgusu("Türk Ceza Kanunu", "123/A"))
+        assertEquals("\"Vergi Usul Kanunu\" \"mükerrer 298. maddesi\"", ictihatSorgusu("Vergi Usul Kanunu", "Mükerrer 298"))
+        assertEquals("\"Vergi Usul Kanunu\" \"53. maddesi\"", ictihatSorgusu("Vergi Usul Kanunu", "53-55"))
+        assertEquals("\"Anayasa\" \"36. maddesi\"", ictihatSorgusu("Türkiye Cumhuriyeti Anayasası", "36"))
+        assertEquals("\"Kat Mülkiyeti Kanunu\"", ictihatSorgusu("Kat Mülkiyeti Kanunu", "5711:Geçici 3"))
+        assertEquals("Türk Ceza Kanunu 81. maddesi", genisSorgu("\"Türk Ceza Kanunu\" \"81. maddesi\""))
+        assertEquals(null, genisSorgu("kira \"tahliye taahhüdü\"")); assertEquals(null, genisSorgu("kira"))
+        assertEquals(listOf("turk ceza kanun", "81 madde"), aramaKokleri("\"Türk Ceza Kanunu\" \"81. maddesi\""))
     }
 }

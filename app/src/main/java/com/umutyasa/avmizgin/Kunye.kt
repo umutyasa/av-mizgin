@@ -67,8 +67,17 @@ fun kunyeAyir(q: String): Kunye {
 }
 
 /** Karar metninde sarıyla işaretlenecek kelime kökleri; künye numaraları ve işaretleri dışarıda kalır. */
-fun aramaKokleri(q: String): List<String> =
-    norm(kunyeAyir(q).kalan).split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }.map { kok(it) }
+fun aramaKokleri(q: String): List<String> {
+    val metin = kunyeAyir(q).kalan
+    return IFADE.findAll(metin).map { ifadeKoku(it.groupValues[1]) }.filter { it.isNotEmpty() }.toList() +
+        norm(IFADE.replace(metin, " ")).split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }.map { kok(it) }
+}
+
+private val IFADE = Regex("[\"“”„]([^\"“”„]+)[\"“”„]")
+
+/** Yalnız tırnaklı ifadelerden oluşan aramanın tırnaksız, daha geniş hâli; tırnak yoksa null. */
+fun genisSorgu(q: String): String? =
+    if (IFADE.replace(q, "").isBlank() && IFADE.containsMatchIn(q)) IFADE.replace(q, "$1").trim() else null
 
 /** Yargıtay'ın özet metnindeki sarı işaretler, temizlik sırasında kaybolmasın diye bu karakterlerle taşınır. */
 const val VURGU_AC = '\uE000'

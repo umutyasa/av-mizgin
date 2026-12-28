@@ -227,6 +227,16 @@ fun Katalog(vm: VM) {
     }
 }
 
+/** Tırnaklı arama az sonuç verdiyse aynı kelimelerle geniş arama önerilir. */
+@Composable
+private fun GenisAra(vm: VM, aciklama: String?) {
+    val genis = genisSorgu(vm.kAranan) ?: return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (aciklama != null) Text(aciklama, Modifier.padding(top = 12.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(onClick = { vm.kSorgu = genis; vm.kararAra(genis) }) { Text("Daha geniş ara") }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IctihatEkrani(vm: VM) {
@@ -296,7 +306,10 @@ fun IctihatEkrani(vm: VM) {
                 R.drawable.b_bulut, vm.kHata ?: "",
                 if (vm.kHata?.startsWith("En az") == true) "" else "Bağlantını kontrol edip tekrar dene.",
             )
-            vm.kSonuc.isEmpty() -> BosDurum(R.drawable.b_buyutec, "Sonuç bulunamadı", "Farklı kelime veya filtre dene.")
+            vm.kSonuc.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                GenisAra(vm, "Bu ifadelerin birebir geçtiği karar yok.")
+                BosDurum(R.drawable.b_buyutec, "Sonuç bulunamadı", "Farklı bir kelime veya filtre deneyin.")
+            }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
                 item {
                     Text(
@@ -305,6 +318,7 @@ fun IctihatEkrani(vm: VM) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (vm.kToplam < 10) item { GenisAra(vm, null) }
                 items(vm.kSonuc, key = { it.id }) { k ->
                     Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { vm.kararAc(k) }) {
                         Column(Modifier.padding(14.dp)) {
@@ -435,7 +449,7 @@ fun KararEkrani(vm: VM) {
 
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().altaSigdir()) {
-            UstBar("Karar", d?.baslik, geri = { vm.kararKapat() }) {
+            UstBar("Karar", d?.baslik, geri = { vm.geri() }) {
                 if (d != null) {
                     IconButton(onClick = { vm.kararKaydetDegistir(d, kayitli) }) {
                         Icon(if (kayitli) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Kaydet", tint = if (kayitli) Altin else Color.White)
@@ -508,7 +522,7 @@ fun FavoriEkrani(vm: VM) {
     val liste = vm.favoriler.collectAsState().value
     val kayit = vm.kayitlar.collectAsState().value
     Column(Modifier.fillMaxSize()) {
-        UstBar("Favoriler", "${liste.size} madde · ${kayit.size} karar", geri = { vm.sekme = 0 })
+        UstBar("Favoriler", "${liste.size} madde · ${kayit.size} karar", geri = { vm.geri() })
         if (liste.isEmpty() && kayit.isEmpty()) {
             BosDurum(R.drawable.b_yildiz, "Henüz favori yok", "Madde veya karar ekranındaki yıldıza basarak buraya ekle. Kaydedilen kararlar internetsiz de okunur.")
         } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {

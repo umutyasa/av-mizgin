@@ -2,7 +2,6 @@ package com.umutyasa.avmizgin
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -48,22 +47,19 @@ private fun gunYaz(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefa
 
 @Composable
 fun DosyaEkrani(vm: VM) {
-    var secili by rememberSaveable { mutableStateOf<Long?>(null) }
     // Açık formun dosya numarası; yeni dosyada 0.
     var form by rememberSaveable { mutableStateOf<Long?>(null) }
     val dosyalar = vm.dosyalar.collectAsState().value
     val scope = rememberCoroutineScope()
-    BackHandler(enabled = secili != null) { secili = null }
-
-    val d = dosyalar.firstOrNull { it.id == secili }
-    if (d != null) DosyaDetay(vm, d, { secili = null }, { form = d.id })
-    else DosyaListe(vm, { secili = it }, { form = 0 })
+    val d = dosyalar.firstOrNull { it.id == vm.dosyaId }
+    if (d != null) DosyaDetay(vm, d, { vm.geri() }, { form = d.id })
+    else DosyaListe(vm, { vm.dosyaAc(it) }, { form = 0 })
 
     (if (form == 0L) YENI_DOSYA else dosyalar.firstOrNull { it.id == form })?.let { f ->
         DosyaForm(vm, f, { form = null }) { yeni ->
             scope.launch {
                 val id = vm.ddao.dosyaKaydet(yeni)
-                if (yeni.id == 0L) secili = id
+                if (yeni.id == 0L) vm.dosyaAc(id)
             }
             form = null
         }
@@ -89,6 +85,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
     val fazla = acik.sumOf { bakiye[it.id]?.fazla ?: 0L }
     var sablonDlg by rememberSaveable { mutableStateOf(false) }
     var dilekce by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(vm.sablonIstendi) { if (vm.sablonIstendi) { sablonDlg = true; vm.sablonIstendi = false } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {

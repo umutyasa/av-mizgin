@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Bugün doğru çalışan aramalar; sıralama değişikliği (Aşama 5) bunları bozmamalı. */
+/** Aramanın verdiği sözler. Sıralama ya da terim cetveli değişince önce burası bakılır. */
 class AramaTest {
     private fun ilk(q: String) = Mevzuat.indeks.ara(q).sonuc.firstOrNull()?.let { "${it.kanunKodu} ${it.maddeNo}" }
 
@@ -14,6 +14,55 @@ class AramaTest {
         "cmk 100" to "CMK 100", "iik 68/b" to "IIK 68/b", "ttk 1530" to "TTK 1530", "iyuk 7" to "IYUK 7", "kmk 20" to "KMK 20",
         "avukatlik 34" to "AVUKATLIK 34", "kvkk 11" to "KVKK 11", "vuk 114" to "VUK 114",
     ).forEach { (q, b) -> assertEquals(q, b, ilk(q)) }
+
+    @Test fun kanun_adi_ve_numarasi_taninir() = listOf(
+        "borçlar kanunu 49" to "TBK 49", "iş kanunu 17" to "ISK 17", "iş k. 17" to "ISK 17", "icra iflas 82" to "IIK 82", "medeni kanun 166" to "TMK 166",
+        "5237 81" to "TCK 81", "5237 sayılı kanun 81. madde" to "TCK 81", "6098 sayılı kanunun 344. maddesi" to "TBK 344", "tck'nın 81. maddesi" to "TCK 81",
+        "tck 81/1" to "TCK 81", "tck 142/2-b" to "TCK 142", "tck m.81" to "TCK 81", "tck md 81" to "TCK 81", "anayasa 36" to "ANAYASA 36", "tck 123/a" to "TCK 123/A",
+        "ttk 634" to "TTK 634", "hmk geçici 3" to "HMK Geçici 3", "vuk mükerrer 298" to "VUK Mükerrer 298", "tüketici 48" to "TUKETICI 48", "tebligat 21" to "TEBLIGAT 21",
+        "tbk ayıp" to "TBK 219", "hmk ihtiyati tedbir" to "HMK 389",
+    ).forEach { (q, b) -> assertEquals(q, b, ilk(q)) }
+
+    @Test fun yalniz_kanun_yazilinca_kanun_onerilir() {
+        fun kanun(q: String) = Mevzuat.indeks.ara(q).kanunlar
+        for ((q, k) in listOf("borçlar kanunu" to "TBK", "tck" to "TCK", "6100" to "HMK", "634" to "KMK", "213" to "VUK", "5510 sayılı kanun" to "SGK", "iş kanunu" to "ISK", "anayasa" to "ANAYASA"))
+            assertEquals(q, listOf(k), kanun(q))
+        // Madde numarası da olabilen sayıda maddeler gizlenmez; "iş" ve "medeni" tek başına konudur.
+        assertTrue(Mevzuat.indeks.ara("634").sonuc.any { it.kanunKodu == "TTK" && it.maddeNo == "634" })
+        assertEquals("213", Mevzuat.indeks.ara("213").sonuc.first().maddeNo)
+        assertEquals(emptyList<String>(), kanun("iş kazası")); assertEquals(emptyList<String>(), kanun("tck 81"))
+        assertTrue(Mevzuat.indeks.ara("tbk ayıp").sonuc.all { it.kanunKodu == "TBK" })
+    }
+
+    /** Beklenen madde ilk üçte mi. Aranan sözler src/test/aramalar.txt dosyasında. */
+    @Test fun gercek_aramalarda_beklenen_madde_ilk_ucte() {
+        val gruplar = java.io.File("src/test/aramalar.txt").readText().split("# cümle:")
+        fun kacan(g: String) = g.lines().filter { '|' in it && !it.startsWith("#") }.let { l ->
+            l.filter { s ->
+                val (q, b) = s.split('|')
+                Mevzuat.indeks.ara(q).sonuc.take(3).none { "${it.kanunKodu} ${it.maddeNo}" in b.split(';') }
+            } to l.size
+        }
+        val (terim, n) = kacan(gruplar[0]); val (cumle, c) = kacan(gruplar[1])
+        println("ARAMA terim ${n - terim.size}/$n, cümle ${c - cumle.size}/$c")
+        assertTrue("$n $c", n >= 140 && c == 100)
+        assertEquals(emptyList<String>(), terim)
+        assertTrue(cumle.toString(), cumle.size <= 20)
+    }
+
+    @Test fun terim_cetvelinde_eksik_madde_ve_tekrar_yok() {
+        val var_ = Mevzuat.liste.mapTo(HashSet()) { "${it.kanunKodu} ${it.maddeNo}" }
+        assertEquals(emptyList<String>(), TERIMLER.flatMap { (_, l) -> l.map { "${it.first} ${it.second}" } }.filter { it !in var_ })
+        val adlar = TERIMLER.flatMap { it.first }
+        assertEquals(emptyList<String>(), adlar.groupBy { it }.filter { it.value.size > 1 }.keys.toList())
+        assertTrue("${adlar.size}", adlar.size > 900)
+    }
+
+    @Test fun kisa_kelime_baska_kelimeyi_isaretlemez() {
+        fun isaretli(m: String, k: List<String>) = vurgula(m, k).let { a -> a.spanStyles.map { a.text.substring(it.start, it.end) } }
+        assertEquals(listOf("iş", "işi"), isaretli("Bir iş ve işi isteyen işlem", listOf("is")))
+        assertEquals(listOf("Türk Ceza Kanununun", "81. maddesi"), isaretli("Türk Ceza Kanununun 81. maddesi ile 181. maddesi, bu kanun", listOf("turk ceza kanun", "81 madde")))
+    }
 
     @Test fun tirnak_icindeki_ifade_birebir_aranir() {
         val s = Mevzuat.indeks.ara("\"evlilik birliği\"").sonuc

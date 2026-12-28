@@ -77,8 +77,8 @@ fun KanunEkrani(vm: VM) {
     val renk = grupRengi(kod).okunur()
     var q by rememberSaveable { mutableStateOf("") }
     // Aranacak metin ilk aramada bir kez hazırlanır. Süzme arka planda yapılır; sonuç gelene kadar önceki liste durur.
-    val aranan = remember(vm.maddeler) { lazy { vm.maddeler.map { norm(it.ust + "\n" + it.baslik + "\n" + isaretsiz(it.metin)) } } }
-    val hepsi = remember(vm.maddeler) { vm.maddeler.withIndex().toList() }
+    val aranan = remember(vm.kanunMaddeleri) { lazy { vm.kanunMaddeleri.map { norm(it.ust + "\n" + it.baslik + "\n" + isaretsiz(it.metin)) } } }
+    val hepsi = remember(vm.kanunMaddeleri) { vm.kanunMaddeleri.withIndex().toList() }
     val suzulen by produceState<List<IndexedValue<Madde>>?>(null, hepsi, vm.dizin, q) {
         val dizin = vm.dizin[kod]
         value = withContext(Dispatchers.Default) {
@@ -93,18 +93,18 @@ fun KanunEkrani(vm: VM) {
     }
     val liste = if (q.isBlank()) hepsi else suzulen
     Column(Modifier.fillMaxSize()) {
-        UstBar(k?.ad ?: "", "Kanun No. ${k?.no ?: ""} · ${vm.maddeler.size} madde", geri = { vm.geri() })
+        UstBar(k?.ad ?: "", "Kanun No. ${k?.no ?: ""} · ${vm.kanunMaddeleri.size} madde", geri = { vm.geri() })
         AramaKutusu(q, "Madde no veya kelime") { q = it }
         if (liste != null) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (k != null && q.isBlank()) item { MetinBilgisi(k, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) }
-            if (liste.isEmpty() && vm.maddeler.isNotEmpty()) item {
+            if (liste.isEmpty() && vm.kanunMaddeleri.isNotEmpty()) item {
                 Text("Bu kanunda “${q.trim()}” bulunamadı.", Modifier.padding(horizontal = 20.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             itemsIndexed(liste, key = { _, x -> x.index }) { sira, (i, m) ->
                 if (m.ust.isNotEmpty() && m.ust != liste.getOrNull(sira - 1)?.value?.ust)
                     Text(m.ust, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = renk)
                 Row(
-                    Modifier.fillMaxWidth().clickable { vm.okuVurgu = emptyList(); vm.maddeSec(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().clickable { vm.listedenAc(i) }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -162,7 +162,7 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                     Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(if ((kayitliNot?.renk ?: 0) > 0) NOT_RENKLERI[kayitliNot!!.renk] else Altin))
                     Spacer(Modifier.height(12.dp))
                     AssistChip(
-                        onClick = { vm.ictihatAra(ictihatSorgusu(k?.ad ?: "", m.maddeNo)) },
+                        onClick = { vm.ictihatAra(ictihatSorgusu(k?.ad ?: "", m.maddeNo), kaydirma.value) },
                         label = { Text("İlgili kararlar") }, leadingIcon = { Icon(Icons.Rounded.Gavel, null, Modifier.size(18.dp), tint = AltinYazi) },
                     )
                     Spacer(Modifier.height(10.dp))
