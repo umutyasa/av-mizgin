@@ -105,12 +105,13 @@ object Hatirlatma {
     private fun alarm(ctx: Context) = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     private fun kur(ctx: Context, k: Kayit) = alarm(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, k.ms, bekleyen(ctx, k))
 
-    private fun ekle(ctx: Context, k: Kayit) {
+    // Liste okunup değiştirilip yazılır. Yedek geri yüklenirken süreler arka planda, duruşmalar ekranda eklenir; kilit olmazsa biri ötekini siler.
+    @Synchronized private fun ekle(ctx: Context, k: Kayit) {
         yaz(ctx, oku(ctx).filter { it.kod != k.kod } + k)
         kur(ctx, k)
     }
 
-    fun iptal(ctx: Context, k: Kayit) {
+    @Synchronized fun iptal(ctx: Context, k: Kayit) {
         alarm(ctx).cancel(bekleyen(ctx, k))
         yaz(ctx, oku(ctx).filter { it.kod != k.kod })
     }
@@ -131,7 +132,7 @@ object Hatirlatma {
      * Duruşma hatırlatmalarını dosya kayıtlarıyla eşitler. Duruşma ya da dosya eklenince, silinince, kapatılınca
      * ve yedek geri yüklenince çağrılır; böylece silinen duruşmanın bildirimi gelmez, geri yüklenenin eksik kalmaz.
      */
-    fun esitle(ctx: Context, durusmalar: List<Durusma>, dosyalar: List<Dosya>) {
+    @Synchronized fun esitle(ctx: Context, durusmalar: List<Durusma>, dosyalar: List<Dosya>) {
         val gonderilen = gonderilenler(ctx)
         val acik = dosyalar.filter { !it.kapali }.associateBy { it.id }
         val istenen = durusmalar.mapNotNull { u ->
@@ -155,7 +156,7 @@ object Hatirlatma {
      * Telefon yeniden başlayınca, uygulama güncellenince ve uygulama her açıldığında çağrılır.
      * Alarmları yeniden kurar; telefon kapalıyken kaçan ve günü geçmemiş hatırlatmayı hemen gösterir.
      */
-    fun yenidenKur(ctx: Context) {
+    @Synchronized fun yenidenKur(ctx: Context) {
         val simdi = System.currentTimeMillis()
         val bugun = LocalDate.now().toEpochDay()
         for (k in oku(ctx)) when {
@@ -180,7 +181,7 @@ object Hatirlatma {
     }
 
     /** Bildirimi gösterir ve kaydı listeden düşer. İzin kapalıysa kayıt kalır, izin açılınca gösterilir. */
-    fun goster(ctx: Context, k: Kayit) {
+    @Synchronized fun goster(ctx: Context, k: Kayit) {
         if (!izinVar(ctx)) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(KANAL, "Süre hatırlatmaları", NotificationManager.IMPORTANCE_HIGH))
