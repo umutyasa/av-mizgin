@@ -48,7 +48,7 @@ private val KANUN_ADLARI: List<Pair<Regex, String>> = listOf(
     "IMK" to "is mahkemeleri kanunu|is mah k|imk|7036",
     "ISK" to "is kanunu|is k|is>|4857",
     "SGK" to "sosyal sigortalar ve genel saglik sigortasi kanunu|sosyal sigortalar kanunu|ssgssk|sgk>|sosyal sigortalar>|5510",
-).flatMap { (kod, adlar) -> adlar.split('|').map { it to kod } }.sortedByDescending { it.first.length }.map { (ad, kod) ->
+).flatMap { (kod, adlar) -> adlar.split('|').map { it to kod } }.sortedWith(compareBy({ it.first.first().isDigit() }, { -it.first.length })).map { (ad, kod) ->
     // Kesme işaretiyle ya da bitişik gelen ek de kanun adına dâhildir: "tck'nın 81", "borçlar kanununun 49".
     val ek = if (ad.last().isDigit()) "" else "(?:['’][a-z]{1,4}|nun|nin|un|in|nda|na)?"
     val kisa = ad.endsWith(">")
