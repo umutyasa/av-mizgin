@@ -1,6 +1,11 @@
 package com.umutyasa.avmizgin
 
 import android.widget.Toast
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -192,10 +197,10 @@ private fun AdliTatilSorusu(yargi: Yargi, uzar: Boolean?, sec: (Boolean) -> Unit
 @Composable
 private fun Cevap(secili: Boolean, ad: String, aciklama: String, tikla: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = tikla).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(secili, role = Role.RadioButton, onClick = tikla).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(secili, onClick = tikla)
+        RadioButton(secili, null, Modifier.padding(12.dp))
         Column(Modifier.weight(1f)) {
             Text(ad, fontWeight = FontWeight.Medium)
             Text(aciklama, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -274,11 +279,11 @@ private fun KuruluHatirlatmalar(liste: List<Hatirlatma.Kayit>, izinUyar: () -> U
 private fun SureSatir(ad: String, sure: String, secili: Boolean, tikla: () -> Unit) {
     val r = MaterialTheme.colorScheme
     Kutu(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), kose = 14.dp, renk = if (secili) r.secondaryContainer else r.surface,
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).semantics { selected = secili; role = Role.RadioButton }, kose = 14.dp, renk = if (secili) r.secondaryContainer else r.surface,
         kenar = if (secili) Altin else r.outlineVariant, kenarKalinligi = if (secili) 1.5.dp else 1.dp, tikla = tikla,
     ) {
         Row(Modifier.padding(start = 4.dp, end = 14.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(secili, onClick = tikla)
+            RadioButton(secili, null, Modifier.padding(14.dp))
             Text(ad, Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Text(sure, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         }

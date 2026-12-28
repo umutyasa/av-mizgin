@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
         // Android 8 odağı kalkan kutunun yerine ilk kutuya odak verir: maddeden aramaya dönünce klavye kendiliğinden açılırdı.
         if (Build.VERSION.SDK_INT < 28) findViewById<android.view.ViewGroup>(android.R.id.content).apply {
             isFocusableInTouchMode = true
+            defaultFocusHighlightEnabled = false // yoksa bütün ekran hafif gri görünür
             descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
         }
     }

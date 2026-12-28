@@ -114,6 +114,7 @@ class EkranTesti {
         r.onAllNodes(hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).forEach { n ->
             fun yazi(d: SemanticsNode): String = d.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ") +
                 d.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } + (d.config.getOrNull(SemanticsProperties.EditableText)?.text ?: "")
+            if (n.boundsInRoot.isEmpty) return@forEach // ekranın dışında
             val etiket = (yazi(n) + n.children.joinToString(" ") { yazi(it) }).trim()
             if (etiket.isEmpty()) erisimEksik += "$ad: adsız öğe ${n.boundsInRoot}"
             // Kaydırılan listenin kenarında kesilen öğe ölçülmez.
