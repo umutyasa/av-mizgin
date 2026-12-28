@@ -1,7 +1,10 @@
 package com.umutyasa.avmizgin
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +75,7 @@ class VM(app: Application) : AndroidViewModel(app) {
     var tema by mutableIntStateOf(app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE).getInt("tema", 0))
     var ayarGoster by mutableStateOf(false)
     var ask by mutableStateOf(false)
-    var acilis by mutableStateOf(true)
+    var acilis by mutableStateOf(false)
     var bildirim by mutableStateOf<String?>(null)
     val masraflar = ddao.masraflar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val belgeler = ddao.belgeler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -271,14 +275,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val vm: VM = viewModel()
-            androidx.compose.runtime.DisposableEffect(Unit) {
-                val g = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.acilis = true }
-                lifecycle.addObserver(g)
-                onDispose { lifecycle.removeObserver(g) }
-            }
             AvTema(vm.tema) { Uygulama(vm) }
         }
+        if (savedInstanceState == null) bildirimden(intent)
+        lifecycleScope.launch {
+            Ozel.basla(applicationContext)
+            // Android 13 ve üstünde bildirim izni kendiliğinden gelmez.
+            if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && Ozel.izinSor(this@MainActivity))
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
     }
+
+    override fun onStart() { super.onStart(); Ozel.bildir(this) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); bildirimden(intent) }
+    private fun bildirimden(i: Intent?) { if (i?.getStringExtra(Ozel.ANAHTAR) != null) Ozel.ac(this) }
 }
 
 @Composable
@@ -329,6 +339,7 @@ fun Uygulama(vm: VM = viewModel()) {
         if (vm.ask) AskEkrani(vm)
         if (vm.acilis) AcilisEkrani { vm.acilis = false }
         vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
+        Ozel.acik?.let { OzelEkran(vm, it) }
     }
 }
 
@@ -381,6 +392,7 @@ fun AnaEkran(vm: VM) {
                 Text("${vm.favoriler.collectAsState().value.size + vm.kayitlar.collectAsState().value.size}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        Ozel.bekleyen?.let { i -> item { val ctx = LocalContext.current; OzelKarti(i) { Ozel.ac(ctx) } } }
         item { GunlukKartlar() }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
         if (vm.son.isNotEmpty()) {

@@ -1,12 +1,14 @@
 name: Build APK
+# Sürüm 44'ün küçük güncellemesi. Yalnız "yayin" dalında yayınlanır; başka dalda yalnız derlenip denenir.
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: ['**']
 permissions:
   contents: write
+concurrency:
+  group: ${{ github.ref }}
 jobs:
-  build:
+  derle:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,9 +17,52 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
       - run: gradle assembleDebug --no-daemon
-      - name: Sürüm yayınla
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: mkdir cikti && cp app/build/outputs/apk/debug/app-debug.apk cikti/av-mizgin.apk && ls -l cikti
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: cikti, retention-days: 3 }
+
+  ekran:
+    needs: derle
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 28, target: default }
+          - { api: 30, target: google_apis }
+          - { api: 31, target: google_apis }
+          - { api: 33, target: google_apis }
+          - { api: 36, target: google_apis }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: cikti }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download v44 -p av-mizgin.apk -O v44.apk
+      - name: KVM
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk av-mizgin.apk
-          gh release create "v${{ github.run_number }}" av-mizgin.apk --title "v${{ github.run_number }}" --notes "Otomatik sürüm"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: python3 -u tools/test/ozel.py v44.apk cikti/av-mizgin.apk com.umutyasa.avmizgin
+
+  yayin:
+    needs: [derle, ekran]
+    if: github.ref == 'refs/heads/yayin'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: cikti }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v${{ github.run_number }}" cikti/av-mizgin.apk --latest --target "$GITHUB_SHA" --title "v${{ github.run_number }}" --notes "Otomatik sürüm"

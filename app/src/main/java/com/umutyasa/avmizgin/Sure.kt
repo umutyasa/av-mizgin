@@ -1,5 +1,8 @@
 package com.umutyasa.avmizgin
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -212,7 +215,11 @@ object Hatirlatma {
 
 class BootAlici : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Hatirlatma.yenidenKur(ctx)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        Hatirlatma.yenidenKur(ctx)
+        // Güncellemeden sonra uygulama açılmasa da ileti kurulur.
+        val sonuc = goAsync()
+        CoroutineScope(Dispatchers.Main).launch { try { Ozel.basla(ctx); Ozel.bildir(ctx) } finally { sonuc.finish() } }
     }
 }
 
