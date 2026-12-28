@@ -1,98 +1,31 @@
-name: Build APK
-# Her dalda: hesap testleri, kanun verisi denetimi, derleme ve sanal telefon testleri.
-# main dalı: testler geçerse "Av.Mizgin Deneme" ön sürüm olarak yayınlanır; asıl uygulama bunu görmez.
-# yayin dalı: testler geçerse asıl sürüm yayınlanır ve telefonlarda güncelleme kartı çıkar.
+name: Tanı
 on:
   push:
-    branches: ['**']
-  workflow_dispatch:
+    branches: [kisa-deneme]
 permissions:
-  contents: write
-concurrency:
-  group: ${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/yayin' }}
+  contents: read
+  actions: read
 jobs:
-  derle:
+  tani:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tools/mevzuat_denetle.py && python3 tools/mevzuat_db.py
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.7" }
-      - run: gradle testDenemeDebugUnitTest assembleAsilRelease assembleDenemeRelease assembleDenemeDebug assembleDenemeDebugAndroidTest --no-daemon
-      - name: Dosyaları topla
-        run: |
-          mkdir cikti
-          cp app/build/outputs/apk/asil/release/app-asil-release.apk cikti/av-mizgin.apk
-          cp app/build/outputs/apk/deneme/release/app-deneme-release.apk cikti/av-mizgin-deneme.apk
-          cp app/build/outputs/apk/deneme/debug/app-deneme-debug.apk cikti/test-uygulama.apk
-          cp app/build/outputs/apk/androidTest/deneme/debug/app-deneme-debug-androidTest.apk cikti/test.apk
-          # İmza geçişi yalnız denenir: anahtar burada üretilir, saklanmaz, bu paket yayınlanmaz.
-          export ANAHTAR_PAROLA=$(openssl rand -hex 16)
-          keytool -genkeypair -keystore "$RUNNER_TEMP/gecici.p12" -storetype PKCS12 -storepass "$ANAHTAR_PAROLA" -alias avmizgin -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Gecici"
-          ANAHTAR=$(base64 -w0 "$RUNNER_TEMP/gecici.p12") bash tools/imzala.sh cikti/av-mizgin.apk cikti/imza-denemesi.apk
-          ls -l cikti
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: cikti, retention-days: 14 }
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: test-raporu, path: app/build/reports/tests, retention-days: 7 }
-
-  ekran:
-    needs: derle
-    runs-on: ubuntu-latest
-    timeout-minutes: 70
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { api: 26, target: default, arch: x86 }
-          - { api: 33, target: google_apis, arch: x86_64 }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk, path: cikti }
-      - name: Sürüm 44'ü indir
+      - name: Paketi al
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release download v44 -p av-mizgin.apk -O v44.apk
+        run: gh run download 52321366215 -R ${{ github.repository }} -n apk -D cikti
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
-          arch: ${{ matrix.arch }}
+          api-level: 28
+          target: default
+          arch: x86_64
           profile: pixel_4
           ram-size: 3072M
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash tools/test/hepsi.sh
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "ekranlar-${{ matrix.api }}", path: ekranlar, retention-days: 14 }
-      - name: Görüntüleri günlüğe yaz
-        if: always() && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/yayin'
-        run: pip install -q pillow --break-system-packages && python3 tools/test/gunluge.py
-
-  yayin:
-    needs: [derle, ekran]
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/yayin'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk, path: cikti }
-      - name: Deneme sürümü (ön sürüm)
-        if: github.ref == 'refs/heads/main'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "deneme-${{ github.run_number }}" cikti/av-mizgin-deneme.apk --prerelease --target "$GITHUB_SHA" --title "Deneme ${{ github.run_number }}" --notes-file SURUM_NOTU.md
-      - name: Asıl sürüm
-        # Etiket "v<sayı>" kalmalı ve tek dosya olmalı: telefondaki sürüm 44 etiketi sayı olarak okuyup ilk dosyayı kuruyor.
-        if: github.ref == 'refs/heads/yayin'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "v${{ github.run_number }}" cikti/av-mizgin.apk --latest --target "$GITHUB_SHA" --title "v${{ github.run_number }}" --notes-file SURUM_NOTU.md
+          script: bash tools/test/tani.sh
