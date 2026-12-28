@@ -1012,7 +1012,7 @@ class EkranTesti {
         }
     }
 
-    @Test fun ozel_ileti_bir_kez_bildirilir_okununca_silinir() {
+    @Test fun ozel_ileti_bir_kez_bildirilir_karti_durur() {
         assumeTrue(arg.getString("bildirim") != "kapali")
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         fun bildirim() = nm.activeNotifications.firstOrNull { it.tag == Ozel.ETIKET }?.notification
@@ -1044,9 +1044,9 @@ class EkranTesti {
             ui { vm.ara("örnek başlık") }; SystemClock.sleep(1_500); assertTrue(vm.sonuc.none { it.baslik == "Örnek başlık" }); ui { vm.ara("") }
             ui { Ozel.bildir(ctx) }; SystemClock.sleep(800); assertEquals("ikinci kez bildirildi", null, bildirim())
 
-            // Kart okunduktan sonra bir gün durur, sonra her şey silinir
-            assertTrue(Ozel.bekleyen != null)
-            ui { Ozel.bak(ctx, System.currentTimeMillis() + Ozel.OMUR + 1_000) }
+            // Kart okunduktan sonra da durur ve yeniden açar; silinince geriye bir şey kalmaz
+            bekle("Örnek bildirim"); tikla("Maddeyi aç"); bekle("ÖRN · Madde 1"); geri()
+            ui { Ozel.sil(ctx) }
             r.waitUntil(5_000) { !gorunur("Örnek bildirim") }
             assertTrue(ctx.getSharedPreferences("ozel", Context.MODE_PRIVATE).all.isEmpty())
         } finally { ui { Ozel.sil(ctx) } }

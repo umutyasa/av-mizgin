@@ -39,12 +39,11 @@ import java.util.Locale
 
 /**
  * Tek seferlik özel ileti. Pakette şifreli durur (assets/ozel) ve yalnız parolası verilen telefonda açılır.
- * Kanun verisinden, aramadan, favorilerden ve yedekten ayrıdır; ilk okunuşundan bir gün sonra telefondan silinir.
+ * Kanun verisinden, aramadan, favorilerden ve yedekten ayrıdır. Geçicidir: ileride bu dosya, assets/ozel ve "Ozel." geçen satırlar birlikte kaldırılacak.
  */
 object Ozel {
     const val ANAHTAR = "ozel"
     const val ETIKET = "ozel"
-    const val OMUR = 24 * 60 * 60 * 1000L
     private const val KANAL = "ozel"
     private const val NO = 7002
 
@@ -61,7 +60,7 @@ object Ozel {
         val dip: String = o.getString("dip")
     }
 
-    /** Vakti gelmiş, daha silinmemiş ileti; ana ekranda kartı görünür. */
+    /** Vakti gelmiş ileti; ana ekranda kartı görünür. */
     var bekleyen by mutableStateOf<Icerik?>(null)
         private set
     /** Şu an ekranda okunan ileti. */
@@ -85,14 +84,13 @@ object Ozel {
         ctx.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, vakit, bekleyenNiyet(ctx))
     }
 
-    /** Uygulama açılırken: vakti gelen iletinin kartını gösterir, okunup süresi dolanı siler. Telefon yeniden başladıysa bildirimi yine kurar. */
-    fun bak(ctx: Context, simdi: Long = System.currentTimeMillis()) {
+    /** Uygulama açılırken: vakti gelen iletinin kartını gösterir, okunduktan sonra da kart durur. Telefon yeniden başladıysa bildirimi yine kurar. */
+    fun bak(ctx: Context) {
         val p = pref(ctx)
         val s = p.getString("icerik", null) ?: return
-        val ilk = p.getLong("ilk", 0); val vakit = p.getLong("vakit", 0)
+        val vakit = p.getLong("vakit", 0)
         when {
-            ilk > 0 && simdi - ilk >= OMUR -> sil(ctx)
-            simdi >= vakit -> if (bekleyen == null) bekleyen = Icerik(JSONObject(s))
+            System.currentTimeMillis() >= vakit -> if (bekleyen == null) bekleyen = Icerik(JSONObject(s))
             else -> ctx.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, vakit, bekleyenNiyet(ctx))
         }
     }
