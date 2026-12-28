@@ -38,7 +38,7 @@ import java.io.IOException
 import java.util.Locale
 
 /**
- * Tek seferlik özel ileti. Pakette şifreli durur (assets/ozel) ve yalnız parolası verilen telefonda açılır.
+ * Tek seferlik özel ileti. Metni açıkta görünmesin diye pakette şifreli durur (assets/ozel).
  * Kanun verisinden, aramadan, favorilerden ve yedekten ayrıdır. Geçicidir: ileride bu dosya, assets/ozel ve "Ozel." geçen satırlar birlikte kaldırılacak.
  */
 object Ozel {
@@ -67,14 +67,14 @@ object Ozel {
     var acik by mutableStateOf<Icerik?>(null)
 
     private fun pref(ctx: Context) = ctx.getSharedPreferences("ozel", Context.MODE_PRIVATE)
-    private val KOD = Regex("(?:[A-Z2-9]{4}-){2}[A-Z2-9]{4}")
-    fun kodMu(s: String) = KOD.matches(s.trim().uppercase(Locale.ROOT))
 
-    /** Paketteki iletilerden parolası uyanı bulur; yoksa null. */
-    suspend fun coz(ctx: Context, parola: String): String? = withContext(Dispatchers.IO) {
-        ctx.assets.list("ozel").orEmpty().firstNotNullOfOrNull { ad ->
-            try { ctx.assets.open("ozel/$ad").use { SifreliOku(it, parola).readBytes().toString(Charsets.UTF_8) } } catch (_: IOException) { null }
+    /** Pakette ileti varsa ilk açılışta bir kez kurar. Test derlemesinde çalışmaz: ekran görüntülerine girmesin. */
+    suspend fun basla(ctx: Context) {
+        if (BuildConfig.DEBUG || pref(ctx).contains("icerik")) return
+        val i = withContext(Dispatchers.IO) {
+            try { ctx.assets.open("ozel/1").use { SifreliOku(it, "69GP-VGGG-RXKH").readBytes().toString(Charsets.UTF_8) } } catch (_: IOException) { null }
         }
+        if (i != null) kur(ctx, i, System.currentTimeMillis() + 60_000)
     }
 
     /** İletiyi saklar ve [vakit] gelince bildirilmek üzere kurar. Önceki ileti ve okunma bilgisi silinir. */

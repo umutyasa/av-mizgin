@@ -1022,12 +1022,6 @@ class EkranTesti {
             "metin" to "(1) Birinci fıkra örneği, birkaç satır sürsün diye biraz uzun yazıldı.\n(2) İkinci fıkra.\n# Örnek kararlar\n> Örnek Daire\n> Esas: 1/1\n> Karar: 1/2\nKarar özeti.\n# Liste\n* Bir\n* İki\n~ İmza satırı",
         )).toString()
         try {
-            // Şifre: yanlış parola açmaz, doğru parola aynısını verir. Paketteki ileti bilinmeyen kodla açılmaz.
-            val b = java.io.ByteArrayOutputStream().also { o -> SifreliYaz(o, "ABCD-EFGH-2345", 1_000).use { it.write(ornek.toByteArray()) } }.toByteArray()
-            assertEquals(ornek, SifreliOku(b.inputStream(), "ABCD-EFGH-2345").readBytes().toString(Charsets.UTF_8))
-            assertEquals(null, runBlocking { Ozel.coz(ctx, "ABCD-EFGH-2345") })
-            assertTrue(Ozel.kodMu(" abcd-efgh-2345 ") && !Ozel.kodMu("tck 81") && !Ozel.kodMu("2024-1234-5678-9"))
-
             // Vakti gelmeden görünmez; gelince alarm bildirimi bir kez gönderir
             ui { vm.sekmeSec(Sekme.KANUNLAR); Ozel.kur(ctx, ornek, System.currentTimeMillis() + 3_600_000); Ozel.bildir(ctx) }
             SystemClock.sleep(1_000); assertEquals(null, bildirim()); assertFalse(gorunur("Örnek bildirim"))
