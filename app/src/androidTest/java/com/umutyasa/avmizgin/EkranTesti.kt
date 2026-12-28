@@ -340,6 +340,21 @@ class EkranTesti {
         ui { vm.kararKapat() }
     }
 
+    /** Yedek geri yüklenirken süreler arka planda, duruşmalar ekranda yazılır; biri ötekini silmemeli. */
+    @Test fun hatirlatmalar_ayni_anda_yazilinca_kaybolmaz() {
+        val dosya = Dosya(id = 900_001, muvekkil = "Yarış")
+        val durusma = Durusma(id = 900_001, dosyaId = dosya.id, zaman = ms(40))
+        repeat(30) {
+            listOf(
+                Thread { repeat(10) { i -> Hatirlatma.sureKur(ctx, LocalDate.now().plusDays(60L + i), "Yarış $i") } },
+                Thread { Hatirlatma.esitle(ctx, listOf(durusma), listOf(dosya)) },
+            ).onEach { it.start() }.forEach { it.join() }
+            assertEquals(1, Hatirlatma.liste(ctx).count { it.durusma })
+            assertEquals(10, Hatirlatma.sureler(ctx).count { "Yarış" in it.metin })
+            Hatirlatma.liste(ctx).filter { it.durusma || "Yarış" in it.metin }.forEach { Hatirlatma.iptal(ctx, it) }
+        }
+    }
+
     @Test fun durusma_hatirlatmasi_dosyayi_izler() {
         val id = ornekDosya()
         fun durusmalar() = Hatirlatma.liste(ctx).filter { it.durusma }
