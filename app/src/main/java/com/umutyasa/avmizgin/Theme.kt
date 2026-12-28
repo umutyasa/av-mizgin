@@ -24,7 +24,7 @@ val Altin = Color(0xFFD9AE45)
 internal val Acik = lightColorScheme(
     primary = Lacivert, onPrimary = Color.White,
     primaryContainer = Color(0xFFE2E8F6), onPrimaryContainer = Lacivert,
-    secondary = Color(0xFF85620C), onSecondary = Color.White,
+    secondary = Color(0xFF7D5C0B), onSecondary = Color.White,
     secondaryContainer = Color(0xFFF7E8C0), onSecondaryContainer = Color(0xFF3B2B00),
     tertiary = Color(0xFF8E2C3A), onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF8E1E4), onTertiaryContainer = Color(0xFF3F0A13),
@@ -50,7 +50,7 @@ internal val Koyu = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0B0F18), surfaceContainerLow = Color(0xFF151C2A), surfaceContainer = Color(0xFF182030),
     surfaceContainerHigh = Color(0xFF1F283A), surfaceContainerHighest = Color(0xFF283246),
     outline = Color(0xFF7A8296), outlineVariant = Color(0xFF2C364B),
-    inverseSurface = Color(0xFFE6E8EF), inverseOnSurface = Color(0xFF1B1E26), inversePrimary = Color(0xFF85620C),
+    inverseSurface = Color(0xFFE6E8EF), inverseOnSurface = Color(0xFF1B1E26), inversePrimary = Color(0xFF7D5C0B),
 )
 
 // Satır aralığı yazı boyuna göre: küçük yazılarda satırlar birbirinden kopmaz. Alan etiketi bodyLarge ile bodySmall arasında geçiş yapar, ikisinin birimi aynı kalmalı.
