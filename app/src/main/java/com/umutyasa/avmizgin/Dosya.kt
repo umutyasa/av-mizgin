@@ -385,7 +385,7 @@ private fun DosyaForm(vm: VM, d: Dosya, kapat: () -> Unit, kaydet: (Dosya) -> Un
         kaydet(temel.copy(muvekkil = t[0], karsiTaraf = t[1], mahkeme = t[2], esas = t[3], konu = t[4], ucret = tutarAl(t[UCRET]) ?: 0L, notlar = t[6]))
         vm.taslakYaz(anahtar, null)
     }
-    YaziPenceresi(if (d.id == 0L) "Yeni dosya" else "Dosyayı düzenle", { if (a == ilk) kapat() else soru = true }, "Kaydet", ::bitir, gecerli) {
+    YaziPenceresi(if (d.id == 0L) "Yeni dosya" else "Dosyayı düzenle", { if (a == ilk) kapat() else soru = true }, "Kaydet", { bitir() }, gecerli) {
         if (geriGeldi && a != ilk) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Yarım kalan yazınız geri getirildi.", Modifier.weight(1f), fontSize = 13.sp)
             TextButton({ yaz(ilk) }) { Text("Sil") }
@@ -395,7 +395,7 @@ private fun DosyaForm(vm: VM, d: Dosya, kapat: () -> Unit, kaydet: (Dosya) -> Un
             if (i == UCRET) TutarAlani(ad, a[i], degis) else Alan(ad, a[i], single = i != FORM.lastIndex, degis = degis)
         }
     }
-    if (soru) KaydedilsinMi({ soru = false }, { vm.taslakYaz(anahtar, null); kapat() }, if (gecerli) ::bitir else null)
+    if (soru) KaydedilsinMi({ soru = false }, { vm.taslakYaz(anahtar, null); kapat() }, if (gecerli) ({ bitir() }) else null)
 }
 
 @Composable

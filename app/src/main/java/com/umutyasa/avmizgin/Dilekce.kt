@@ -302,7 +302,7 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
     KlavyeyeUy()
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            UstBar(s.ad, s.dayanak, geri = ::kapat) {
+            UstBar(s.ad, s.dayanak, geri = { kapat() }) {
                 IconButton({ metinKopyala(ctx, metin) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                 IconButton({ metinPaylas(ctx, metin, s.ad) }) { Icon(Icons.Rounded.Share, "Paylaş") }
             }
