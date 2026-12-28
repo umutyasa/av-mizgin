@@ -1,1 +1,4 @@
-- Uygulama Android 16'ya uyumlu hâle geldi, altyapısı yenilendi. Görünüşte büyük bir değişiklik yok; ekranlar telefonun üst ve alt çubuklarına oturuyor.
+- Android 16'ya uygun: ekranlar üst ve alt çubuğun altına düzgün uzanır, klavye açılınca düğmeler görünür kalır.
+- Uygulamanın dayandığı kütüphaneler güncellendi, paket küçüldü.
+- Yedek geri yüklenirken nadiren bir duruşma hatırlatmasının kaybolması düzeltildi.
+- Android 8'de maddeden aramaya dönünce klavyenin kendiliğinden açılması düzeltildi.
