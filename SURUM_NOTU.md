@@ -1,4 +1,7 @@
-- Android 16'ya uygun: ekranlar üst ve alt çubuğun altına düzgün uzanır, klavye açılınca düğmeler görünür kalır.
-- Uygulamanın dayandığı kütüphaneler güncellendi, paket küçüldü.
-- Yedek geri yüklenirken nadiren bir duruşma hatırlatmasının kaybolması düzeltildi.
-- Android 8'de maddeden aramaya dönünce klavyenin kendiliğinden açılması düzeltildi.
+- Arama yenilendi: kanun adı ve numarası tanınır (borçlar kanunu 49), kira artışı ya da hagb gibi terimler doğrudan ilgili maddeyi getirir, son aramalar saklanır.
+- Geri tuşu her yerde bir önceki ekrana döner; ilgili kararlardan maddeye, kaldığınız satıra dönersiniz.
+- İlgili kararlar kanun adını ve maddeyi birebir arar; sonuç azsa daha geniş arama önerir.
+- Bildirime dokununca duruşmanın dosyası ya da hesap ekranı açılır.
+- Ana ekranda dilekçe kısayolu var, güncelleme kartı en üstte, günlük kart küçüldü ve kapatılabilir.
+- Tablette ve yatay telefonda liste ile metin yan yana durur.
+- Renkler, büyük yazı ve ekran okuyucu desteği iyileştirildi.
