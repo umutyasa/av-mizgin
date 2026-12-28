@@ -263,11 +263,11 @@ class EkranTesti {
         ui { vm.maddeAc("VUK", "1") }; bekle("VUK · Madde 1")
         fun git(no: String) {
             r.onNodeWithContentDescription("Maddeye git").performClick()
-            r.onNodeWithText("Madde numarası").performTextInput(no)
+            bekle("Madde numarası"); r.onNodeWithText("Madde numarası").performTextInput(no)
             tikla("Git")
         }
         git("9999"); bekle("Bu kanunda böyle bir madde yok."); cek("05_maddeye_git")
-        tikla("Vazgeç")
+        tikla("Vazgeç"); r.waitUntil(5_000) { !gorunur("Madde numarası") }
         git("mük. 298"); bekle("VUK · Mükerrer 298")
         git("54"); bekle("VUK · Madde 53-55")
     }
