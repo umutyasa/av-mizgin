@@ -1,5 +1,8 @@
 package com.umutyasa.avmizgin
 
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
+import androidx.compose.runtime.CompositionLocalProvider
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
@@ -79,5 +82,8 @@ fun AvTema(tema: Int = 0, content: @Composable () -> Unit) {
         val saydam = android.graphics.Color.TRANSPARENT
         etkinlik?.enableEdgeToEdge(SystemBarStyle.dark(saydam), if (koyu) SystemBarStyle.dark(saydam) else SystemBarStyle.light(saydam, saydam))
     }
-    MaterialTheme(colorScheme = renkler, typography = Yazilar, shapes = Koseler, content = content)
+    // Android 9'da imlecin her yanıp sönüşü ekran okuyucuya "ekran değişti" diye bildiriliyor; orada imleç sabit durur.
+    CompositionLocalProvider(LocalCursorBlinkEnabled provides (Build.VERSION.SDK_INT != 28)) {
+        MaterialTheme(colorScheme = renkler, typography = Yazilar, shapes = Koseler, content = content)
+    }
 }
