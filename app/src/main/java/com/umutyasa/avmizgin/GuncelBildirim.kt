@@ -44,7 +44,9 @@ object GuncelBildirim {
     fun ayarla(ctx: Context, acik: Boolean) { pref(ctx).edit().putBoolean("acik", acik).apply(); kur(ctx) }
 
     /** Günlük bakışı kurar ya da kaldırır. Kuruluysa dokunmaz; telefon yeniden başlayınca kendisi sürer. */
-    fun kur(ctx: Context) {
+    fun kur(ctx: Context) = try { isKur(ctx) } catch (e: RuntimeException) { Hata.yaz(ctx, "Günlük bakış kurulurken", e) } // uygulama bunsuz da açılmalı
+
+    private fun isKur(ctx: Context) {
         val js = ctx.getSystemService(JobScheduler::class.java)
         if (!acik(ctx)) { js.cancel(IS); return }
         if (js.getPendingJob(IS) != null) return
