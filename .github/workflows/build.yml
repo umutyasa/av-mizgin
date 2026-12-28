@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/yayin' }}
@@ -43,7 +44,7 @@ jobs:
   ekran:
     needs: derle
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -59,6 +60,10 @@ jobs:
       - name: Sürüm 44'ü indir
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download v44 -p av-mizgin.apk -O v44.apk
+      - name: Sürüm 111'i al
+        # Yayından değil derleme kaydından: indirme sayısı değişmesin. Kaydın süresi dolunca o deneme atlanır.
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh run download 52403280310 -n apk -D v111 || true
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

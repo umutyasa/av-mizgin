@@ -24,8 +24,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -228,7 +231,9 @@ class BootAlici : BroadcastReceiver() {
         Hatirlatma.yenidenKur(ctx)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) GuncelBildirim.kaldir(ctx)
         GuncelBildirim.kur(ctx)
-        Ozel.bildir(ctx)
+        // Güncellemeden sonra uygulama açılmasa da ileti kurulur.
+        val sonuc = goAsync()
+        CoroutineScope(Dispatchers.Main).launch { try { Ozel.basla(ctx); Ozel.bildir(ctx) } finally { sonuc.finish() } }
     }
 }
 

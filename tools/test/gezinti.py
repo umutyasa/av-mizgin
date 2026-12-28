@@ -256,6 +256,7 @@ def google():
             if l:
                 break
             time.sleep(2)
+        izin_ver(); ileti_ertele()
         return l
 
     l = dene(False)
@@ -279,7 +280,7 @@ def sil():
     kalan = kabuk("find", VERI, "-type", "f", kontrol=False).split()
     if any("mevzuat2" in x or "hatirlatma" in x or "belgeler" in x for x in kalan):
         raise Hata(f"silinmeyen dosya var: {kalan}")
-    ac(); bas("Dosyalar", sn=60); time.sleep(2)
+    izin_ver(); ileti_ertele(); ac(); bas("Dosyalar", sn=60); time.sleep(2)
     if ara("Ayşe"):
         raise Hata("silinen kayıt görünüyor")
 

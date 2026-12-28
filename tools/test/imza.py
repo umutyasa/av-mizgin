@@ -16,6 +16,7 @@ def kur(apk, *ek):
 kok()
 sh("uninstall", PKG, kontrol=False)
 assert "Success" in kur(ESKI)
+izin_ver(); ileti_ertele()
 ac(); bekle("Kanunlar", sn=90); ev(); kapat()
 sahip = kabuk("stat", "-c", "%U:%G", VERI).strip()
 kabuk(f"echo duruyor > {VERI}/files/isaret.txt && chown {sahip} {VERI}/files/isaret.txt")

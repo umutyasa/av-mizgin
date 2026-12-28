@@ -33,6 +33,24 @@ def ac():
     return kabuk("am", "start", "-W", "-n", f"{PKG}/com.umutyasa.avmizgin.MainActivity")
 
 
+def izin_ver():
+    """Bildirim izni sorusu ekranı kapatmasın."""
+    if API >= 33:
+        kabuk("pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
+
+
+def ileti_ertele():
+    """Tek seferlik iletiyi bir yıl sonraya kurar: penceresi başka denetimlerin önüne çıkmasın, görüntüye girmesin. ozel.py onu ayrıca dener."""
+    sahip = kabuk("stat", "-c", "%U:%G", VERI).strip()
+    vakit = int(time.time() * 1000) + 365 * 86_400_000
+    with tempfile.NamedTemporaryFile("w", suffix=".xml") as f:
+        f.write(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><string name=\"icerik\">{{}}</string><long name=\"vakit\" value=\"{vakit}\" /></map>\n"); f.flush()
+        os.chmod(f.name, 0o644)
+        kabuk("mkdir", "-p", f"{VERI}/shared_prefs"); sh("push", f.name, f"{VERI}/shared_prefs/ozel.xml")
+    kabuk("chown", "-R", sahip, f"{VERI}/shared_prefs"); kabuk("chmod", "660", f"{VERI}/shared_prefs/ozel.xml"); kabuk("chmod", "771", f"{VERI}/shared_prefs")
+    kabuk("restorecon", "-R", VERI, kontrol=False)
+
+
 def kapat():
     kabuk("am", "force-stop", PKG)
 

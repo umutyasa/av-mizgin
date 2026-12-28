@@ -94,6 +94,9 @@ private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) = BoxWithConstrain
     if (vm.ayarGoster) AyarEkrani(vm)
     Ozel.acik?.let { OzelEkran(vm, it) }
     vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
+    // Pencere ayrı katmandır: uygulama kilitliyken kilit ekranının üstüne çıkmasın.
+    val ozel = Ozel.bekleyen
+    if (Ozel.pencere && ozel != null && !vm.kilitli) { val ctx = LocalContext.current; OzelPencere(ozel) { Ozel.ac(ctx) } }
 }
 
 @Composable

@@ -169,6 +169,8 @@ class EkranTesti {
         ekran("18_dosya_formu") { geri(); r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick(); bekle("Dosyayı düzenle") }
         ekran("19_favoriler") { tikla("Vazgeç"); ui { vm.sekme = 3 }; bekle("Favoriler") }
         ekran("20_ayarlar") { ui { vm.sekme = 0; vm.ayarGoster = true }; bekle("Yedekleme") }
+        ekran("21_ozel_pencere") { ui { vm.ayarGoster = false; Ozel.kur(ctx, ornek, 0); Ozel.bak(ctx) }; bekle("Sonra") }
+        ui { Ozel.sil(ctx) }
         erisimEksik.forEach { println("ERISIM $it") }
         assertEquals("", (hatalar + erisimEksik).joinToString("\n"))
     }
@@ -1012,15 +1014,16 @@ class EkranTesti {
         }
     }
 
+    private val ornek = org.json.JSONObject(mapOf(
+        "bildirimBaslik" to "Örnek bildirim", "bildirimMetin" to "Örnek m. 1 – Örnek başlık", "kanun" to "Örnek Kanun", "kisa" to "ÖRN", "ust" to "Örnek bölüm",
+        "no" to "1", "baslik" to "Örnek başlık", "dip" to "Örnek dipnot.",
+        "metin" to "(1) Birinci fıkra örneği, birkaç satır sürsün diye biraz uzun yazıldı.\n(2) İkinci fıkra.\n# Örnek kararlar\n> Örnek Daire\n> Esas: 1/1\n> Karar: 1/2\nKarar özeti.\n# Liste\n* Bir\n* İki\n~ İmza satırı",
+    )).toString()
+
     @Test fun ozel_ileti_bir_kez_bildirilir_karti_durur() {
         assumeTrue(arg.getString("bildirim") != "kapali")
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         fun bildirim() = nm.activeNotifications.firstOrNull { it.tag == Ozel.ETIKET }?.notification
-        val ornek = org.json.JSONObject(mapOf(
-            "bildirimBaslik" to "Örnek bildirim", "bildirimMetin" to "Örnek m. 1 – Örnek başlık", "kanun" to "Örnek Kanun", "kisa" to "ÖRN", "ust" to "Örnek bölüm",
-            "no" to "1", "baslik" to "Örnek başlık", "dip" to "Örnek dipnot.",
-            "metin" to "(1) Birinci fıkra örneği, birkaç satır sürsün diye biraz uzun yazıldı.\n(2) İkinci fıkra.\n# Örnek kararlar\n> Örnek Daire\n> Esas: 1/1\n> Karar: 1/2\nKarar özeti.\n# Liste\n* Bir\n* İki\n~ İmza satırı",
-        )).toString()
         try {
             // Vakti gelmeden görünmez; gelince alarm bildirimi bir kez gönderir
             ui { vm.sekmeSec(Sekme.KANUNLAR); Ozel.kur(ctx, ornek, System.currentTimeMillis() + 3_600_000); Ozel.bildir(ctx) }
@@ -1028,7 +1031,10 @@ class EkranTesti {
             ui { Ozel.kur(ctx, ornek, System.currentTimeMillis() + 5_000) }
             r.waitUntil(180_000) { bildirim() != null }
             assertEquals("Örnek bildirim|Örnek m. 1 – Örnek başlık", bildirim()!!.extras.run { "${getCharSequence("android.title")}|${getCharSequence("android.text")}" })
-            bekle("Örnek bildirim"); cek("43_ozel_kart")
+            // Madde açılana kadar her girişte ortada pencere çıkar; "Sonra" yalnız o girişi geçer, kart durur
+            bekle("Sonra"); cek("43_ozel_pencere"); tikla("Sonra"); r.waitUntil(5_000) { !gorunur("Sonra") }
+            bekle("Maddeyi aç"); cek("43_ozel_kart")
+            ui { Ozel.bildir(ctx) }; bekle("Sonra")
 
             // Bildirime dokununca madde düzeninde açılır; aramada ve son bakılanlarda yer almaz
             bildirim()!!.contentIntent.send()
@@ -1036,7 +1042,7 @@ class EkranTesti {
             r.onNodeWithText("Örnek dipnot.").performScrollTo(); SystemClock.sleep(400); cek("44_ozel_alt")
             geri(); r.waitUntil(5_000) { !gorunur("ÖRN · Madde 1") }
             ui { vm.ara("örnek başlık") }; SystemClock.sleep(1_500); assertTrue(vm.sonuc.none { it.baslik == "Örnek başlık" }); ui { vm.ara("") }
-            ui { Ozel.bildir(ctx) }; SystemClock.sleep(800); assertEquals("ikinci kez bildirildi", null, bildirim())
+            ui { Ozel.bildir(ctx) }; SystemClock.sleep(800); assertEquals("ikinci kez bildirildi", null, bildirim()); assertFalse("okununca pencere yine çıktı", gorunur("Sonra"))
 
             // Kart okunduktan sonra da durur ve yeniden açar; silinince geriye bir şey kalmaz
             bekle("Örnek bildirim"); tikla("Maddeyi aç"); bekle("ÖRN · Madde 1"); geri()

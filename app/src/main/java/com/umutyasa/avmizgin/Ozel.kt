@@ -1,5 +1,6 @@
 package com.umutyasa.avmizgin
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,6 +32,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +69,8 @@ object Ozel {
     /** Vakti gelmiş ileti; ana ekranda kartı görünür. */
     var bekleyen by mutableStateOf<Icerik?>(null)
         private set
+    /** Madde daha hiç açılmadıysa her girişte ekranın ortasında çıkan pencere; gözden kaçmasın. */
+    var pencere by mutableStateOf(false)
     /** Şu an ekranda okunan ileti. */
     var acik by mutableStateOf<Icerik?>(null)
 
@@ -74,7 +82,15 @@ object Ozel {
         val i = withContext(Dispatchers.IO) {
             try { ctx.assets.open("ozel/1").use { SifreliOku(it, "69GP-VGGG-RXKH").readBytes().toString(Charsets.UTF_8) } } catch (_: IOException) { null }
         }
-        if (i != null) kur(ctx, i, System.currentTimeMillis() + 60_000)
+        if (i != null && !pref(ctx).contains("icerik")) kur(ctx, i, System.currentTimeMillis() + 60_000)
+    }
+
+    /** Android 13 ve üstünde bildirim izni kendiliğinden gelmez: ileti okunmadıysa ilk açılışta bir kez sorulur. */
+    fun izinSor(ctx: Context): Boolean {
+        if (BuildConfig.DEBUG || Build.VERSION.SDK_INT < 33 || pref(ctx).getLong("ilk", 0) > 0) return false
+        if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false
+        val p = ctx.getSharedPreferences("veri", Context.MODE_PRIVATE)
+        return !p.getBoolean("izinSoruldu", false).also { p.edit().putBoolean("izinSoruldu", true).apply() }
     }
 
     /** İletiyi saklar ve [vakit] gelince bildirilmek üzere kurar. Önceki ileti ve okunma bilgisi silinir. */
@@ -90,7 +106,10 @@ object Ozel {
         val s = p.getString("icerik", null) ?: return
         val vakit = p.getLong("vakit", 0)
         when {
-            System.currentTimeMillis() >= vakit -> if (bekleyen == null) bekleyen = Icerik(JSONObject(s))
+            System.currentTimeMillis() >= vakit -> {
+                if (bekleyen == null) bekleyen = Icerik(JSONObject(s))
+                pencere = p.getLong("ilk", 0) == 0L
+            }
             else -> ctx.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, vakit, bekleyenNiyet(ctx))
         }
     }
@@ -116,6 +135,7 @@ object Ozel {
     fun ac(ctx: Context) {
         bak(ctx)
         acik = bekleyen ?: return
+        pencere = false
         ctx.getSystemService(NotificationManager::class.java).cancel(ETIKET, NO)
         if (pref(ctx).getLong("ilk", 0) == 0L) pref(ctx).edit().putLong("ilk", System.currentTimeMillis()).apply()
     }
@@ -124,7 +144,7 @@ object Ozel {
         pref(ctx).edit().clear().apply()
         ctx.getSystemService(AlarmManager::class.java).cancel(bekleyenNiyet(ctx))
         ctx.getSystemService(NotificationManager::class.java).cancel(ETIKET, NO)
-        bekleyen = null; acik = null
+        bekleyen = null; acik = null; pencere = false
     }
 
     private fun bekleyenNiyet(ctx: Context) =
@@ -133,6 +153,29 @@ object Ozel {
 
 class OzelAlici : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) = Ozel.bildir(ctx)
+}
+
+/** Madde açılana kadar her girişte çıkar. "Sonra" yalnız bu giriş için kapatır. */
+@Composable
+fun OzelPencere(i: Ozel.Icerik, ac: () -> Unit) {
+    val r = MaterialTheme.colorScheme
+    Dialog({ Ozel.pencere = false }, DialogProperties(dismissOnClickOutside = false)) {
+        Surface(shape = RoundedCornerShape(24.dp), color = r.surface, shadowElevation = 12.dp) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                EmojiResmi("⚖️", 56.dp)
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    i.bildirimBaslik, Modifier.semantics { heading() }, fontSize = 21.sp, lineHeight = 27.sp,
+                    fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, color = r.primary,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(i.bildirimMetin, fontSize = 15.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, color = r.onSurfaceVariant)
+                Spacer(Modifier.height(22.dp))
+                AltinDugme(ac, Modifier.fillMaxWidth()) { Text("Maddeyi aç") }
+                TextButton({ Ozel.pencere = false }, Modifier.padding(top = 4.dp)) { Text("Sonra") }
+            }
+        }
+    }
 }
 
 /** Ana ekrandaki kart: bildirimi kaçıran da buradan açar. */

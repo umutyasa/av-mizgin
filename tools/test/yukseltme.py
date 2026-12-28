@@ -3,7 +3,7 @@
 kullanım: yukseltme.py <v44.apk> <asil.apk>   (açık bir sanal telefon gerekir)"""
 import hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time
 
-from telefon import API, PKG, VERI, ac, acilis_suresi, cokme, hazirlik_suresi, kok, sh
+from telefon import API, PKG, VERI, ac, acilis_suresi, cokme, hazirlik_suresi, ileti_ertele, izin_ver, kok, sh
 
 DB = "mevzuat2.db"
 TABLOLAR = ["dosya", "durusma", "tahsilat", "masraf", "belge", "madde_not", "favori", "karar_kayit"]
@@ -93,9 +93,10 @@ if not sh("shell", "pidof", PKG, kontrol=False).strip():
 eski_sure = acilis_suresi()
 sh("shell", "am", "force-stop", PKG)
 
+ileti_ertele()
 surum = re.search(r"versionCode='(\d+)'", subprocess.run([sorted(__import__("glob").glob(os.environ["ANDROID_HOME"] + "/build-tools/*/aapt2"))[-1], "dump", "badging", sys.argv[2]], capture_output=True, text=True).stdout).group(1)
 print("yeni sürüm:", surum, sh("install", "-r", sys.argv[2]).strip())
-ac(); yeni_ilk = bekle_yuklensin(surum); time.sleep(3)
+izin_ver(); ac(); yeni_ilk = bekle_yuklensin(surum); time.sleep(3)
 kurulu = sh("shell", "cat", f"{VERI}/shared_prefs/hatirlatma.xml", kontrol=False)
 alarm = sh("shell", "dumpsys", "alarm")
 sh("shell", "am", "force-stop", PKG)
@@ -165,8 +166,6 @@ print(f"Kanunların hazır olması: sürüm 44 {eski_ilk:.1f} sn, yeni sürüm {
 print(f"Açılış: sürüm 44 {eski_sure} ms, yeni sürüm {acilis_suresi()} ms. Paket: {os.path.getsize(sys.argv[1]) / 1e6:.1f} MB, {os.path.getsize(sys.argv[2]) / 1e6:.1f} MB")
 
 # Telefon yeniden başladı, uygulama hiç açılmadı: hatırlatma yine de gelmeli.
-if API >= 33:
-    sh("shell", "pm", "grant", PKG, "android.permission.POST_NOTIFICATIONS")
 sh("shell", "am", "force-stop", PKG)
 hatirlatma_yaz((int(sh("shell", "date", "+%s")) * 1000 + 75_000, 101, "Yarın son gün: Hatırlatma denemesi"))
 sh("shell", "am", "broadcast", "-a", "android.intent.action.BOOT_COMPLETED", "-f", "32", "-n", f"{PKG}/com.umutyasa.avmizgin.BootAlici")

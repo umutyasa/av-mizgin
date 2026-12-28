@@ -1,10 +1,8 @@
-- Küçük iyileştirmeler.
-- Yeni sürüm çıkınca telefona bildirim gelir: uygulama kapalıyken günde bir kez bakar, dokununca güncelleme kartı açılır. Ayarlar’dan kapatılabilir.
-- Cümleyle arama güçlendi: "patronum maaşımı ödemiyor", "ev sahibi depozitoyu vermiyor" gibi gündelik sorular ilgili maddeye götürür. İnternetsiz çalışır.
-- Arama yenilendi: kanun adı ve numarası tanınır (borçlar kanunu 49), kira artışı ya da hagb gibi terimler doğrudan ilgili maddeyi getirir, son aramalar saklanır.
-- Geri tuşu her yerde bir önceki ekrana döner; ilgili kararlardan maddeye, kaldığınız satıra dönersiniz.
-- İlgili kararlar kanun adını ve maddeyi birebir arar; sonuç azsa daha geniş arama önerir.
-- Bildirime dokununca duruşmanın dosyası ya da hesap ekranı açılır.
-- Ana ekranda dilekçe kısayolu var, güncelleme kartı en üstte, günlük kart küçüldü ve kapatılabilir.
-- Tablette ve yatay telefonda liste ile metin yan yana durur.
-- Renkler, büyük yazı ve ekran okuyucu desteği iyileştirildi.
+- Yeni görünüm ve yeni uygulama simgesi; koyu tema ve büyük yazı daha okunaklı.
+- Arama yenilendi: "patronum maaşımı ödemiyor" gibi cümleler ve kira artışı gibi terimler ilgili maddeyi getirir. İnternetsiz çalışır.
+- Kanun metinleri resmî PDF'lerden baştan alındı, madde ekranı yenilendi.
+- Süre ve faiz hesabı düzeltildi. Önemli süreleri yine ayrıca doğrulayın.
+- Parolalı tam yedek ve uygulama kilidi eklendi.
+- Yarım kalan dilekçe saklanır, uygulama kaldığınız yerden açılır.
+- İlgili kararlar kanun adını ve maddeyi birebir arar.
+- Yeni sürüm çıkınca telefona bildirim gelir, Ayarlar'dan kapatılabilir.

@@ -1,11 +1,13 @@
 package com.umutyasa.avmizgin
 
+import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,12 +16,14 @@ class MainActivity : ComponentActivity() {
     private val vm: VM by viewModels()
     // Kamera, dosya seçici, paylaşma gibi bir ekranı uygulama kendisi açtıysa kilit hemen sorulmaz.
     private var disaCikti = false
+    private val bildirimIzni = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vm.bildirimSoruldu(true) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         disaCikti = savedInstanceState?.getBoolean("disaCikti") ?: false
         if (savedInstanceState == null) bildirimden(intent)
         setContent { AvTema(vm.tema) { Uygulama(vm) } }
+        if (savedInstanceState == null && !vm.kilitli && Ozel.izinSor(this)) bildirimIzni.launch(Manifest.permission.POST_NOTIFICATIONS)
         // Android 8 odağı kalkan kutunun yerine ilk kutuya odak verir: maddeden aramaya dönünce klavye kendiliğinden açılırdı.
         if (Build.VERSION.SDK_INT < 28) findViewById<android.view.ViewGroup>(android.R.id.content).apply {
             isFocusableInTouchMode = true
