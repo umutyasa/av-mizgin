@@ -662,7 +662,8 @@ class EkranTesti {
         // Kaydetmeden çıkınca eski hâli kalır.
         r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick()
         r.onNodeWithText("Mahkeme").performTextInput("yanlış")
-        r.onAllNodesWithText("Vazgeç").onLast().performClick(); tikla("Kaydetme")
+        SystemClock.sleep(1_000) // klavye açılırken pencere yer değiştiriyor
+        r.onAllNodesWithText("Vazgeç").onLast().performClick(); bekle("Yazdıklarınız kaydedilsin mi?"); tikla("Kaydetme")
         r.waitUntil(5_000) { !gorunur("Dosyayı düzenle") }
         assertEquals("", runBlocking { dd.dosyaListe() }.single().mahkeme)
         // Telefon kapanmış gibi: diskte duran taslakla form dolu açılır.
