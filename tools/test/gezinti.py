@@ -50,6 +50,9 @@ def ekranlar():
     if klavye_acik():
         raise Hata("madde açıldı, klavye üstünde kaldı")
     geri()
+    time.sleep(2)
+    if klavye_acik():
+        raise Hata("maddeden aramaya dönünce klavye kendiliğinden açıldı")
     bas("Hesap"); bekle("Süre Hesaplama"); bas("Faiz hesabı"); bekle("Basit faiz")
     bas("İçtihat"); bekle("Künye", "künye")
     bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("KALAN BAKİYE")

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -554,6 +555,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         disaCikti = savedInstanceState?.getBoolean("disaCikti") ?: false
         setContent { AvTema(vm.tema) { Uygulama(vm) } }
+        // Android 8 odağı kalkan kutunun yerine ilk kutuya odak verir: maddeden aramaya dönünce klavye kendiliğinden açılırdı.
+        if (Build.VERSION.SDK_INT < 28) findViewById<android.view.ViewGroup>(android.R.id.content).apply {
+            isFocusableInTouchMode = true
+            descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
+        }
     }
 
     override fun onStart() {
