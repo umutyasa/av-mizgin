@@ -250,8 +250,13 @@ def google():
             raise Hata("yedek alınmadı: " + o[-600:])
         sh("uninstall", PKG); sh("install", APK)
         kabuk("bmgr", "restore", "1", PKG, kontrol=False)
-        l = kabuk("find", VERI, "-type", "f", kontrol=False)
-        return [x for x in l.split() if "/cache/" not in x and "/code_cache/" not in x]
+        # Komut dönse de dosyalar yavaş telefonda biraz sonra yerleşebiliyor.
+        for _ in range(10 if sifreli else 1):
+            l = [x for x in kabuk("find", VERI, "-type", "f", kontrol=False).split() if "/cache/" not in x and "/code_cache/" not in x]
+            if l:
+                break
+            time.sleep(2)
+        return l
 
     l = dene(False)
     if any("oto_yedek" in x or "databases" in x for x in l):
