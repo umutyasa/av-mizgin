@@ -663,6 +663,7 @@ class EkranTesti {
         r.onAllNodesWithText("Vazgeç").onLast().performClick()
         bekle("Zorunlu alan boş"); tikla("Yazmaya dön")
         r.onNodeWithText("Müvekkil *").performTextInput("Zeynep Kaya")
+        r.onNodeWithText("Not").performScrollTo().performClick(); SystemClock.sleep(1_500); cek("62_form_klavye")
         yenidenKur(); bekle("Zeynep Kaya")
         // İlk geri tuşu klavyeyi kapatabilir.
         repeat(3) { if (!gorunur("Yazdıklarınız kaydedilsin mi?")) { geriTusu(); SystemClock.sleep(700) } }
