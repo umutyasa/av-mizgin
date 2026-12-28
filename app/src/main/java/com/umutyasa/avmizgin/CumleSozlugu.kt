@@ -29,7 +29,7 @@ apartman: apartman site bina kat
 yonetici: yonetici
 komsu: komsu
 gurultu: gurultu ses
-artis: artis zam artir- art- arttir- yukselt- fazlalas-
+artis: artis zam artir- art- arttir- yukselt- yuksel- fazlalas-
 isveren: isveren patron
 isci: isci calisan personel eleman garson usta
 is: is
@@ -79,6 +79,16 @@ mirasci: mirasci
 miras: miras terike tereke veraset
 reddet: reddet- ret red reddi reddini
 vasiyet: vasiyet vasiyetname
+olu: olu
+sun: sun- ibraz
+devir: devir devr devri
+kayit: kayit kayd
+kampanya: kampanya
+kombi: kombi musluk tesisat
+terk: terk
+yasak: yasak yasag
+vekalet: vekalet vekaletname
+anahtar: anahtar
 olum: olum vefat merhum olen olenin olunce olurse oldugunde
 baba: baba
 anne: anne ana
@@ -292,8 +302,13 @@ yeni: yeni
 /** Birlikte anlam kazanan sözler; kelimelerden önce bakılır. Sol yan düzenli ifadedir. */
 internal const val KALIPLAR = """
 geri cek[a-z]* => vazgec
+kat(?:ina|i) (?:cikar|cik|art)[a-z]* => artis
+(?:uzerin|ustun|ustum|uzerim)e (?:yap|gecir|al|kaydet|kaydett)[a-z]*|devret[a-z]*|devredi[a-z]* => devir
+buna(?:di|mis|ma|yan)[a-z]*|alzheimer[a-z]*|demans[a-z]* => akil
+(?:ay|yil|gun) yat(?:ti|mis|ip)[a-z]*|(?:hapis|iceride|cezaevinde) yat[a-z]* => tutukla
+buzdolab[a-z]*|camasir makine[a-z]*|televizyon[a-z]*|koltuk[a-z]*|mobilya[a-z]*|ev esya[a-z]* => urun ev
 haberi(?:m|miz)? olma[a-z]*|haber vermeden|izni(?:m|miz)? olma[a-z]*|rizasi olma[a-z]* => habersiz
-olunceye kadar bak[a-z]*|baki?mi? karsilig[a-z]*|bana baka[a-z]* => bakim
+olunceye kadar bak[a-z]*|baki?m[ai]? karsilig[a-z]*|bana baka[a-z]* => bakim
 haksiz sart[a-z]*|tek tarafli (?:madde|sart|hukum)[a-z]* => haksizsart sozlesme
 yurutme(?:yi|nin)? durdur[a-z]* => yurutmedurdurma
 el ?ko[yn][a-z]* => elkoyma
@@ -317,7 +332,7 @@ kaldirim[a-z]*|cukur[a-z]* => cukur
 ikinci el[a-z]*|(?<![0-9])2 el[a-z]* => ikinciel
 ev sahib[a-z]*|mal sahib[a-z]*|kiraya veren[a-z]*|mulk sahib[a-z]* => kiralayan
 kira (?:sozlesme|kontrat)[a-z]* => kira sozlesme
-is(?:ten|imden|inden|imizden|yerinden) (?:cikar|at|kov|uzaklas)[a-z]* => isten_cikarma fesih isci
+is(?:ten|imden|inden|imizden|yerinden) (?:mi )?(?:cikar|at|kov|uzaklas)[a-z]* => isten_cikarma fesih isci
 is(?:ten|imden|inden) (?:ayril|cik)[a-z]* => istifa isci
 is soz[a-z]* => is sozlesme
 is kaza[a-z]* => is kaza iskazasi
@@ -370,7 +385,9 @@ kat (?:malik|sahip)[a-z]* => katmaliki
 apartman yonetici[a-z]*|site yonetici[a-z]* => apartman yonetici
 geri (?:ver|al|iste|gonder|gel)[a-z]* => iade
 sahip cik[a-z]* => -
-ses kayd[a-z]* => seskaydi
+ses kay[id][a-z]* => seskaydi
+yurt ?dis[a-z]* => yurtdisi
+istirahat[a-z]* => rapor
 internet site[a-z]* => internet
 """
 
@@ -386,7 +403,7 @@ internal val IMA: Map<String, List<String>> = mapOf(
     "internet" to listOf("urun"), "garanti" to listOf("urun"), "kargo" to listOf("urun"), "servis" to listOf("tamir", "urun"), "ikinciel" to listOf("arac"), "hakem" to listOf("tuketici"),
     "kusur" to listOf("ayip"), "hata" to listOf("ayip"), "zamanasimi" to listOf("sure"), "baba" to listOf("olum"), "trafik" to listOf("arac"), "arac" to listOf("trafik"), "gozalti" to listOf("tutukla"),
     "hisse" to listOf("mal"), "limited" to listOf("hisse"), "anonim" to listOf("hisse"), "yarala" to listOf("suc"), "sahte" to listOf("suc"), "senet" to listOf("borc"), "cek" to listOf("senet"),
-    "istifa" to listOf("is", "isci"), "habersiz" to listOf("izinsiz"), "izinsiz" to listOf("habersiz"),
+    "istifa" to listOf("is", "isci"), "devir" to listOf("satis"), "habersiz" to listOf("izinsiz"), "izinsiz" to listOf("habersiz"),
 )
 
 /** Kavramların kanun metnindeki karşılığı: gündelik söz metinde geçmese de madde bulunur. */
@@ -721,7 +738,7 @@ asansör yaptırma apartman, apartmana ek yenilik mantolama = KMK 42, KMK 43
 ortak alan reklam panosu kira, baz istasyonu apartman = KMK 45, KMK 44
 kat mülkiyetine geçiş, iskan kat irtifakı = KMK 12, KMK 14
 apartman toplantı çağrı kaç gün, toplantı yeter sayı = KMK 29, KMK 30
-toplantıda vekil oy, kaç oy hakkı = KMK 31
+toplantıda vekil oy = KMK 31
 kapıyı balkonu kapatma, balkon camla kapatma, dış cephe değiştirme klima = KMK 19
 apartman yöneticisi aidatları zimmet, yönetici para yedi = KMK 38, TCK 155
 apartmandan zorla çıkarma çekilmez komşu, sürekli sorun çıkaran kat maliki = KMK 25
@@ -1156,4 +1173,55 @@ kandırarak evlenme, evlenirken hastalık gizleme = TMK 149, TMK 150
 takı erkek kadın, altınlarımı geri istiyorum, bozdurulan altın = TMK 220, TMK 226
 boşanma araba kime, boşanma banka para, emekli ikramiyesi boşanma = TMK 219, TMK 228, TMK 236
 boşanma aile konutu kim oturur, boşanma ev tahsis = TMK 254, TMK 169, TMK 197
+kamu davasının ertelenmesi, kdae karar itiraz, dava açılmasını erteleme beş yıl = CMK 171, CMK 173
+işçi alacağı faiz, ücret faiz, kıdem faiz = ISK 34, ISK 120
+devlet malına zarar, kamu malına zarar = TCK 152
+kaza yeri terk, kazadan sonra kaçma = TCK 98
+bağkur borcu ödememe, sgk borç taksit, prim borcu ödeyememe = SGK 88, SGK 89
+aleyhe bozma, aleyhe bozma yasağı = CMK 283, CMK 307, IYUK 49
+ceza mahsup, tutuklu kalınan gün cezadan düşer = TCK 63, TCK 16
+dna testi mahkeme = HMK 292, CMK 75, CMK 78, TMK 284
+kar payı, kar payı nasıl alınır = TTK 507, TTK 508, TTK 608, TTK 509
+yurt dışı çıkış yasağı, yurt dışı yasak kaldırma = CMK 109, CMK 110, CMK 111
+ceza dava açma, savcılığa şikayet = CMK 158, CMK 170, CMK 175
+kiracı anahtar teslim, ev sahibi anahtar almıyor, ev sahibi parayı almıyor = TBK 334, TBK 106, TBK 107
+vekaletname iptal, vekaletname çıkarma, avukata vekalet = TBK 512, TBK 504, HMK 76, HMK 81
+tapu satıcı vazgeçti, ev satıcısı vazgeçti = TBK 237, TBK 177, TBK 178, TBK 29
+kira sözleşme uzatma, kira sözleşme kaç yıl uzar = TBK 347, TBK 344
+kira yükseltme, kira yükseldi, bölgede kira yükseldi, kira düşük kaldı, emsal kira = TBK 344, TBK 345
+kiracı apartman şikayet, apartman kiracıdan şikayetçi = TBK 316, KMK 18, KMK 24
+ev sahibi evde değişiklik, ev sahibi tadilat yapma kiracı izin = TBK 320
+kombi tamir, musluk tamir, küçük tamir kiracı, tesisat gider tıkandı, su borusu patladı kiralık = TBK 301, TBK 317, TBK 305, TBK 306
+kiracı senet verme, kira senet imzalama = TBK 342, TBK 346
+ev sahibi hangi masraf, kiralık ev masraf kim öder, kiracı ev sahibi masraf = TBK 303, TBK 302, TBK 341, TBK 317
+ev sahibi su kesti, ev sahibi elektrik kesti kiracı = TBK 301, TCK 113, TBK 309
+rapor alan işçi ücret, hasta işçi ücret kesme, rapor gün ücret = SGK 18, ISK 48
+haftada altı gün çalışma, haftada kaç gün çalışma = ISK 46, ISK 63
+yıllık izin ihbar süre düşme, ihbar süresinde yıllık izin kullandırma = ISK 59
+iş mahkeme hangi dava, iş mahkemesi görevli = IMK 5, IMK 6
+derdestlik, aynı dava iki kere açma = HMK 114
+tefrik, davaların ayrılması = HMK 167
+terditli dava, kademeli dava = HMK 111
+aynı ürün ayıp, ürün tekrar bozuldu = TUKETICI 11, TUKETICI 56, TUKETICI 8
+mirasçı anlaşamıyor mal kim bakacak = TMK 640
+mirasçı yok mal kime kalır, kimsesiz kişinin malı = TMK 501
+veri izinsiz başvuru, verilerim nereye şikayet = KVKK 13, KVKK 14, KVKK 11
+yabancı dil belge çeviri = HMK 223
+hediye çeki, kampanya hediye verilmedi = TUKETICI 53
+elektrik su aboneliği iptal, abonelik ölen kişi = TUKETICI 52
+nafaka öder kadın, erkek nafaka alır = TMK 175
+borcu ödemezsem hapse girer miyim, borçtan hapis = ANAYASA 38, IIK 340, IIK 76
+evlilik vaadiyle kandırma, evlenme vaadiyle para alma = TCK 157, TCK 158
+memur dilekçe almıyor, memur görevini yapmayan, memur işimi yapmıyor = TCK 257, TCK 121
+ortak hesap vermiyor şirket, ortak parayı kendine alıyor şirket = TTK 437, TTK 614
+ev ortak kardeş satmak istemiyor, tapu yarısı kardeş satış, tapuda ortak satmıyor = TMK 698, TMK 699, TMK 642
+anne akıl hastası, baba akıl hastası, yaşlı anne işleri yürütme, yakınım kendi işini göremiyor = TMK 405, TMK 408, TMK 426
+borçlu evi devir, borçlu mal devir, borçlu evi eşine devir, borçlu evi kardeşine devir = IIK 277, IIK 280, IIK 278
+baba evi devir kardeş, baba tapu devir, anne evi kardeşe devir = TBK 19, TMK 565, TMK 560
+icra eşya alma, icra ev eşya, haciz ev eşya = IIK 82
+tapu devir sahte vekalet = TMK 1025, TMK 1024
+işyeri devir işçi = ISK 6, TBK 428
+alacak devir = TBK 183, TBK 184
+kira sözleşme devir, kira devir = TBK 323
+tenkis süre, tenkis zamanaşımı = TMK 571, TMK 560
 """

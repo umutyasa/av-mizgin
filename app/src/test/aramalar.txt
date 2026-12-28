@@ -144,7 +144,7 @@ işyerinde kreş|ISK 88
 sigortalı işe giriş bildirgesi|SGK 8
 hisse devri anonim|TTK 490;TTK 491
 birleşme şirket|TTK 136;TTK 137
-# cümle: gündelik dille yazılanlar; en az onda sekizi
+# cümle: gündelik dille yazılanlar; en çok beşi kaçabilir
 komşunun ağacının dalları bahçeme uzanıyor|TMK 740
 köpek ısırdı|TBK 67;TBK 68
 hayvanın verdiği zarar|TBK 67
@@ -245,3 +245,181 @@ hediye çeki kampanya|TUKETICI 53
 konut dokunulmazlığı anayasa|ANAYASA 21
 oy hakkı|ANAYASA 67
 çalışma hakkı|ANAYASA 48;ANAYASA 49
+# soru: uzun cümleler; en çok onu kaçabilir
+hastanede ölürken sözlü vasiyet etti geçerli mi|TMK 539
+anlaşmalı boşanmanın şartları nelerdir|TMK 166
+ücret senetle ya da kuponla ödenebilir mi|ISK 32
+işçi tutuklanırsa sözleşmesi ne zaman feshedilir|ISK 25
+borcu ödeme sözünü tutmamanın cezası|IIK 340
+devredilen işyerinde eski çalışanın alacağından kim sorumlu|ISK 6
+izindeyken sigorta primim yatar mı|ISK 61
+resmi bayramda çalışmak zorunda mıyım|ISK 44
+boşanmada manevi tazminat alabilir miyim|TMK 174
+hırsızlık ile güveni kötüye kullanma farkı|TCK 141;TCK 155
+uyuşturucu kullanmakla satmak arasındaki fark|TCK 188;TCK 191
+şikayetimden vazgeçersem dava düşer mi|TCK 73
+kadına erkekten az maaş verilebilir mi|ISK 5
+evime hacze gelirlerse neleri alamazlar|IIK 82
+vasiyet yazarken aklı yerinde değildi iptal edilir mi|TMK 557
+evlenmeden önce aldığım ev boşanınca paylaşılır mı|TMK 220
+çocuk benden değil soybağını reddetmek istiyorum|TMK 286
+yıllık izinde yol izni verilir mi|ISK 56
+günlük emzirme izni ne kadar|ISK 74
+ev sahibinin oğlu oturacakmış çıkmak zorunda mıyım|TBK 350
+apartmanda aidat ödemeyene ne yapılır|KMK 20;KMK 22
+tatil günü çalışan işçinin ücreti nasıl hesaplanır|ISK 47;ISK 46
+doğum izni kaç hafta|ISK 74
+işveren ücret hesap pusulası vermek zorunda mı|ISK 37
+geçici iş ilişkisi nasıl kurulur|ISK 7
+ev sahibi kendim oturacağım diye beni çıkarabilir mi|TBK 350
+tahliye taahhütnamesi geçerli mi|TBK 352
+haksız itiraz edene yüzde yirmi tazminat|IIK 67
+ifadeye çağrıldım gitmek zorunda mıyım|CMK 145;CMK 146
+işveren işe iade kararına rağmen işe başlatmazsa ne olur|ISK 21
+yeni pozisyonu kabul etmezsem işveren ne yapabilir|ISK 22
+ücret alacağında zamanaşımı ne kadar|ISK 32;ISK Ek 3
+dava masrafları nelerden oluşur|HMK 323
+tapu iptal davası hangi hallerde açılır|TMK 1025;TMK 1024
+performans düşüklüğü nedeniyle işten çıkarılabilir miyim|ISK 18;ISK 19
+kadın işçi gece vardiyasında kaç saat çalışır|ISK 73;ISK 69
+avukatımı azletsem ücret öder miyim|AVUKATLIK 174
+satın aldığım evde gizli kusur çıktı|TBK 219;TBK 223;TBK 227;TBK 244
+ev satılırsa kiracı çıkmak zorunda mı|TBK 310;TBK 351
+hangi davalarda önce arabulucuya gitmek zorunlu|ARABULUCULUK 18/A;ARABULUCULUK 18/B;IMK 3;TTK 5/A;TUKETICI 73/A
+aldığım telefon bozuk çıktı haklarım neler|TUKETICI 11;TUKETICI 8;TUKETICI 56
+maaşımın ne kadarı haczedilebilir|ISK 35;IIK 83
+kaç yaşında çocuk çalıştırılabilir|ISK 71
+el yazısıyla vasiyette tarih yoksa geçerli mi|TMK 538
+kadınlar madende çalıştırılabilir mi|ISK 72
+eşim beni aldattı boşanmak istiyorum|TMK 161
+malım önce kardeşime o ölünce yeğenime kalsın|TMK 521;TMK 522;TMK 520
+eşimin borcundan ben de sorumlu muyum|TMK 188;TMK 189;TMK 224;TMK 193
+nafaka ödemeyen eşe hapis var mı|IIK 344
+fazla çalışma ücreti hangi hallerde doğar|ISK 41
+işveren hangi hallerde tazminatsız çıkarabilir|ISK 25
+yıllık iznimi bölerek kullanabilir miyim|ISK 56
+idari işleme karşı kaç gün içinde dava açılır|IYUK 7
+aidat borcunu kiracı mı öder ev sahibi mi|KMK 22;KMK 20
+ilamlı icra ile ilamsız icra arasındaki fark|IIK 32;IIK 42;IIK 24;IIK 58
+işyerinde cinsel tacize uğradım hemen ayrılabilir miyim|ISK 24
+kefil olduğum borç için bana da gelirler mi|TBK 581;TBK 586;TBK 585;TBK 583
+tek evi olan borçlunun evi haczedilir mi|IIK 82
+gece vardiyasında on iki saat çalıştırılabilir mi|ISK 69
+garson bahşişini işveren alabilir mi|ISK 51
+komşu gürültüsü suç mu|TCK 183;TCK 123
+uzun süre rapor alan işçi işten çıkarılabilir mi|ISK 25
+hamile olduğum için işten çıkarıldım|ISK 18;ISK 5;ISK 74
+boşandıktan sonra eski eşimin soyadını kullanabilir miyim|TMK 173
+kapora verdim satıcı vazgeçti|TBK 177;TBK 178
+hakem heyeti kararına itiraz edebilir miyim|TUKETICI 70
+trafik kazasında birinin ölümüne sebep olmanın cezası|TCK 85
+şantaj ve tehdidin cezası nedir|TCK 107;TCK 106
+izinsiz devamsızlık yapan işçiye ne yapılır|ISK 25
+taşeron işçisi ücretini asıl işverenden alabilir mi|ISK 2;ISK 36
+vergi cezasında uzlaşmaya gidebilir miyim|VUK Ek 1
+faturayı kaç gün içinde kesmem lazım|VUK 231
+ödeme emri geldi ne yapmalıyım|IIK 62;IIK 60
+yakınımı trafik kazasında kaybettim destek tazminatı|TBK 53
+borcumu ödeyemedim dolandırıcılıktan şikayet ederiz diyorlar|TCK 157
+sosyal medyada bana küfrettiler|TCK 125
+ücreti ödenmeyen işçi çalışmaktan kaçınabilir mi|ISK 34
+ihbar tazminatı nedir hangi hallerde ödenir|ISK 17
+kendimi savunurken birini yaralarsam ceza alır mıyım|TCK 25
+yıllık izin süresi nasıl hesaplanır|ISK 53;ISK 54
+eşi doğum yapan işçiye kaç gün izin verilir|ISK Ek 2
+düğünde takılan altınlar kimin olur|TMK 220;TMK 226
+gözaltına alınan yakınıma haber verilir mi|CMK 95;CMK 91
+haksız gözaltı için devletten tazminat isteyebilir miyim|CMK 141
+mirası reddetmek için kaç ayım var|TMK 606
+bayram tatili sonrası telafi çalışması yaptırılabilir mi|ISK 64
+hafta tatili yıllık izne dahil mi|ISK 56
+tüketici hakem heyetine nasıl başvururum|TUKETICI 68;TUKETICI 66;TUKETICI 70
+işten ayrılmadan ne kadar önce haber vermeliyim|ISK 17
+fesih bildirimine karşı kaç gün içinde dava açılır|ISK 20
+haksız yere tutuklandım|CMK 141
+işe iade hakkı için hangi şartlar gerekir|ISK 18;ISK 20;ISK 21
+hisseli tapuda payımı satabilir miyim|TMK 688;TMK 732
+kiracı evden erken çıkarsa kalan kirayı öder mi|TBK 325
+nişan bozuldu tazminat isteyebilir miyim|TMK 120;TMK 121
+depozitomu geri vermiyorlar|TBK 342
+maaş dolarla ödenebilir mi|ISK 32
+kira en fazla ne kadar artırılabilir|TBK 344
+çalışma koşulları değişirse işçi ne yapabilir|ISK 22
+evi noterden satmak geçerli mi|TBK 237;TMK 706
+garantideki ürün bozuldu tamir etmiyorlar|TUKETICI 56;TUKETICI 11;TUKETICI 58
+kiracım kirayı ödemiyor nasıl çıkarırım|TBK 315;TBK 352;IIK 269
+maaşın bankadan yatırılması zorunlu mu|ISK 32
+maaşımın tamamına haciz konur mu|IIK 83;ISK 35
+sözleşmede iki kiracı var biri ödemezse diğeri hepsini öder mi|TBK 162;TBK 163
+bayramda çalışırsam ücretim nasıl ödenir|ISK 47
+günde yedi buçuk saat çalışana kaç dakika mola verilir|ISK 68
+işveren iki aydır ücret ödemiyor|ISK 34;ISK 32;ISK 24
+hamilelikte çalışanın hakları nelerdir|ISK 74
+ceza davasında beraat etti tazminat davamı etkiler mi|TBK 74
+ölen babamın borçları bana geçer mi|TMK 599;TMK 641;TMK 605
+çocuğun babası olduğunu kabul etmeyen kişiye dava|TMK 301
+on yıldır oturan kiracı nasıl çıkarılır|TBK 347
+fotoğrafımı izinsiz paylaştılar|TCK 134;TCK 136;TMK 24;TMK 25
+avukat tutacak param yok ne yapabilirim|HMK 334;AVUKATLIK 176;AVUKATLIK 178;CMK 150
+bir yılını doldurmamış işçinin yıllık izni var mı|ISK 53;ISK 54
+banka hesabımdan para çekmişler|TCK 245;TCK 158;TCK 142
+askerlik süresi yıllık izin hesabında sayılır mı|ISK 55
+nafaka sonradan artırılabilir mi|TMK 176;TMK 331
+emekli maaşım haczedilir mi|SGK 93;IIK 83/a
+müteahhit daireyi geç teslim etti|TBK 473;TBK 125
+sigortasız çalıştırıldım hakkımı nasıl ararım|SGK 86
+işveren hangi durumda ücretten ceza kesebilir|ISK 38
+babam vasiyetle beni mirastan çıkarabilir mi|TMK 510
+işveren üç günlük ücretimi kesebilir mi|ISK 38
+grev sırasında geçici işçi çalıştırılabilir mi|ISK 7
+fazla mesai için işçinin onayı gerekir mi|ISK 41
+komşum duvarımı yıktı zararımı kim öder|TBK 49;TCK 151;TMK 683;TMK 730
+işveren beni başka şubeye gönderebilir mi|ISK 22
+internetten aldığım ürünü geri verebilir miyim|TUKETICI 48
+kişisel verilerimin silinmesini istiyorum|KVKK 7;KVKK 11
+haklı nedenle fesih kaç gün içinde yapılmalı|ISK 26
+yönetici seçmek zorunlu mu kaç daire olunca|KMK 34
+komşum çok gürültü yapıyor ne yapabilirim|TMK 737;TCK 183;KMK 18;TCK 123
+arkadaşım borcunu ödemiyor senet yok|HMK 200;TBK 386;HMK 202
+izindeyken başka işte çalışabilir miyim|ISK 58
+doğumdan sonra ücretsiz izin alabilir miyim|ISK 74
+kiracım öldü eşi evde kalmaya devam edebilir mi|TBK 333;TBK 356
+patronum üç aydır maaşımı yatırmıyor|ISK 34;ISK 24;ISK 32
+hamileyim diye işten çıkardılar|ISK 5;ISK 18;ISK 74
+ev sahibim kirayı iki katına çıkarmak istiyor|TBK 344;TBK 345
+üst kattan benim daireme su akıyor|KMK 19;KMK 23;TBK 69
+babam borçlarıyla öldü mirası reddedebilir miyim|TMK 605;TMK 606
+kardeşim babamın evini kendi üstüne geçirmiş|TBK 19;TMK 565;TMK 560
+eşim beni aldattı boşanmak istiyorum|TMK 161;TMK 166
+eski kocam nafakayı ödemiyor hapse girer mi|IIK 344
+karşı tarafın köpeği beni ısırdı|TBK 67
+aldığım telefon iki günde bozuldu mağaza değiştirmiyor|TUKETICI 11;TUKETICI 8
+internetten ayakkabı aldım vazgeçtim|TUKETICI 48
+borcu olan adam evini karısının üstüne yaptı|IIK 277;IIK 280;IIK 278
+arkadaşıma kefil oldum borcu benden istiyorlar|TBK 586;TBK 583;TBK 585;TBK 589
+instagramda bana küfür etti|TCK 125
+eski sevgilim fotoğraflarımı yaymakla tehdit ediyor|TCK 107;TCK 106;TCK 134;TCK 136
+ibanıma tanımadığım birinden para geldi harcadım|TCK 160;TBK 77;TBK 78
+memur olan komşum dilekçemi almıyor|TCK 257;TCK 121
+polis telefonumu aldı geri vermiyor|CMK 131;CMK 134;CMK 127
+belediyeye dilekçe verdim iki aydır cevap yok|IYUK 10;IYUK 11
+işveren istifa dilekçesini zorla imzalattı|ISK 24;TBK 37;ISK 18
+on yıldır oturan kiracıyı çıkarabilir miyim|TBK 347
+müteahhit evi iki yıldır teslim etmiyor|TBK 473;TBK 125;TBK 117
+araba bana çarptı kolum kırıldı tazminat|TBK 54;TBK 49;TBK 56
+kazada babamı kaybettim ne isteyebilirim|TBK 53;TBK 56
+çekte yazan parayı alamadım karşılıksız çıktı|TTK 808;TTK 796;TTK 795
+şirketteki ortağım bana hesap vermiyor|TTK 437;TTK 614
+sigortam eksik gün yatırılmış|SGK 86
+vergi dairesi ceza kesti itiraz edeceğim|IYUK 7;VUK 377;VUK 378
+tapuda evin yarısı kardeşimin satmak istemiyor|TMK 698;TMK 699;TMK 642
+ortak tarladaki hissesini yabancıya satmış|TMK 732;TMK 733;TMK 734
+arsamdan komşu izinsiz yol geçiriyor|TMK 683;TMK 747;TMK 995;TCK 154
+annem bunadı işlerini ben yapmak istiyorum|TMK 405;TMK 408
+savcı takipsizlik verdi itiraz etmek istiyorum|CMK 173;CMK 172
+haksız yere üç ay yattım beraat ettim|CMK 141;CMK 142
+icra geldi buzdolabını alabilirler mi|IIK 82
+maaşımın yarısını haczetmişler|IIK 83;ISK 35
+apartman yöneticisi paraların hesabını vermiyor|KMK 39;KMK 41;KMK 35
+alt kattaki komşu aidatını yatırmıyor|KMK 20;KMK 22
+taşınırken depozitomu vermedi|TBK 342

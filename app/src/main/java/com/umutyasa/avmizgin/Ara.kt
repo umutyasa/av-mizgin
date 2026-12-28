@@ -252,6 +252,7 @@ class Indeks(private val liste: List<Madde>) {
         val yalinNo = qn.isNotEmpty() && qn.all(Char::isDigit) && qn in maddeNolari
         val (yazilan, kalan) = kanunAyir(qn).let { if (yalinNo) it.first to qn else it }
         val kanunlar = if (yalinNo) emptyList() else yazilan
+        val cumle = kanunAyir(norm(Cumle.hazirla(q)).trim()).second
         // "vuk mükerrer 298" önce Mükerrer 298'i, sonra 298'i getirir
         val sayilar = SAYI.findAll(FIKRA.replace(kalan, "$1").let { if (yazilan.isEmpty()) MIKTAR.replace(it, " ") else it }).map { (it.groupValues[1].replace(Regex("^muk$"), "mukerrer") + it.groupValues[2]).filter(Char::isLetterOrDigit) to it.groupValues[2].replace("/", "") }.toList()
         val onekler = setOf("ek", "gecici", "mukerrer", "muk")
@@ -301,7 +302,7 @@ class Indeks(private val liste: List<Madde>) {
             }
         }
 
-        if (toks.size >= 2) for (f in Cumle.kanunDili(kalan)) for (w in kelimeListesi(norm(f))) halleri(w).let { ks -> if (ks.isNotEmpty()) { grup(ks, 0.4, false); vurgu += kok(w) } }
+        if (toks.size >= 2) for (f in Cumle.kanunDili(cumle)) for (w in kelimeListesi(norm(f))) halleri(w).let { ks -> if (ks.isNotEmpty()) { grup(ks, 0.4, false); vurgu += kok(w) } }
 
         val toplam = toks.size.coerceAtLeast(1)
         val puan = HashMap<Int, Double>()
@@ -329,7 +330,7 @@ class Indeks(private val liste: List<Madde>) {
         }
 
         // Cümle: terimin kendisi yazılmadıysa söz kavramlara çevrilir, uyan durumun maddeleri öne geçer.
-        if (toks.size >= 2 && puan.values.none { it >= 900 }) for ((yer, p) in Cumle.maddeler(kalan)) {
+        if (toks.size >= 2 && puan.values.none { it >= 900 }) for ((yer, p) in Cumle.maddeler(cumle)) {
             val i = yerler["${yer.first} ${yer.second}"] ?: continue
             if (uyar(i)) puan[i] = (puan[i] ?: 0.0) + CUMLE * p
         }

@@ -36,18 +36,19 @@ class AramaTest {
 
     /** Beklenen madde ilk üçte mi. Aranan sözler src/test/aramalar.txt dosyasında. */
     @Test fun gercek_aramalarda_beklenen_madde_ilk_ucte() {
-        val gruplar = java.io.File("src/test/aramalar.txt").readText().split("# cümle:")
+        val gruplar = java.io.File("src/test/aramalar.txt").readText().split("# cümle:", "# soru:")
         fun kacan(g: String) = g.lines().filter { '|' in it && !it.startsWith("#") }.let { l ->
             l.filter { s ->
                 val (q, b) = s.split('|')
                 Mevzuat.indeks.ara(q).sonuc.take(3).none { "${it.kanunKodu} ${it.maddeNo}" in b.split(';') }
             } to l.size
         }
-        val (terim, n) = kacan(gruplar[0]); val (cumle, c) = kacan(gruplar[1])
-        println("ARAMA terim ${n - terim.size}/$n, cümle ${c - cumle.size}/$c")
-        assertTrue("$n $c", n >= 140 && c == 100)
+        val (terim, n) = kacan(gruplar[0]); val (cumle, c) = kacan(gruplar[1]); val (soru, s) = kacan(gruplar[2])
+        println("ARAMA terim ${n - terim.size}/$n, cümle ${c - cumle.size}/$c, soru ${s - soru.size}/$s")
+        assertTrue("$n $c $s", n >= 140 && c == 100 && s == 177)
         assertEquals(emptyList<String>(), terim)
-        assertTrue(cumle.toString(), cumle.size <= 20)
+        assertTrue(cumle.toString(), cumle.size <= 5)
+        assertTrue(soru.toString(), soru.size <= 10)
     }
 
     @Test fun terim_cetvelinde_eksik_madde_ve_tekrar_yok() {
@@ -56,6 +57,25 @@ class AramaTest {
         val adlar = TERIMLER.flatMap { it.first }
         assertEquals(emptyList<String>(), adlar.groupBy { it }.filter { it.value.size > 1 }.keys.toList())
         assertTrue("${adlar.size}", adlar.size > 900)
+    }
+
+    @Test fun gundelik_durumlarda_eksik_madde_yok() {
+        val var_ = Mevzuat.liste.mapTo(HashSet()) { "${it.kanunKodu} ${it.maddeNo}" }
+        val satir = DURUMLAR.lines().filter { it.isNotBlank() }
+        assertTrue("${satir.size}", satir.size > 600)
+        assertEquals(emptyList<String>(), satir.filter { it.count { c -> c == '=' } != 1 || it.substringAfter(" = ").split(", ").any { m -> m !in var_ } })
+        // Hiçbir kavramı kalmayan durum hiç bulunamaz.
+        assertEquals(emptyList<String>(), satir.flatMap { it.substringBefore(" = ").split(", ") }.filter { Cumle.coz(norm(Cumle.hazirla(it))).isEmpty() })
+    }
+
+    @Test fun cumledeki_sayi_ve_soz_yanlis_anlasilmaz() {
+        fun ilk(q: String) = Mevzuat.indeks.ara(q).sonuc.first().let { "${it.kanunKodu} ${it.maddeNo}" }
+        assertTrue(Mevzuat.indeks.ara("5 yıllık kiracıya ne kadar zam yapılır").sonuc.take(3).any { it.maddeNo == "344" })
+        assertEquals("TMK 124", ilk("tmk 124 yaş")); assertEquals("TCK 81", ilk("tck 81 öldürme"))
+        assertEquals("TBK 333", ilk("kiracı öldü")); assertEquals("TBK 611", ilk("ölünceye kadar bakma"))
+        // Gündelik söz yazım yanlışı sanılmaz, gerçek yanlış düzeltilir.
+        assertEquals(null, Mevzuat.indeks.ara("patronum maaşımı ödemiyor").oneri)
+        assertTrue(Mevzuat.indeks.ara("tazmnat").oneri != null)
     }
 
     @Test fun kisa_kelime_baska_kelimeyi_isaretlemez() {

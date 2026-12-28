@@ -1,3 +1,4 @@
+- Cümleyle arama güçlendi: "patronum maaşımı ödemiyor", "ev sahibi depozitoyu vermiyor" gibi gündelik sorular ilgili maddeye götürür. İnternetsiz çalışır.
 - Arama yenilendi: kanun adı ve numarası tanınır (borçlar kanunu 49), kira artışı ya da hagb gibi terimler doğrudan ilgili maddeyi getirir, son aramalar saklanır.
 - Geri tuşu her yerde bir önceki ekrana döner; ilgili kararlardan maddeye, kaldığınız satıra dönersiniz.
 - İlgili kararlar kanun adını ve maddeyi birebir arar; sonuç azsa daha geniş arama önerir.

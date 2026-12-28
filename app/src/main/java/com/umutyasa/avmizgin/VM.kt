@@ -570,6 +570,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             val liste = k.hepsi()
             indeks = withContext(Dispatchers.Default) { Indeks(liste) }
             indeksHazir = true
+            launch(Dispatchers.Default) { Cumle.maddeler("kira artisi") } // ilk cümle aramasında bekletmesin
             Log.i("AvMizgin", "SURE arama ${SystemClock.elapsedRealtime() - bas} ms")
             if (aramaMetni.isNotBlank()) ara(aramaMetni)
         } catch (e: CancellationException) {

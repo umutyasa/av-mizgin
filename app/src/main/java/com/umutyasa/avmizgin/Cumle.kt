@@ -52,6 +52,11 @@ object Cumle {
         return null
     }
 
+    private val OLDU = Regex("(?<![\\p{L}])öl(?!ünceye)(?:dü(?!r)|en|ün|ür|müş|ü(?!\\p{L})|üm(?=ü|den|ün))\\p{L}*")
+
+    /** norm() "öldü" ile "oldu"yu aynı yazar; anlam karışmasın diye önce ayrılır. */
+    fun hazirla(s: String): String = OLDU.replace(s.lowercase(java.util.Locale("tr"))) { if (it.value == "ölü") "olu" else "vefat" }
+
     private val AYIR = Regex("[^a-z0-9]+")
 
     /** Gündelik sözlükte var mı. Varsa yazım yanlışı sayılmaz: "patron" kanunlarda geçmese de "patent" değildir. */
@@ -69,11 +74,12 @@ object Cumle {
             else if (w.length >= 3 && w[0].isLetter()) l += "?" + w
         }
         // Bağlam: kiracının çıkması tahliyedir, işçinin çıkarılması fesih, ortağın çıkması ayrılma.
-        if ("cik" in l || "tasin" in l) {
-            if (l.any { it == "kiraci" || it == "kiralayan" || it == "kira" || it == "otur" || it == "ev" }) { l -= "cik"; l -= "tasin"; l += "tahliye" }
+        if ("cik" in l || "tasin" in l || ("istifa" in l && "kiraci" in l)) {
+            if (l.any { it == "kiraci" || it == "kiralayan" || it == "kira" || it == "otur" || it == "ev" }) { l -= "cik"; l -= "tasin"; l -= "istifa"; l += "tahliye" }
             else if (l.any { it == "isci" || it == "isveren" || it == "is" }) { l -= "cik"; l += "fesih" }
         }
         if ("otur" in l && "tahliye" in l) l += "kiraci"
+        if ("kaybol" in l && YAKINLAR.any { it in l }) { l -= "kaybol"; l += "olum" }
         return l
     }
 
@@ -86,7 +92,7 @@ object Cumle {
         val d = DURUMLAR.lines().filter { '=' in it }.map { s ->
             s.substringBefore('=').split(',').map { it.trim() } to s.substringAfter('=').split(',').map { x -> x.trim().substringBefore(' ') to x.trim().substringAfter(' ') }
         }
-        (d + TERIMLER).flatMap { (adlar, m) -> adlar.map { a -> Durum(coz(norm(a)).mapTo(LinkedHashSet()) { if (it[0] == '?') "?" + kok(it.drop(1)) else it }, m) } }.filter { it.kavram.isNotEmpty() }
+        (d + TERIMLER).flatMap { (adlar, m) -> adlar.map { a -> Durum(coz(norm(hazirla(a))).mapTo(LinkedHashSet()) { if (it[0] == '?') "?" + kok(it.drop(1)) else it }, m) } }.filter { it.kavram.isNotEmpty() }
     }
 
     /** Sözlükte olmayan arama kelimesi, durumlarda geçen en uzun ortak köküne bağlanır: "bahçeme" -> "bahçe". */
@@ -126,6 +132,7 @@ object Cumle {
     /** Cümlede geçen gündelik sözlerin kanundaki karşılıkları; metin aramasına eklenir. */
     fun kanunDili(n: String): List<String> = coz(n).mapNotNull { KANUN_DILI[it] }.flatten().distinct()
 
+    private val YAKINLAR = listOf("baba", "anne", "es", "cocuk", "kardes", "yakin")
     private const val BILINMEYEN = 1.2
     private const val IMA_PAYI = 0.85
     private const val ESIK = 0.68
