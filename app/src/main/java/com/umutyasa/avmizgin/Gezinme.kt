@@ -92,6 +92,7 @@ private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) = BoxWithConstrain
         if (vm.acikGoster) KararEkrani(vm)
     }
     if (vm.ayarGoster) AyarEkrani(vm)
+    Ozel.acik?.let { OzelEkran(vm, it) }
     vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
 }
 

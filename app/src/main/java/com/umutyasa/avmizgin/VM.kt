@@ -509,7 +509,8 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
 
     /** Bildirime dokunuldu: duruşma hatırlatması dosyasını, süre hatırlatması hesap ekranını, yeni sürüm ana ekrandaki kartı açar. */
     fun bildirimdenAc(anahtar: String) {
-        if (anahtar == GuncelBildirim.ANAHTAR) { ayarGoster = false; yereGit(Yer()); guncelBak(basaDon = true) }
+        if (anahtar == Ozel.ANAHTAR) { ayarGoster = false; Ozel.ac(getApplication()) }
+        else if (anahtar == GuncelBildirim.ANAHTAR) { ayarGoster = false; yereGit(Yer()); guncelBak(basaDon = true) }
         else if (anahtar.startsWith(Hatirlatma.SURE)) yereGit(Yer(Sekme.HESAP))
         else if (anahtar.startsWith(Hatirlatma.DURUSMA)) viewModelScope.launch {
             val id = anahtar.removePrefix(Hatirlatma.DURUSMA).toLongOrNull()
@@ -566,6 +567,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         lookupYukle()
         guncelBak()
         GuncelBildirim.kur(app)
+        Ozel.bak(app)
         veriYukle()
         konumaDon()
     }
@@ -616,8 +618,17 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             }
     }
 
+    /** Özel iletinin önizlemesi, yalnız deneme uygulamasında: kod aramaya yazılır, bildirim yarım dakika sonra gelir. */
+    private suspend fun ozelDene(kod: String) {
+        val i = Ozel.coz(getApplication(), kod) ?: return
+        aramaMetni = ""
+        Ozel.kur(getApplication(), i, System.currentTimeMillis() + 15_000)
+        snack.showSnackbar(if (Hatirlatma.izinVar(getApplication())) "Uygulamadan çıkın, bildirim bir iki dakika içinde gelir" else "Bildirimler kapalı. Ayarlar'dan açıp kodu yeniden yazın", duration = SnackbarDuration.Long)
+    }
+
     fun ara(s: String) = viewModelScope.launch {
         aramaMetni = s
+        if (BuildConfig.DENEME && Ozel.kodMu(s)) { ozelDene(s.trim().uppercase(java.util.Locale.ROOT)); return@launch }
         val ix = indeks
         if (s.isBlank() || ix == null) {
             sonuc = emptyList(); oneri = null; ilgili = emptyList(); vurgu = emptyList(); bulunanKanunlar = emptyList(); return@launch

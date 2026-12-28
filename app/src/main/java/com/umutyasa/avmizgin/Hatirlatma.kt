@@ -228,6 +228,7 @@ class BootAlici : BroadcastReceiver() {
         Hatirlatma.yenidenKur(ctx)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) GuncelBildirim.kaldir(ctx)
         GuncelBildirim.kur(ctx)
+        Ozel.bildir(ctx)
     }
 }
 

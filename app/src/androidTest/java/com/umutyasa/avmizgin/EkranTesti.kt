@@ -1011,4 +1011,44 @@ class EkranTesti {
             ui { vm.guncel = null; vm.ayarGoster = false; vm.guncelBildirimAyarla(true) }
         }
     }
+
+    @Test fun ozel_ileti_bir_kez_bildirilir_okununca_silinir() {
+        assumeTrue(arg.getString("bildirim") != "kapali")
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        fun bildirim() = nm.activeNotifications.firstOrNull { it.tag == Ozel.ETIKET }?.notification
+        val ornek = org.json.JSONObject(mapOf(
+            "bildirimBaslik" to "Örnek bildirim", "bildirimMetin" to "Örnek m. 1 – Örnek başlık", "kanun" to "Örnek Kanun", "kisa" to "ÖRN", "ust" to "Örnek bölüm",
+            "no" to "1", "baslik" to "Örnek başlık", "dip" to "Örnek dipnot.",
+            "metin" to "(1) Birinci fıkra örneği, birkaç satır sürsün diye biraz uzun yazıldı.\n(2) İkinci fıkra.\n# Örnek kararlar\n> Örnek Daire\n> Esas: 1/1\n> Karar: 1/2\nKarar özeti.\n# Liste\n* Bir\n* İki\n~ İmza satırı",
+        )).toString()
+        try {
+            // Şifre: yanlış parola açmaz, doğru parola aynısını verir. Paketteki ileti bilinmeyen kodla açılmaz.
+            val b = java.io.ByteArrayOutputStream().also { o -> SifreliYaz(o, "ABCD-EFGH-2345", 1_000).use { it.write(ornek.toByteArray()) } }.toByteArray()
+            assertEquals(ornek, SifreliOku(b.inputStream(), "ABCD-EFGH-2345").readBytes().toString(Charsets.UTF_8))
+            assertEquals(null, runBlocking { Ozel.coz(ctx, "ABCD-EFGH-2345") })
+            assertTrue(Ozel.kodMu(" abcd-efgh-2345 ") && !Ozel.kodMu("tck 81") && !Ozel.kodMu("2024-1234-5678-9"))
+
+            // Vakti gelmeden görünmez; gelince alarm bildirimi bir kez gönderir
+            ui { vm.sekmeSec(Sekme.KANUNLAR); Ozel.kur(ctx, ornek, System.currentTimeMillis() + 3_600_000); Ozel.bildir(ctx) }
+            SystemClock.sleep(1_000); assertEquals(null, bildirim()); assertFalse(gorunur("Örnek bildirim"))
+            ui { Ozel.kur(ctx, ornek, System.currentTimeMillis() + 5_000) }
+            r.waitUntil(180_000) { bildirim() != null }
+            assertEquals("Örnek bildirim|Örnek m. 1 – Örnek başlık", bildirim()!!.extras.run { "${getCharSequence("android.title")}|${getCharSequence("android.text")}" })
+            bekle("Örnek bildirim"); cek("43_ozel_kart")
+
+            // Bildirime dokununca madde düzeninde açılır; aramada ve son bakılanlarda yer almaz
+            bildirim()!!.contentIntent.send()
+            bekle("ÖRN · Madde 1"); r.waitUntil(5_000) { bildirim() == null }; SystemClock.sleep(600); cek("44_ozel_ust")
+            r.onNodeWithText("Örnek dipnot.").performScrollTo(); SystemClock.sleep(400); cek("44_ozel_alt")
+            geri(); r.waitUntil(5_000) { !gorunur("ÖRN · Madde 1") }
+            ui { vm.ara("örnek başlık") }; SystemClock.sleep(1_500); assertTrue(vm.sonuc.none { it.baslik == "Örnek başlık" }); ui { vm.ara("") }
+            ui { Ozel.bildir(ctx) }; SystemClock.sleep(800); assertEquals("ikinci kez bildirildi", null, bildirim())
+
+            // Kart okunduktan sonra bir gün durur, sonra her şey silinir
+            assertTrue(Ozel.bekleyen != null)
+            ui { Ozel.bak(ctx, System.currentTimeMillis() + Ozel.OMUR + 1_000) }
+            r.waitUntil(5_000) { !gorunur("Örnek bildirim") }
+            assertTrue(ctx.getSharedPreferences("ozel", Context.MODE_PRIVATE).all.isEmpty())
+        } finally { ui { Ozel.sil(ctx) } }
+    }
 }

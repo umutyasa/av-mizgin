@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         GuncelBildirim.ekranda = true
+        Ozel.bak(this)
         // Kilit: bir dakikadan uzun ayrılınca yeniden sorulur. Uygulamanın kendi açtığı kamera, dosya seçici gibi ekranlarda on dakika beklenir.
         val gecen = SystemClock.elapsedRealtime() - vm.ayrilis
         if (vm.kilitAcik && vm.ayrilis > 0 && gecen > (if (disaCikti) 600_000 else 60_000)) vm.kilitli = true

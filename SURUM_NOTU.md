@@ -1,3 +1,4 @@
+- Küçük iyileştirmeler.
 - Yeni sürüm çıkınca telefona bildirim gelir: uygulama kapalıyken günde bir kez bakar, dokununca güncelleme kartı açılır. Ayarlar’dan kapatılabilir.
 - Cümleyle arama güçlendi: "patronum maaşımı ödemiyor", "ev sahibi depozitoyu vermiyor" gibi gündelik sorular ilgili maddeye götürür. İnternetsiz çalışır.
 - Arama yenilendi: kanun adı ve numarası tanınır (borçlar kanunu 49), kira artışı ya da hagb gibi terimler doğrudan ilgili maddeyi getirir, son aramalar saklanır.
