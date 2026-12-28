@@ -336,7 +336,8 @@ private class Silinecek(val tur: String, val ad: String, val sil: () -> Unit)
 @Composable
 private fun Bilgi(etiket: String, deger: String) {
     if (deger.isBlank()) return
-    Row { Text(etiket, Modifier.width(100.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(deger, Modifier.weight(1f), fontSize = 14.sp) }
+    // Etiket sütunu yazıyla birlikte genişler, "Mahkeme" büyük yazıda bölünmez.
+    Row { Text(etiket, Modifier.width(if (buyukYazi()) 140.dp else 100.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(deger, Modifier.weight(1f), fontSize = 14.sp) }
 }
 
 @Composable
