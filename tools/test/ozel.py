@@ -30,7 +30,8 @@ kabuk("am", "force-stop", PKG)
 kabuk(f"""run-as {PKG} sh -c 'mkdir -p shared_prefs; echo "<?xml version=\\"1.0\\" encoding=\\"utf-8\\" standalone=\\"yes\\" ?><map><string name=\\"son\\">TCK|81</string></map>" > shared_prefs/veri.xml'""")
 if "TCK|81" not in kabuk("run-as", PKG, "cat", VERI):
     sys.exit("eski kayıt hazırlanamadı")
-kabuk("input", "keyevent", "KEYCODE_HOME")
+# Gerçekte güncelleme uygulama açıkken başlar; zorla durdurulmuş uygulamaya Android haber vermez.
+kabuk(*AC); time.sleep(8)
 sh("install", "-r", APK)
 print("Sürüm:", kabuk("dumpsys", "package", PKG).split("versionCode=")[1].split()[0])
 if API >= 33:
