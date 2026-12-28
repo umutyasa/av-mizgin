@@ -445,6 +445,9 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         }
     }
 
+    /** Geniş ekranda listeye dokunulurken yanda kaydedilmemiş not olabilir. */
+    private fun nottanGec(degistir: Boolean = false, hazirla: suspend () -> (() -> Unit)?) = nottanCik { gec(degistir = degistir, hazirla = hazirla) }
+
     val geriVar: Boolean get() = !yol.bos || sekme != Sekme.KANUNLAR || kanunKod != null || aktif >= 0 || acikGoster
 
     /** Bir önceki yere döner. Yol boşsa üstteki kapanır, o da yoksa ana ekrana gidilir. */
@@ -505,12 +508,12 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     var sablonIstendi by mutableStateOf(false)
     fun dilekceYaz() { sekmeSec(Sekme.DOSYALAR); sablonIstendi = true }
 
-    fun kanunAc(kod: String) = gec { val l = maddeleri(kod); { kanunMaddeleri = l; kanunKod = kod; aktif = -1; sekme = Sekme.KANUNLAR } }
+    fun kanunAc(kod: String) = nottanGec { val l = maddeleri(kod); { kanunMaddeleri = l; kanunKod = kod; aktif = -1; sekme = Sekme.KANUNLAR } }
 
     /** Kanunlar sekmesindeki listeden madde seçildi. */
-    fun listedenAc(i: Int) = gec(degistir = true) { { okuVurgu = emptyList(); acilisYeri = 0; maddeler = kanunMaddeleri; aktif = i } }
+    fun listedenAc(i: Int) = nottanGec(degistir = true) { { okuVurgu = emptyList(); acilisYeri = 0; maddeler = kanunMaddeleri; aktif = i } }
 
-    fun maddeAc(kod: String, no: String, vurgula: Boolean = false) = maddeyeGec(kod, no, if (vurgula) vurgu else emptyList(), degistir = true)
+    fun maddeAc(kod: String, no: String, vurgula: Boolean = false) = nottanCik { maddeyeGec(kod, no, if (vurgula) vurgu else emptyList(), degistir = true) }
 
     /** Açık maddenin metnindeki atıfa dokunuldu. @param yer o anki kaydırma konumu */
     fun atifAc(kod: String, no: String, yer: Int) = nottanCik { maddeyeGec(kod, no, emptyList(), yer) }

@@ -58,12 +58,14 @@ private val MENU = listOf(
 /** Bundan geniş ekranda (tablet, yatay telefon) menü sola geçer, liste ile metin yan yana durur. */
 private val GENIS = 700.dp
 
-/** Solda liste, sağda metin. */
+/** Solda liste, sağda [metin]. Metin yokken liste bütün yeri kaplar; metin açılıp kapanırken liste yerinden oynamaz. */
 @Composable
-fun IkiBolme(liste: @Composable () -> Unit, metin: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
-    Box(Modifier.weight(0.42f).fillMaxHeight()) { liste() }
-    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Box(Modifier.weight(0.58f).fillMaxHeight()) { metin() }
+fun IkiBolme(metin: (@Composable () -> Unit)?, liste: @Composable () -> Unit) = Row(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(if (metin != null) 0.42f else 1f).fillMaxHeight()) { liste() }
+    if (metin != null) {
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Box(Modifier.weight(0.58f).fillMaxHeight()) { metin() }
+    }
 }
 
 /** Menüler ve onların üstünde ya da geniş ekranda yanında açılan madde ile karar; en üstte ayar ve site ekranları. */
@@ -71,20 +73,16 @@ fun IkiBolme(liste: @Composable () -> Unit, metin: @Composable () -> Unit) = Row
 private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val genis = maxWidth >= GENIS
     SideEffect { vm.genis = genis }
-    val metinAcik = aktifMadde != null || vm.acikGoster
+    val ustte: (@Composable () -> Unit)? = if (vm.acikGoster) ({ KararEkrani(vm) }) else if (aktifMadde != null) ({ OkumaEkrani(vm, aktifMadde) }) else null
     Row(Modifier.fillMaxSize()) {
         if (genis) YanMenu(vm, sekme)
-        Box(Modifier.weight(if (genis && metinAcik) 0.42f else 1f)) {
+        IkiBolme(ustte.takeIf { genis }) {
             Scaffold(
                 contentWindowInsets = if (genis) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom) else WindowInsets(0),
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(vm.snack) },
                 bottomBar = { if (!genis) AltMenu(vm, sekme) },
             ) { p -> SekmeEkrani(vm, sekme, Modifier.padding(p).consumeWindowInsets(p).imePadding().fillMaxSize()) }
-        }
-        if (genis && metinAcik) {
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Box(Modifier.weight(0.58f)) { if (vm.acikGoster) KararEkrani(vm) else if (aktifMadde != null) OkumaEkrani(vm, aktifMadde) }
         }
     }
     if (!genis) {

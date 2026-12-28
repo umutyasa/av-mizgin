@@ -52,8 +52,9 @@ fun DosyaEkrani(vm: VM) {
     val dosyalar = vm.dosyalar.collectAsState().value
     val scope = rememberCoroutineScope()
     val d = dosyalar.firstOrNull { it.id == vm.dosyaId }
-    if (vm.genis && d != null) IkiBolme({ DosyaListe(vm, { vm.dosyaAc(it) }, { form = 0 }) }) { key(d.id) { DosyaDetay(vm, d, { vm.geri() }, { form = d.id }) } }
-    else if (d != null) DosyaDetay(vm, d, { vm.geri() }, { form = d.id })
+    val detay: (@Composable () -> Unit)? = if (d != null) ({ key(d.id) { DosyaDetay(vm, d, { vm.geri() }, { form = d.id }) } }) else null
+    if (vm.genis) IkiBolme(detay) { DosyaListe(vm, { vm.dosyaAc(it) }, { form = 0 }) }
+    else if (detay != null) detay()
     else DosyaListe(vm, { vm.dosyaAc(it) }, { form = 0 })
 
     (if (form == 0L) YENI_DOSYA else dosyalar.firstOrNull { it.id == form })?.let { f ->
