@@ -1,5 +1,12 @@
 package com.umutyasa.avmizgin
 
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.view.WindowManager
+import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -8,10 +15,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material3.*
@@ -29,6 +38,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
@@ -47,8 +58,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.content.FileProvider
+import java.io.File
 
-// Uygulamanın ortak görünümü: renk geçişleri, kart, düğme, başlık, üç boyutlu emoji, açılış hareketi.
+// Uygulamanın ortak görünümü: renk geçişleri, kart, düğme, başlık, pencere, üç boyutlu emoji, açılış hareketi.
 // Yeni ekran bunları kullanır; ayrı gölge, geçiş ya da kart biçimi yazılmaz.
 
 // ---------- Renk ----------
@@ -254,6 +269,90 @@ fun BosDurum(resim: Int, baslik: String, alt: String) {
         Spacer(Modifier.height(6.dp))
         Text(alt, fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+// ---------- Pencereler ----------
+
+/** Klavye açılınca pencere onun üstünde kalan yere sığar; alttaki düğmeler klavyenin altında kalmaz. Yazı alanı olan her pencere ve ekran çağırır. */
+@Composable
+fun KlavyeyeUy() {
+    val pencere = (LocalView.current.parent as? DialogWindowProvider)?.window ?: (LocalContext.current as? Activity)?.window ?: return
+    DisposableEffect(pencere) {
+        val eski = pencere.attributes.softInputMode
+        pencere.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { pencere.setSoftInputMode(eski) }
+    }
+}
+
+/** Yazı alanı olan pencere. [dolu] iken dışına dokunmak kapatmaz, yazılan boşa gitmez. */
+@Composable
+fun YaziPenceresi(
+    baslik: String, kapat: () -> Unit, dugme: String, tamam: () -> Unit, etkin: Boolean = true, dolu: Boolean = false,
+    icerik: @Composable ColumnScope.() -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = kapat,
+        properties = DialogProperties(dismissOnClickOutside = !dolu),
+        title = { Text(baslik) },
+        text = {
+            KlavyeyeUy()
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), content = icerik)
+        },
+        confirmButton = { TextButton(tamam, enabled = etkin) { Text(dugme) } },
+        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
+    )
+}
+
+/** Geri alınamayacak işten önce sorulan soru. */
+@Composable
+fun OnayPenceresi(baslik: String, metin: String, evet: String, kapat: () -> Unit, tamam: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = kapat,
+        title = { Text(baslik) },
+        text = { Text(metin) },
+        confirmButton = { TextButton({ kapat(); tamam() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(evet) } },
+        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
+    )
+}
+
+/** Kaydedilmemiş yazı varken çıkılırken sorulur. [kaydet] null ise zorunlu alan eksiktir, kaydedilemez. */
+@Composable
+fun KaydedilsinMi(don: () -> Unit, kaydetme: () -> Unit, kaydet: (() -> Unit)?) {
+    AlertDialog(
+        onDismissRequest = don,
+        title = { Text("Yazdıklarınız kaydedilsin mi?") },
+        text = { Text(if (kaydet != null) "Kaydetmeden çıkarsanız yazdıklarınız silinir." else "Zorunlu alan boş ya da tutar anlaşılamadığı için kaydedilemiyor. Çıkarsanız yazdıklarınız silinir.") },
+        confirmButton = { if (kaydet != null) TextButton(kaydet) { Text("Kaydet") } else TextButton(don) { Text("Yazmaya dön") } },
+        dismissButton = {
+            TextButton(kaydetme, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Kaydetme") }
+            if (kaydet != null) TextButton(don) { Text("Yazmaya dön") }
+        },
+    )
+}
+
+// ---------- Paylaşma ----------
+
+/** Uygulamalar arasında bir seferde en çok 1 MB taşınır ve her harf iki bayttır; bundan uzun metin dosya olarak gider. */
+private const val UZUN_METIN = 100_000
+
+/** Metni paylaşır; çok uzunsa [ad] adlı metin dosyası olarak. */
+fun metinPaylas(ctx: Context, metin: String, ad: String = "Av.Mizgin") {
+    val i = Intent(Intent.ACTION_SEND).setType("text/plain")
+    if (metin.length <= UZUN_METIN) i.putExtra(Intent.EXTRA_TEXT, metin)
+    else {
+        val f = File(File(ctx.cacheDir, "paylasilan").apply { mkdirs() }, ad.replace(Regex("[^\\p{L}\\d.-]+"), "_").trim('_', '.') + ".txt")
+        f.writeText(metin)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        i.putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = ClipData.newRawUri(ad, uri)
+    }
+    ctx.startActivity(Intent.createChooser(i, null))
+}
+
+fun metinKopyala(ctx: Context, metin: String) {
+    val sigar = metin.length <= UZUN_METIN
+    if (sigar) (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Av.Mizgin", metin))
+    Toast.makeText(ctx, if (sigar) "Kopyalandı" else "Bu metin panoya sığmayacak kadar uzun. Paylaş düğmesi dosya olarak gönderir.", if (sigar) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
 }
 
 // ---------- Hareket ----------

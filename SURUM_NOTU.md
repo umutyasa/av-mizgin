@@ -1,7 +1,7 @@
-- Kanun metinleri resmî PDF'lerden baştan üretildi: 20 kanun, 6.800 madde. Ek, geçici ve mükerrer maddeler artık ayrı duruyor, eksik ya da kesik madde kalmadı.
-- Fıkra ve bentler ayrı satırda, dipnotlar altta açılıp kapanıyor.
-- Metinde geçen maddeye dokununca o madde açılıyor, geri tuşu kaldığınız yere döndürüyor (4.000'den fazla bağlantı).
-- Her kanunda metnin tarihi, son değişiklik ve resmî sayfanın bağlantısı var.
-- İstinaf, temyiz, senetle ispat ve hakem heyeti maddelerinde 2024-2027 parasal sınırları gösteriliyor.
-- Süre hesabında 59 hazır süre, arama kutusu ve e-tebligat seçeneği var.
-- Önceki deneme sürümlerinden: yeni görünüm, parolalı yedek ve uygulama kilidi.
+- Yarım kalan dilekçe, dosya formu ve madde notu artık kaybolmuyor. Dilekçe türünü seçerken "Devam et" bölümünden kaldığınız yere dönersiniz.
+- Telefon uygulamayı arka planda kapatırsa açtığınız madde, karar ve menü geri geliyor.
+- Kanunlar uygulamayla hazır geliyor; güncellemeden sonraki ilk açılış hızlandı.
+- Tutarlar kuruşu kuruşuna saklanıyor. Fazla ödeme ayrı gösteriliyor, başka müvekkilin borcunu azaltmıyor.
+- Duruşma saati kadrandan seçiliyor, klavye Kaydet düğmesini kapatmıyor.
+- Çok uzun kararlar takılmadan açılıyor ve dosya olarak paylaşılıyor.
+- Ayarlar'da hata kaydı var; içinde müvekkil bilgisi yok, siz paylaşmadıkça telefondan çıkmıyor.

@@ -8,13 +8,13 @@ data class Kayitlar(
     val dosya: List<Dosya> = emptyList(), val durusma: List<Durusma> = emptyList(), val tahsilat: List<Tahsilat> = emptyList(),
     val masraf: List<Masraf> = emptyList(), val belge: List<Belge> = emptyList(), val karar: List<KararKayit> = emptyList(),
     val not: List<MaddeNot> = emptyList(), val favori: List<Favori> = emptyList(), val hatirlatma: List<Hatirlatma.Kayit> = emptyList(),
-    val zaman: Long = 0,
+    val taslak: List<Taslak> = emptyList(), val zaman: Long = 0,
 ) {
-    val sayi: Int get() = listOf(dosya, durusma, tahsilat, masraf, belge, karar, not, favori, hatirlatma).sumOf { it.size }
+    val sayi: Int get() = listOf(dosya, durusma, tahsilat, masraf, belge, karar, not, favori, hatirlatma, taslak).sumOf { it.size }
 
     fun ozet(): String = listOf(
         dosya to "dosya", durusma to "duruşma", tahsilat to "ödeme", masraf to "masraf", belge to "belge",
-        karar to "karar", not to "not", favori to "favori", hatirlatma to "hatırlatma",
+        karar to "karar", not to "not", favori to "favori", hatirlatma to "hatırlatma", taslak to "dilekçe taslağı",
     ).filter { it.first.isNotEmpty() }.joinToString { "${it.first.size} ${it.second}" }.ifEmpty { "kayıt yok" }
 
     /** Sürüm 64 ve öncesinin yedeğindeki not ve favorileri bugünkü madde numaralarına taşır ([M7_8] ile aynı). */
@@ -63,6 +63,7 @@ fun yedekPlanla(yedek: Kayitlar, telefon: Kayitlar, simdi: Long, belgeVar: (Belg
     val kararlar = telefon.karar.mapTo(HashSet()) { it.id }
     val favoriler = telefon.favori.mapTo(HashSet()) { it.kod to it.no }
     val notlar = telefon.not.associateBy { it.kod to it.no }
+    val taslaklar = telefon.taslak.mapTo(HashSet()) { it.anahtar }
     val hatirlatmalar = telefon.hatirlatma.mapTo(HashSet()) { it.kod }
 
     val yeni = Kayitlar(
@@ -75,6 +76,7 @@ fun yedekPlanla(yedek: Kayitlar, telefon: Kayitlar, simdi: Long, belgeVar: (Belg
         not = yedek.not.filter { (it.kod to it.no) !in notlar }.distinctBy { it.kod to it.no },
         favori = yedek.favori.filter { favoriler.add(it.kod to it.no) },
         hatirlatma = yedek.hatirlatma.filter { it.ms > simdi && hatirlatmalar.add(it.kod) },
+        taslak = yedek.taslak.filter { taslaklar.add(it.anahtar) },
         zaman = yedek.zaman,
     )
     val eksik = belge.size - yeniBelge.size

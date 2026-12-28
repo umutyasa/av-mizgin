@@ -1,5 +1,5 @@
 """Açık sanal telefonu bilgisayardan yönetmek için ortak işlevler. Uygulamanın içine girmez: ekrandaki yazıyı okur, dokunur."""
-import re, subprocess, sys, time
+import os, re, sqlite3, subprocess, sys, tempfile, time
 import xml.etree.ElementTree as ET
 
 PKG = "com.umutyasa.avmizgin"
@@ -45,6 +45,21 @@ def acilis_suresi():
         l.append(int(re.search(r"TotalTime: (\d+)", ac())[1]))
         time.sleep(2)
     return sorted(l)[2]
+
+
+def hazirlik_suresi():
+    """Uygulamanın günlüğe yazdığı süreler: kanunlar ve arama kaç milisaniyede hazır oldu."""
+    kapat(); sh("logcat", "-c"); ac(); time.sleep(20)
+    return ", ".join(x.split("SURE ")[1] for x in sh("logcat", "-d", "-s", "AvMizgin").split("\n") if "SURE " in x)
+
+
+def veritabani(sorgu):
+    """Uygulamayı kapatıp kişisel veritabanında sorgu çalıştırır."""
+    kapat(); time.sleep(1)
+    with tempfile.TemporaryDirectory() as t:
+        for ek in ("", "-wal", "-shm"):
+            sh("pull", f"{VERI}/databases/mevzuat2.db{ek}", t, kontrol=False)
+        return sqlite3.connect(os.path.join(t, "mevzuat2.db")).execute(sorgu).fetchall()
 
 
 def dugumler():

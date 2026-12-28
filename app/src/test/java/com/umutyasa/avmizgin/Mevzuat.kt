@@ -6,7 +6,7 @@ import java.io.File
 object Mevzuat {
     val liste: List<Madde> by lazy {
         var id = 0
-        (JsonOku(File("src/main/assets/mevzuat.json").readText()).deger() as List<*>).flatMap { k ->
+        (JsonOku(File("../tools/mevzuat.json").readText()).deger() as List<*>).flatMap { k ->
             k as Map<*, *>
             (k["maddeler"] as List<*>).map { m ->
                 m as Map<*, *>

@@ -5,7 +5,7 @@ import collections, json, os, re, sys
 
 K = os.path.dirname(os.path.abspath(__file__))
 KOTLIN = os.path.join(K, "..", "app/src/main/java/com/umutyasa/avmizgin")
-data = json.load(open(os.path.join(K, "..", "app/src/main/assets/mevzuat.json"), encoding="utf-8"))
+data = json.load(open(os.path.join(K, "mevzuat.json"), encoding="utf-8"))
 UST = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 hata = []
 # Kanunun numaralı son maddesi; araya giren harfli maddelerle birlikte sıra kesintisiz olmalı.

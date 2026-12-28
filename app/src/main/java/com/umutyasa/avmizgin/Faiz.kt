@@ -5,8 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
@@ -19,9 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.util.Locale
 
 private val TRF = Locale("tr", "TR")
@@ -44,28 +40,6 @@ fun SureAraclari(vm: VM) {
     }
 }
 
-@Composable
-fun TarihSec(etiket: String, gun: LocalDate, degis: (LocalDate) -> Unit) {
-    var ac by remember { mutableStateOf(false) }
-    OutlinedButton({ ac = true }, Modifier.fillMaxWidth()) {
-        Icon(Icons.Rounded.Event, null); Spacer(Modifier.width(8.dp)); Text("$etiket: ${tarihYaz(gun).substringBefore(",")}")
-    }
-    if (ac) TarihDialog(gun, { ac = false }) { degis(it); ac = false }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun TarihDialog(gun: LocalDate, kapat: () -> Unit, sec: (LocalDate) -> Unit) {
-    val st = rememberDatePickerState(initialSelectedDateMillis = gun.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-    DatePickerDialog(
-        onDismissRequest = kapat,
-        confirmButton = {
-            TextButton({ st.selectedDateMillis?.let { sec(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: kapat() }) { Text("Tamam") }
-        },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    ) { DatePicker(st) }
-}
-
 private val FAIZ_TURLERI = listOf(YASAL_FAIZ, AVANS_FAIZI, GEC_ODEME_FAIZI)
 
 private fun gunKisa(d: LocalDate) = "${d.dayOfMonth}.${d.monthValue}.${d.year}"
@@ -81,7 +55,7 @@ fun FaizEkrani(ilkBas: LocalDate = LocalDate.now().minusMonths(6), ilkBit: Local
     // Oranı henüz uygulamada olmayan dönem için kullanıcının girdiği oran
     var yeniOran by rememberSaveable(tur) { mutableStateOf("") }
     val b = LocalDate.ofEpochDay(bas); val e = LocalDate.ofEpochDay(bit)
-    val anapara = tutarAl(ana)
+    val anapara = tutarAl(ana)?.let { it / 100.0 }
     val ozel = tur >= FAIZ_TURLERI.size
     val secilen = if (ozel) oranAl(oran)?.let { ozelFaiz(it) } else FAIZ_TURLERI[tur]
     val satirlar = if (anapara != null && anapara > 0 && secilen != null) faizHesapla(anapara, b, e, secilen, oranAl(yeniOran)) else emptyList()

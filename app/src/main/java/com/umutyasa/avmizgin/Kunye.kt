@@ -103,3 +103,22 @@ fun temizSnippet(ham: String): String {
     if (son >= 0 && t.indexOf('>', son) < 0) t = t.substring(0, son)
     return htmlVarlikCoz(t).replace('\u00A0', ' ').replace(Regex("\\s+"), " ").trim()
 }
+
+// ---------- Karar metni ----------
+
+/** @param ilk paragrafın başı; değilse çok uzun paragrafın, cümle sonundan bölünmüş devamıdır */
+class Parca(val metin: String, val ilk: Boolean)
+
+/** Kararı çizilecek parçalara böler. Metinden harf eksilmez; yalnız boş satırlar ve satır uçlarındaki boşluklar gider. */
+fun parcala(metin: String, enUzun: Int): List<Parca> = buildList {
+    for (p in metin.split('\n').map { it.trim() }.filter { it.isNotEmpty() }) {
+        var bas = 0
+        while (p.length - bas > enUzun) {
+            val sinir = p.lastIndexOf(". ", bas + enUzun).takeIf { it > bas + enUzun / 3 } ?: p.lastIndexOf(' ', bas + enUzun).takeIf { it > bas } ?: (bas + enUzun)
+            val son = minOf(sinir + 1, p.length)
+            add(Parca(p.substring(bas, son).trim(), bas == 0))
+            bas = son
+        }
+        if (bas < p.length) add(Parca(p.substring(bas).trim(), bas == 0))
+    }
+}

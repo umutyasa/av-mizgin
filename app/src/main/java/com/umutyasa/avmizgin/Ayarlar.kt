@@ -57,6 +57,7 @@ fun AyarEkrani(vm: VM) {
                 }
                 Kart("💾 Yedekleme") { Yedekleme(vm) }
                 Kart("🔒 Gizlilik") { Gizlilik(vm) }
+                Kart("🛠️ Hata kaydı") { HataKaydi() }
                 Kart("ℹ️ Hakkında") {
                     Text("${if (BuildConfig.DENEME) "Av.Mizgin Deneme" else "Av.Mizgin"} · sürüm ${BuildConfig.VERSION_CODE}", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
@@ -67,6 +68,29 @@ fun AyarEkrani(vm: VM) {
             }
         }
     }
+}
+
+@Composable
+private fun HataKaydi() {
+    val ctx = LocalContext.current
+    var sayi by remember { mutableIntStateOf(Hata.sayi(ctx)) }
+    var goster by remember { mutableStateOf(false) }
+    Text(
+        if (sayi == 0) "Kayıtlı hata yok. Uygulama bir hata verirse yeri burada saklanır."
+        else "$sayi hata kaydı var. Kayıtta müvekkil bilgisi yoktur; siz paylaşmadıkça telefondan çıkmaz.",
+        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (sayi > 0) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton({ goster = true }) { Text("Göster") }
+        TextButton({ Hata.sil(ctx); sayi = 0 }) { Text("Sil") }
+    }
+    if (goster) AlertDialog(
+        onDismissRequest = { goster = false },
+        title = { Text("Hata kaydı") },
+        text = { Text(remember { Hata.metin(ctx) }, Modifier.verticalScroll(rememberScrollState()), fontSize = 11.sp, lineHeight = 15.sp) },
+        confirmButton = { TextButton({ metinPaylas(ctx, Hata.metin(ctx), "Av.Mizgin hata kaydı") }) { Text("Paylaş") } },
+        dismissButton = { TextButton({ goster = false }) { Text("Kapat") } },
+    )
 }
 
 @Composable
@@ -127,37 +151,21 @@ private fun ParolaBelirleDialog(kapat: () -> Unit, tamam: (String) -> Unit) {
         tekrar.isNotEmpty() && p != tekrar -> "İki parola aynı değil"
         else -> null
     }
-    AlertDialog(
-        onDismissRequest = kapat,
-        title = { Text("Yedek parolası") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Parolayı güvenli bir yere not edin. Unutursanız yedek hiçbir şekilde açılamaz.", fontSize = 14.sp)
-                ParolaAlani("Parola", p) { p = it }
-                ParolaAlani("Parola (tekrar)", tekrar) { tekrar = it }
-                Text(hata ?: "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = { TextButton({ tamam(p) }, enabled = hata == null && p == tekrar) { Text("Devam") } },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    )
+    YaziPenceresi("Yedek parolası", kapat, "Devam", { tamam(p) }, hata == null && p == tekrar, p.isNotEmpty()) {
+        Text("Parolayı güvenli bir yere not edin. Unutursanız yedek hiçbir şekilde açılamaz.", fontSize = 14.sp)
+        ParolaAlani("Parola", p) { p = it }
+        ParolaAlani("Parola (tekrar)", tekrar) { tekrar = it }
+        Text(hata ?: "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
 private fun ParolaSorDialog(hata: String?, kapat: () -> Unit, tamam: (String) -> Unit) {
     var p by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = kapat,
-        title = { Text("Yedeğin parolası") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ParolaAlani("Parola", p) { p = it }
-                if (hata != null) Text(hata, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        confirmButton = { TextButton({ tamam(p) }, enabled = p.isNotEmpty()) { Text("Aç") } },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    )
+    YaziPenceresi("Yedeğin parolası", kapat, "Aç", { tamam(p) }, p.isNotEmpty(), p.isNotEmpty()) {
+        ParolaAlani("Parola", p) { p = it }
+        if (hata != null) Text(hata, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 @Composable
@@ -215,15 +223,10 @@ private fun ColumnScope.Gizlilik(vm: VM) {
     Spacer(Modifier.height(4.dp))
     TextButton({ silinsin = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(0.dp)) { Text("Tüm verileri sil") }
 
-    if (silinsin) AlertDialog(
-        onDismissRequest = { silinsin = false },
-        title = { Text("Tüm veriler silinsin mi?") },
-        text = { Text("Dosyalar, belgeler, kararlar, notlar, favoriler, hatırlatmalar, ayarlar ve açılış fotoğrafı bu telefondan silinir, uygulama kapanır. Geri alınamaz. Önce yedek almanız önerilir.") },
-        confirmButton = {
-            TextButton({ (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Hepsini sil") }
-        },
-        dismissButton = { TextButton({ silinsin = false }) { Text("Vazgeç") } },
-    )
+    if (silinsin) OnayPenceresi(
+        "Tüm veriler silinsin mi?", "Dosyalar, belgeler, kararlar, notlar, favoriler, hatırlatmalar, ayarlar ve açılış fotoğrafı bu telefondan silinir, uygulama kapanır. Geri alınamaz. Önce yedek almanız önerilir.",
+        "Hepsini sil", { silinsin = false },
+    ) { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }
 }
 
 @Composable

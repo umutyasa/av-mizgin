@@ -59,4 +59,18 @@ class KunyeTest {
         assertEquals("“ifade” ç", temizSnippet("&ldquo;ifade&rdquo; &#231;"))
         assertTrue(temizSnippet("<em>a</em> <em>b</em>").count { it == VURGU_AC } == 2)
     }
+
+    @Test fun uzun_karar_harf_kaybetmeden_bolunur() {
+        val cumle = "Davacı vekili, müvekkilinin alacağının ödenmediğini ileri sürmüştür. "
+        val metin = "MAHKEMESİ : Ankara\n\n  " + cumle.repeat(400).trim() + "\n" + "a".repeat(7_000) + "\nSONUÇ: Bozulmasına."
+        val l = parcala(metin, 3_000)
+        assertTrue(l.all { it.metin.isNotEmpty() && it.metin.length <= 3_001 })
+        assertEquals(4, l.count { it.ilk })
+        fun yalin(s: String) = s.filterNot { it.isWhitespace() }
+        assertEquals(yalin(metin), yalin(l.joinToString("") { it.metin }))
+        // Bölünme cümle sonunda olur.
+        assertTrue(l.filter { it.metin.startsWith("Davacı") }.let { it.size > 5 && it.all { p -> p.metin.endsWith(".") } })
+        assertEquals(listOf("a", "b"), parcala("a\n \nb\n", Int.MAX_VALUE).map { it.metin })
+        assertTrue(parcala(" \n", 10).isEmpty())
+    }
 }

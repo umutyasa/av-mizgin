@@ -12,3 +12,6 @@ ekranlar/
 cikti/
 v44.apk
 __pycache__/
+
+# tools/mevzuat_db.py üretir
+app/src/main/assets/kanun.db

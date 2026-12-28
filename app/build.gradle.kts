@@ -51,7 +51,7 @@ android {
             signingConfig = signingConfigs.getByName("dev")
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
@@ -61,6 +61,10 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+}
+
+tasks.named("preBuild") {
+    doFirst { check(file("src/main/assets/kanun.db").exists()) { "Önce python3 tools/mevzuat_db.py çalıştırın" } }
 }
 
 dependencies {

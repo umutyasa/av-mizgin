@@ -34,7 +34,7 @@ object Yedek {
         val k = db.withTransaction {
             Kayitlar(
                 d.dosyaListe(), d.durusmaListe(), d.tahsilatListe(), d.masrafListe(), d.belgeListe(),
-                db.dao().kararListe(), d.notListe(), db.dao().favoriListe(), Hatirlatma.sureler(ctx), System.currentTimeMillis(),
+                db.dao().kararListe(), d.notListe(), db.dao().favoriListe(), Hatirlatma.sureler(ctx), dilekceTaslaklari(d.taslakListe()), System.currentTimeMillis(),
             )
         }
         val no = k.dosya.mapTo(HashSet()) { it.id }
@@ -46,7 +46,7 @@ object Yedek {
 
     private fun <T> yazDizi(l: List<T>, f: JSONObject.(T) -> Unit) = JSONArray().also { a -> l.forEach { a.put(JSONObject().apply { f(it) }) } }
 
-    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", 3).put("zaman", k.zaman)
+    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", 4).put("zaman", k.zaman)
         .put("dosya", yazDizi(k.dosya) {
             put("id", it.id).put("kimlik", it.kimlik).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme)
                 .put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)
@@ -62,23 +62,25 @@ object Yedek {
         .put("notlar", yazDizi(k.not) { put("kod", it.kod).put("no", it.no).put("metin", it.metin).put("renk", it.renk).put("guncelleme", it.guncelleme) })
         .put("favori", yazDizi(k.favori) { put("kod", it.kod).put("no", it.no).put("baslik", it.baslik).put("eklenme", it.eklenme) })
         .put("hatirlatma", yazDizi(k.hatirlatma) { put("ms", it.ms).put("kod", it.kod).put("metin", it.metin).put("tarih", it.tarih).put("anahtar", it.anahtar).put("gun", it.gun) })
+        .put("taslak", yazDizi(k.taslak) { put("anahtar", it.anahtar).put("metin", it.metin).put("guncelleme", it.guncelleme) })
 
-    /** Sürüm 1, uygulamanın 51 ve öncesindeki parolasız yedeğidir; belge, karar, hatırlatma ve kimlik içermez. 2'de madde numaraları eskidir. */
+    /** Sürüm 1, uygulamanın 51 ve öncesindeki parolasız yedeğidir; belge, karar, hatırlatma ve kimlik içermez. 2'de madde numaraları eskidir; 3'te ve öncesinde tutarlar liradır. */
     fun coz(o: JSONObject): Kayitlar {
         fun <T> dizi(ad: String, f: JSONObject.() -> T): List<T> {
             val a = o.optJSONArray(ad) ?: return emptyList()
             return (0 until a.length()).map { a.getJSONObject(it).f() }
         }
         val surum = o.getInt("surum")
-        if (surum > 3) throw YedekDegil("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin")
+        if (surum > 4) throw YedekDegil("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin")
+        fun JSONObject.kurus(ad: String): Long = if (surum < 4) lirayiKurusa(getDouble(ad)) else getLong(ad)
         val k = Kayitlar(
             dosya = dizi("dosya") {
                 Dosya(getLong("id"), getString("muvekkil"), optString("karsiTaraf"), optString("mahkeme"), optString("esas"), optString("konu"),
-                    optDouble("ucret", 0.0), optBoolean("kapali"), optString("notlar"), optLong("eklenme"), optString("kimlik"))
+                    if (has("ucret")) kurus("ucret") else 0L, optBoolean("kapali"), optString("notlar"), optLong("eklenme"), optString("kimlik"))
             },
             durusma = dizi("durusma") { Durusma(getLong("id"), getLong("dosyaId"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
-            tahsilat = dizi("tahsilat") { Tahsilat(getLong("id"), getLong("dosyaId"), getDouble("tutar"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
-            masraf = dizi("masraf") { Masraf(getLong("id"), getLong("dosyaId"), getDouble("tutar"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
+            tahsilat = dizi("tahsilat") { Tahsilat(getLong("id"), getLong("dosyaId"), kurus("tutar"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
+            masraf = dizi("masraf") { Masraf(getLong("id"), getLong("dosyaId"), kurus("tutar"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
             belge = dizi("belge") { Belge(getLong("id"), getLong("dosyaId"), getString("ad"), getString("dosyaAdi"), getLong("zaman"), getString("kimlik")) },
             karar = dizi("karar") {
                 KararKayit(getString("id"), optString("daire"), optString("esas"), optString("karar"), optString("tarih"), optString("mahkeme"),
@@ -87,6 +89,7 @@ object Yedek {
             not = dizi("notlar") { MaddeNot(getString("kod"), getString("no"), optString("metin"), optInt("renk"), optLong("guncelleme")) },
             favori = dizi("favori") { Favori(getString("kod"), getString("no"), optString("baslik"), optLong("eklenme")) },
             hatirlatma = dizi("hatirlatma") { Hatirlatma.Kayit(getLong("ms"), getInt("kod"), getString("metin"), optString("tarih"), optString("anahtar"), optLong("gun")) },
+            taslak = dizi("taslak") { Taslak(getString("anahtar"), getString("metin"), optLong("guncelleme")) },
             zaman = o.optLong("zaman"),
         )
         val n = if (surum < 3) k.yeniNumarayla() else k
@@ -228,6 +231,7 @@ object Yedek {
                 y.karar.forEach { db.dao().kararKaydet(it) }
                 y.not.forEach { d.notKaydet(it) }
                 y.favori.forEach { db.dao().favoriEkle(it) }
+                y.taslak.forEach { d.taslakKaydet(it) }
             }
         } catch (e: Throwable) {
             kopyalanan.forEach { it.delete() }
@@ -270,7 +274,8 @@ object Yedek {
             val plan = yedekPlanla(coz(JSONObject(f.readText())), topla(ctx), System.currentTimeMillis()) { false }
             uygula(ctx, Acilan(plan, emptyMap()))
             plan.yeni.takeIf { it.sayi > 0 }?.ozet()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Hata.yaz(ctx, "Google kopyası okunurken", e)
             // Okunamayan kopyanın üzerine yazılmasın.
             f.renameTo(File(ctx.filesDir, "oto_yedek_okunamadi.json"))
             null

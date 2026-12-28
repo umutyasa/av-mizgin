@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,24 +40,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 
-class VM(app: Application) : AndroidViewModel(app) {
+@OptIn(FlowPreview::class)
+/** @param durumu telefon uygulamayı arka planda kapatırsa kaldığı yer buradan geri gelir ([konum]) */
+class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
+    private val eskiKonum: Bundle = durumu.get<Bundle>("konum") ?: Bundle.EMPTY
     private val prefs = app.getSharedPreferences("veri", android.content.Context.MODE_PRIVATE)
     private val db = AppDb.get(app)
+    private val kanunlar = CompletableDeferred<KanunDb>()
     private val dao = db.dao()
     val ddao = db.dosyaDao()
     val dosyalar = ddao.dosyalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -85,10 +100,46 @@ class VM(app: Application) : AndroidViewModel(app) {
     fun kaydetPunto() { prefs.edit().putInt("punto", punto).apply() }
     fun temaSec(i: Int) { tema = i; prefs.edit().putInt("tema", i).apply() }
     fun sonTemizle() { son = emptyList(); prefs.edit().remove("son").apply() }
-    fun notKaydet(kod: String, no: String, metin: String, renk: Int) = viewModelScope.launch {
-        if (metin.isBlank() && renk == 0) ddao.notSil(kod, no)
-        else ddao.notKaydet(MaddeNot(kod, no, metin.trim(), renk, System.currentTimeMillis()))
+
+    // ---------- Taslaklar ----------
+
+    /** Kaydedilmemiş yazılar, anahtarıyla. Açılışta okunana kadar null. */
+    var taslaklar by mutableStateOf<Map<String, Taslak>?>(null)
+        private set
+    private val taslakIsi = HashMap<String, Job>()
+    /** Ekran kapanıp VM silinse de son yazılan harfler kaydedilsin diye ayrı durur. */
+    private val yazici = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private suspend fun taslakOku() { taslaklar = ddao.taslakListe().associateBy { it.anahtar } + (taslaklar ?: emptyMap()) }
+
+    /** Yazılanı saklar; [metin] null ise taslağı siler. */
+    fun taslakYaz(anahtar: String, metin: String?) {
+        val l = taslaklar ?: emptyMap()
+        if (l[anahtar]?.metin == metin) return
+        val t = metin?.let { Taslak(anahtar, it, System.currentTimeMillis()) }
+        taslaklar = if (t == null) l - anahtar else l + (anahtar to t)
+        taslakIsi[anahtar]?.cancel()
+        taslakIsi[anahtar] = yazici.launch {
+            if (t == null) ddao.taslakSil(anahtar) else { delay(300); ddao.taslakKaydet(t) }
+        }
     }
+
+    /** Açık maddenin kaydedilmemiş notu varken başka yere gidilirse önce sorulur; cevaptan sonra bu iş yapılır. */
+    var notSorusu by mutableStateOf<(() -> Unit)?>(null)
+    private fun nottanCik(f: () -> Unit) {
+        val m = maddeler.getOrNull(aktif)
+        if (m != null && taslaklar?.containsKey(notAnahtari(m)) == true) notSorusu = f else f()
+    }
+
+    fun notKaydet(m: Madde, metin: String, renk: Int) = viewModelScope.launch {
+        val n = MaddeNot(m.kanunKodu, m.maddeNo, metin.trim(), renk, System.currentTimeMillis())
+        val bos = n.metin.isEmpty() && renk == 0
+        if (bos) ddao.notSil(n.kod, n.no) else ddao.notKaydet(n)
+        // Taslak, ekrandaki not yenilendikten sonra silinir; arada eski not görünmesin.
+        notlar.first { l -> l.firstOrNull { it.kod == n.kod && it.no == n.no }.let { if (bos) it == null else it == n } }
+        taslakYaz(notAnahtari(m), null)
+    }
+
     // ---------- Yedek ----------
 
     /** Ayarlar ekranındaki yedek işinin o anki adımı; null ise bekleyen iş yok. Sonuç [bildirim]'e yazılır. */
@@ -108,7 +159,10 @@ class VM(app: Application) : AndroidViewModel(app) {
     private fun yedekIsi(metin: String, hata: String, f: suspend () -> YedekAdim?) = viewModelScope.launch {
         bildirim = null
         yedek = YedekAdim.Calisiyor(metin)
-        yedek = try { f() } catch (e: CancellationException) { throw e } catch (e: Exception) { bildirim = "$hata: ${e.message ?: "bilinmeyen hata"}"; null }
+        yedek = try { f() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            if (e !is YedekDegil && e !is YedekBozuk) Hata.yaz(getApplication(), hata, e)
+            bildirim = "$hata: ${e.message ?: "bilinmeyen hata"}"; null
+        }
     }
 
     fun yedekAl(parola: String) = yedekIsi("Yedek hazırlanıyor…", "Yedek alınamadı") {
@@ -143,6 +197,7 @@ class VM(app: Application) : AndroidViewModel(app) {
 
     fun geriYukleUygula(a: Yedek.Acilan) = yedekIsi("Kayıtlar ekleniyor…", "Geri yüklenemedi, hiçbir şey değişmedi") {
         Yedek.uygula(getApplication(), a)
+        taslakOku()
         bildirim = "Geri yüklendi: ${a.plan.yeni.ozet()}"
         null
     }
@@ -171,7 +226,9 @@ class VM(app: Application) : AndroidViewModel(app) {
     fun adGizleAyarla(gizle: Boolean) { adGizle = gizle; Hatirlatma.adGizleAyarla(getApplication(), gizle) }
 
     /** Dosyayı bütün kayıtlarıyla siler. Kayıtlar tek işlemde gider, belge dosyaları ondan sonra silinir. */
-    fun dosyaSil(id: Long) = viewModelScope.launch {
+    fun dosyaSil(d: Dosya) = viewModelScope.launch {
+        val id = d.id
+        taslaklar?.keys?.filter { it == "dosya|${d.kimlik}" || it.startsWith("dilekce|${d.kimlik}|") }?.forEach { taslakYaz(it, null) }
         val belge = ddao.dosyaBelgeleri(id)
         db.withTransaction {
             ddao.dosyaBelgeSil(id); ddao.dosyaMasrafSil(id); ddao.dosyaDurusmaSil(id); ddao.dosyaTahsilatSil(id); ddao.dosyaSil(id)
@@ -188,10 +245,10 @@ class VM(app: Application) : AndroidViewModel(app) {
         if (r == SnackbarResult.ActionPerformed) geriAl() else kalici()
     }
 
-    var sekme by mutableIntStateOf(0)
+    var sekme by mutableIntStateOf(eskiKonum.getInt("sekme"))
     var web by mutableStateOf<Pair<String, String>?>(null)
 
-    var kSorgu by mutableStateOf("")
+    var kSorgu by mutableStateOf(eskiKonum.getString("kSorgu", ""))
     var kSonuc by mutableStateOf<List<Karar>>(emptyList())
     var kToplam by mutableIntStateOf(0)
     private var kSayfa = 0
@@ -199,7 +256,7 @@ class VM(app: Application) : AndroidViewModel(app) {
     var kHata by mutableStateOf<String?>(null)
     var kAranan by mutableStateOf("")
     var kYapildi by mutableStateOf(false)
-    var f by mutableStateOf(Filtre())
+    var f by mutableStateOf(Filtre.oku(eskiKonum.getString("filtre")))
     var daireler by mutableStateOf<List<Secenek>>(emptyList())
     var sonuclar by mutableStateOf<List<Secenek>>(emptyList())
     var son by mutableStateOf(prefs.getString("son", "")!!.split(",").filter { it.contains("|") })
@@ -208,7 +265,7 @@ class VM(app: Application) : AndroidViewModel(app) {
     var acikYukleniyor by mutableStateOf(false)
     var acikHata by mutableStateOf<String?>(null)
 
-    var aramaMetni by mutableStateOf("")
+    var aramaMetni by mutableStateOf(eskiKonum.getString("arama", ""))
     var sonuc by mutableStateOf<List<Madde>>(emptyList())
     var oneri by mutableStateOf<String?>(null)
     var ilgili by mutableStateOf<List<String>>(emptyList())
@@ -286,7 +343,7 @@ class VM(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("son", son.joinToString(",")).apply()
     }
 
-    fun ictihatAra(q: String) { kapat(); kSorgu = q; sekme = 2; f = Filtre(); kararAra(q) }
+    fun ictihatAra(q: String) = nottanCik { kapat(); kSorgu = q; sekme = 2; f = Filtre(); kararAra(q) }
 
     private var acikIs: Job? = null
     /** Açık kararda sarıyla işaretlenecek kelimeler. Kaydedilen karar aramadan bağımsız açılır, işaretsizdir. */
@@ -302,7 +359,14 @@ class VM(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun kayitAc(k: KararKayit) { acikIs?.cancel(); acikVurgu = emptyList(); acik = k.detay(); acikGoster = true; acikHata = null; acikYukleniyor = false }
+    fun kayitAc(k: KararKayit) {
+        acikIs?.cancel()
+        acikVurgu = emptyList(); acik = null; acikGoster = true; acikHata = null; acikYukleniyor = true
+        acikIs = viewModelScope.launch {
+            acik = k.copy(metin = dao.kararMetni(k.id)).detay()
+            acikYukleniyor = false
+        }
+    }
 
     fun kararKapat() { acikIs?.cancel(); acikGoster = false; acik = null }
 
@@ -311,7 +375,40 @@ class VM(app: Application) : AndroidViewModel(app) {
         else dao.kararKaydet(KararKayit(d.id, d.daire, d.esas, d.karar, d.tarih, d.mahkeme, d.sonuc, d.tur, d.metin, System.currentTimeMillis()))
     }
 
+    // ---------- Kaldığı yer ----------
+
+    /** Yalnız düz değerler: güncellemeden sonra eski sürümün sakladığı da okunabilsin. */
+    private fun konum() = Bundle().apply {
+        putInt("sekme", sekme)
+        putString("kanun", kanunKod)
+        putString("madde", maddeler.getOrNull(aktif)?.maddeNo)
+        putBoolean("disaridan", disaridan)
+        putString("arama", aramaMetni)
+        putString("kSorgu", kSorgu); putString("filtre", f.yaz())
+        if (kYapildi) putString("kAranan", kAranan)
+        acik?.takeIf { acikGoster }?.let { putStringArray("karar", arrayOf(it.id, it.daire, it.esas, it.karar, it.tarih, it.mahkeme, it.sonuc, it.tur)) }
+    }
+
+    private fun konumaDon() {
+        val kod = eskiKonum.getString("kanun")
+        if (kod != null && kanunKod == null) viewModelScope.launch {
+            maddeler = kanunlar.await().kanun(kod); kanunKod = kod
+            aktif = eskiKonum.getString("madde")?.let { dizin[kod]?.bul(it) } ?: -1
+            disaridan = eskiKonum.getBoolean("disaridan") && aktif >= 0
+        }
+        eskiKonum.getString("kAranan")?.let { kararAra(it) }
+        eskiKonum.getStringArray("karar")?.takeIf { it.size == 8 }?.let { k ->
+            viewModelScope.launch {
+                val kayitli = dao.kararBasliklari().firstOrNull { it.id == k[0] }
+                if (kayitli != null) kayitAc(kayitli) else kararAc(Karar(k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], ""))
+            }
+        }
+    }
+
+    // ---------- Açılış ----------
+
     init {
+        durumu.setSavedStateProvider("konum") { konum() }
         Hatirlatma.yenidenKur(app)
         // Duruşma ya da dosya her değiştiğinde hatırlatmalar kayıtlarla eşitlenir.
         viewModelScope.launch {
@@ -320,24 +417,44 @@ class VM(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Yedek.geciciSil(app) } // yarım kalmış geri yüklemenin açılmış belgeleri
             otoGelen = runCatching { Yedek.otoIceriAl(app) }.getOrNull()
-            // Google yedeğine giren kopya, kayıtlar değiştikçe yenilenir.
-            merge(dosyalar, durusmalar, tahsilatlar, masraflar, notlar, favoriler, kayitlar, Hatirlatma.degisim).collectLatest {
+            taslakOku()
+            launch { runCatching { artikSil(app, ddao) } }
+            // Google yedeğine giren kopya, kayıtlar değiştikçe yenilenir. Dilekçe yazılırken her harfte değil, ara verilince.
+            merge(
+                dosyalar, durusmalar, tahsilatlar, masraflar, notlar, favoriler, kayitlar, Hatirlatma.degisim,
+                snapshotFlow { taslaklar }.filterNotNull().drop(1).debounce(5_000),
+            ).collectLatest {
                 delay(500)
-                try { Yedek.otoYaz(app) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AvMizgin", "Google kopyası yazılamadı", e) }
+                try { Yedek.otoYaz(app) } catch (e: CancellationException) { throw e } catch (e: Exception) { Hata.yaz(app, "Google kopyası yazılırken", e) }
             }
         }
         lookupYukle()
         viewModelScope.launch { guncel = runCatching { yeniSurumVarMi() }.getOrNull() }
-        viewModelScope.launch {
-            runCatching {
-                ilkYukleme(app, dao)
-                dizin = dao.numaralar().groupBy({ it.kanunKodu }, { it.maddeNo }).mapValues { MaddeDizini(it.value) }
-                hazir = true
-                val liste = dao.hepsi()
-                indeks = withContext(Dispatchers.Default) { Indeks(liste) }
-                indeksHazir = true
-                if (aramaMetni.isNotBlank()) ara(aramaMetni)
-            }.onFailure { hata = "Veri yüklenemedi"; hazir = true }
+        veriYukle()
+        konumaDon()
+    }
+
+    /** Kanun dosyasını açar, sonra arama dizinini kurar. Olmazsa [hata] ana ekranda "Tekrar dene" düğmesiyle görünür. */
+    fun veriYukle() = viewModelScope.launch {
+        hata = null
+        val bas = SystemClock.elapsedRealtime()
+        try {
+            val k = KanunDb.ac(getApplication())
+            dizin = k.numaralar().let { n -> withContext(Dispatchers.Default) { n.mapValues { MaddeDizini(it.value) } } }
+            kanunlar.complete(k)
+            hazir = true
+            Log.i("AvMizgin", "SURE kanunlar ${SystemClock.elapsedRealtime() - bas} ms")
+            favoriBasliklariniYenile(getApplication(), k, dao)
+            val liste = k.hepsi()
+            indeks = withContext(Dispatchers.Default) { Indeks(liste) }
+            indeksHazir = true
+            Log.i("AvMizgin", "SURE arama ${SystemClock.elapsedRealtime() - bas} ms")
+            if (aramaMetni.isNotBlank()) ara(aramaMetni)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Hata.yaz(getApplication(), "Kanunlar yüklenirken", e)
+            hata = "Telefonda boş yer kalmamış olabilir. Biraz yer açıp tekrar deneyin."
         }
     }
 
@@ -347,6 +464,7 @@ class VM(app: Application) : AndroidViewModel(app) {
         runCatching { indirVeKur(getApplication(), s) { durum = "İndiriliyor %$it" } }
             .onSuccess { durum = null }
             .onFailure {
+                if (it !is IOException && it.message !in setOf("izin", "bozuk")) Hata.yaz(getApplication(), "Güncelleme", it)
                 durum = when (it.message) {
                     "izin" -> "İzin verip tekrar bas"
                     "bozuk" -> "İnen dosya doğrulanamadı, kurulmadı. Tekrar dene"
@@ -357,7 +475,7 @@ class VM(app: Application) : AndroidViewModel(app) {
 
     fun kanunAc(kod: String) = viewModelScope.launch {
         okuVurgu = emptyList(); izler.clear()
-        maddeler = dao.kanunMaddeleri(kod); kanunKod = kod; aktif = -1
+        maddeler = kanunlar.await().kanun(kod); kanunKod = kod; aktif = -1
     }
 
     private class Iz(val kod: String, val no: String, val yer: Int, val disaridan: Boolean, val vurgu: List<String>)
@@ -371,7 +489,7 @@ class VM(app: Application) : AndroidViewModel(app) {
 
     private suspend fun maddeyeGit(kod: String, no: String, yer: Int = 0) {
         if (kanunKod != kod || maddeler.isEmpty()) {
-            maddeler = dao.kanunMaddeleri(kod)
+            maddeler = kanunlar.await().kanun(kod)
             disaridan = true
         }
         kanunKod = kod
@@ -386,15 +504,17 @@ class VM(app: Application) : AndroidViewModel(app) {
     }
 
     /** Açık maddenin metnindeki atıfa dokunuldu. @param yer o anki kaydırma konumu */
-    fun atifAc(kod: String, no: String, yer: Int) = viewModelScope.launch {
-        maddeler.getOrNull(aktif)?.let { izler.addLast(Iz(it.kanunKodu, it.maddeNo, yer, disaridan, okuVurgu)) }
-        okuVurgu = emptyList()
-        maddeyeGit(kod, no)
+    fun atifAc(kod: String, no: String, yer: Int) = nottanCik {
+        viewModelScope.launch {
+            maddeler.getOrNull(aktif)?.let { izler.addLast(Iz(it.kanunKodu, it.maddeNo, yer, disaridan, okuVurgu)) }
+            okuVurgu = emptyList()
+            maddeyeGit(kod, no)
+        }
     }
 
-    fun maddeSec(i: Int) { acilisYeri = 0; aktif = i }
+    fun maddeSec(i: Int) = nottanCik { acilisYeri = 0; aktif = i }
 
-    fun geri() {
+    fun geri() = nottanCik {
         val iz = if (aktif >= 0) izler.removeLastOrNull() else null
         if (iz == null) kapat()
         else viewModelScope.launch {
@@ -610,14 +730,14 @@ fun AnaEkran(vm: VM) {
                 }
             }
         }
-        if (!vm.hazir) item {
+        if (!vm.hazir && vm.hata == null) item {
             Column(Modifier.padding(16.dp)) {
                 Text("Mevzuat hazırlanıyor…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
-        vm.hata?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
+        vm.hata?.let { item { UyariKarti("Kanunlar açılamadı", it, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tekrar dene") { vm.veriYukle() } } }
         GRUPLAR.forEach { g ->
             item { BolumBasligi("${g.emoji} ${g.baslik}", g.renk) }
             items(g.kanunlar) { k -> KanunKart(k, g.renk, vm.dizin[k.kod]?.nolar?.size) { vm.kanunAc(k.kod) } }
@@ -735,7 +855,7 @@ fun AramaEkrani(vm: VM) {
     Column(Modifier.fillMaxSize()) {
         UstBar("Ara", "Tüm kanunlarda madde ve kelime")
         AramaKutusu(vm.aramaMetni, "Örn. kasten öldürme, tck 81, \"polise mukavemet\"") { vm.ara(it) }
-        if (!vm.indeksHazir) Text("Arama hazırlanıyor…", Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!vm.indeksHazir && vm.hata == null) Text("Arama hazırlanıyor…", Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         vm.oneri?.let { o ->
             Row(Modifier.fillMaxWidth().clickable { vm.ara(o) }.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 Text("Bunu mu demek istediniz: ", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

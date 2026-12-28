@@ -1,8 +1,6 @@
 package com.umutyasa.avmizgin
 
-import android.content.Intent
 import android.text.Html
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -24,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -88,6 +85,16 @@ data class Filtre(
     val sonucId: String? = null, val sira: String = "relevance",
 ) {
     val aktif get() = daireIds.isNotEmpty() || yilMin != null || yilMax != null || sonucId != null
+
+    /** Uygulama arka planda kapanınca saklanan biçim. */
+    fun yaz(): String = listOf(daireIds.joinToString(","), yilMin ?: "", yilMax ?: "", sonucId ?: "", sira).joinToString("|")
+
+    companion object {
+        fun oku(s: String?): Filtre {
+            val p = s?.split('|')?.takeIf { it.size == 5 } ?: return Filtre()
+            return Filtre(p[0].split(',').filter { it.isNotEmpty() }.toSet(), p[1].toIntOrNull(), p[2].toIntOrNull(), p[3].ifEmpty { null }, p[4])
+        }
+    }
 }
 
 suspend fun yargitayListe(yol: String): List<Secenek> = withContext(Dispatchers.IO) {
@@ -416,13 +423,15 @@ fun YilSecici(vm: VM, kapat: () -> Unit) {
 
 // ---------- Karar okuma ekranı ----------
 
+/** Bundan uzun kararda yalnız ekranda görünen paragraflar çizilir; orada yazı seçimi paragrafın içinde kalır. */
+private const val UZUN_KARAR = 40_000
+
 @Composable
 fun KararEkrani(vm: VM) {
     val d = vm.acik
     val ctx = LocalContext.current
-    val pano = LocalClipboardManager.current
     val kayitli = d != null && vm.kayitlar.collectAsState().value.any { it.id == d.id }
-    val tam = d?.let { "${it.baslik}\n${it.mahkeme} · ${it.tarih}\n\n${it.metin}" } ?: ""
+    fun tam(d: KararDetay) = "${d.baslik}\n${d.mahkeme} · ${d.tarih}\n\n${d.metin}"
 
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -431,50 +440,66 @@ fun KararEkrani(vm: VM) {
                     IconButton(onClick = { vm.kararKaydetDegistir(d, kayitli) }) {
                         Icon(if (kayitli) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Kaydet", tint = if (kayitli) Altin else Color.White)
                     }
-                    IconButton(onClick = {
-                        pano.setText(AnnotatedString(tam))
-                        Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
-                    }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
-                    IconButton(onClick = {
-                        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, tam), null))
-                    }) { Icon(Icons.Rounded.Share, "Paylaş") }
+                    IconButton(onClick = { metinKopyala(ctx, tam(d)) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
+                    IconButton(onClick = { metinPaylas(ctx, tam(d), d.baslik) }) { Icon(Icons.Rounded.Share, "Paylaş") }
                 }
             }
             when {
                 vm.acikYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 d == null -> BosDurum(R.drawable.b_bulut, vm.acikHata ?: "Karar açılamadı", "Bağlantını kontrol edip tekrar dene.")
-                else -> SelectionContainer {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                        Text(d.daire.uppercase(Locale("tr", "TR")), fontSize = 11.sp, letterSpacing = 1.sp, color = AltinYazi, fontWeight = FontWeight.Bold)
-                        Text(
-                            "${d.esas} E. · ${d.karar} K.", fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp),
-                        )
-                        Text("${d.tarih} · ${d.mahkeme}", Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SonucEtiketi(d.sonuc)
-                            if (d.tur.isNotBlank()) Text("  ${d.tur}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Altin))
-                        Spacer(Modifier.height(16.dp))
-                        d.metin.split("\n").filter { it.isNotBlank() }.forEach { p ->
-                            Text(
-                                vurgula(p.trim(), vm.acikVurgu), fontSize = vm.punto.sp, lineHeight = (vm.punto * 1.6f).sp,
-                                fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                        }
-                        Text(
-                            "Kaynak: Yargıtay Karar Arama (karararama.yargitay.gov.tr)", fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
-                        )
-                    }
-                }
+                else -> KararMetni(d, vm.punto, vm.acikVurgu)
             }
         }
     }
 }
+
+@Composable
+private fun KararMetni(d: KararDetay, punto: Int, isaret: List<String>) {
+    val parcalar by produceState<List<Parca>?>(null, d) { value = withContext(Dispatchers.Default) { parcala(d.metin, if (d.metin.length <= UZUN_KARAR) Int.MAX_VALUE else 3_000) } }
+    val l = parcalar ?: return
+    if (d.metin.length <= UZUN_KARAR) SelectionContainer {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+            KararBasligi(d)
+            l.forEach { KararParcasi(it, punto, isaret) }
+            KararKaynagi()
+        }
+    } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp)) {
+        item { SelectionContainer { Column { KararBasligi(d) } } }
+        items(l) { SelectionContainer { Column { KararParcasi(it, punto, isaret) } } }
+        item { KararKaynagi() }
+    }
+}
+
+@Composable
+private fun KararBasligi(d: KararDetay) {
+    Text(d.daire.uppercase(Locale("tr", "TR")), fontSize = 11.sp, letterSpacing = 1.sp, color = AltinYazi, fontWeight = FontWeight.Bold)
+    Text(
+        "${d.esas} E. · ${d.karar} K.", fontSize = 26.sp, fontWeight = FontWeight.Bold,
+        fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp),
+    )
+    Text("${d.tarih} · ${d.mahkeme}", Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SonucEtiketi(d.sonuc)
+        if (d.tur.isNotBlank()) Text("  ${d.tur}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.height(14.dp))
+    Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Altin))
+    Spacer(Modifier.height(6.dp))
+}
+
+@Composable
+private fun KararParcasi(p: Parca, punto: Int, isaret: List<String>) {
+    Text(
+        remember(p, isaret) { vurgula(p.metin, isaret) }, Modifier.padding(top = if (p.ilk) 10.dp else 0.dp), fontSize = punto.sp, lineHeight = (punto * 1.6f).sp,
+        fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onBackground,
+    )
+}
+
+@Composable
+private fun KararKaynagi() = Text(
+    "Kaynak: Yargıtay Karar Arama (karararama.yargitay.gov.tr)", fontSize = 12.sp,
+    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 22.dp),
+)
 
 // ---------- Favoriler (maddeler + kaydedilen kararlar) ----------
 

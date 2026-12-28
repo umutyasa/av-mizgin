@@ -60,6 +60,75 @@ def ekranlar():
         raise Hata("Kanunlar ekranı da gizlenmiş")
 
 
+def dosyayi_ac():
+    bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("KALAN BAKİYE")
+
+
+def taslak():
+    """Dilekçe yazılırken telefon uygulamayı öldürse de metin durur."""
+    acilis(); dosyayi_ac()
+    dokun(kaydirarak_bul("Dilekçe hazırla")[4]); bas("Cevap dilekçesi"); bekle("DAVALI")
+    kutuya_yaz(0, "TASLAKDENEME"); time.sleep(1); goruntu("yayin_dilekce_klavye")
+    if not ara("TASLAKDENEME"):
+        raise Hata("yazılan görünmüyor: " + str(yazilar()[:20]))
+    acilis(); dosyayi_ac()  # acilis() uygulamayı zorla kapatır
+    dokun(kaydirarak_bul("Dilekçe hazırla")[4]); bekle("Devam et"); bas("Taslak, "); bekle("TASLAKDENEME")
+    geri(); geri()
+
+
+def klavye():
+    """Klavye açıkken Kaydet düğmesine basılabilmeli."""
+    acilis(); bas("Ara"); bekle("Sık arananlar"); kutuya_yaz(0, "tck 82"); bas("Nitelikli"); bekle("Notum")
+    dokun(kaydirarak_bul("Bu madde için not ekleyin")[4]); time.sleep(2); yaz("klavyenotu"); time.sleep(1.5)
+    if not klavye_acik():
+        raise Hata("klavye açılmadı, deneme bir şey göstermez")
+    goruntu("yayin_not_klavye"); bas("Kaydet"); time.sleep(1.5)
+    n = veritabani("SELECT metin FROM madde_not WHERE kod = 'TCK' AND no = '82'")
+    if n != [("klavyenotu",)]:
+        raise Hata(f"klavye açıkken Kaydet'e basılamadı: {n}")
+    acilis(); dosyayi_ac(); bas("Düzenle"); bekle("Dosyayı düzenle")
+    dokun(ara("Mahkeme")[4]); time.sleep(2); yaz("X"); time.sleep(1)
+    if not klavye_acik():
+        raise Hata("formda klavye açılmadı")
+    goruntu("yayin_form_klavye"); bas("Kaydet"); time.sleep(1.5)
+    m = veritabani("SELECT mahkeme FROM dosya WHERE muvekkil = 'Ayşe Yılmaz'")
+    if "X" not in m[0][0]:
+        raise Hata(f"klavye açıkken form kaydedilemedi: {m}")
+    acilis(); dosyayi_ac(); bas("Düzenle"); kutuya_yaz(0, "Q"); geri(); geri(); bas("Kaydetme"); bekle("KALAN BAKİYE")
+
+
+def konum():
+    """Telefon arka plandaki uygulamayı kapatınca kaldığı madde ve menü geri gelir."""
+    acilis(); bas("Ara"); bekle("Sık arananlar"); kutuya_yaz(0, "tmk 166"); bas("Evlilik birliğinin"); bekle("Notum", "Madde 166"); time.sleep(1)
+    kaydir(); onceki = [y for y in yazilar() if len(y) > 40][:3]
+
+    def oldur():
+        ev(); time.sleep(3); kabuk("am", "kill", PKG); time.sleep(2)
+        if kabuk("pidof", PKG, kontrol=False).strip():
+            raise Hata("uygulama arka planda kapanmadı")
+        ac(); bas("Teşekkürler", sn=60)
+
+    oldur(); bekle("TMK · Madde 166"); time.sleep(2); goruntu("yayin_konum")
+    simdi = [y for y in yazilar() if len(y) > 40][:3]
+    if onceki[0] not in simdi and simdi[0] not in onceki:
+        raise Hata(f"maddenin başka yeri açıldı:\n{onceki}\n{simdi}")
+    geri(); bekle("tmk 166")  # Ara menüsü, yazılan aramayla
+    bas("Kanunlar"); dosyayi_ac(); oldur(); bekle("KALAN BAKİYE")
+    geri(); bekle("Dosyalarım")
+
+
+def ictihat():
+    """Küçültülmüş pakette gerçek Yargıtay araması. Servise ulaşılamazsa atlanır."""
+    acilis(); bas("İçtihat"); bekle("Künye", "künye"); bas("Kira tahliye")
+    m = bekle(" sonuç", "ulaşılamadı", sn=60)[0]
+    goruntu("yayin_ictihat")
+    if m != " sonuç":
+        print("   Yargıtay servisine ulaşılamadı, atlandı"); return
+    bas(" E., "); bekle("Kaynak: Yargıtay", " K.", sn=40); time.sleep(3); goruntu("yayin_karar")
+    if ara("Karar metni alınamadı") or len("".join(yazilar())) < 500:
+        raise Hata("karar metni gelmedi: " + str(yazilar()[:10]))
+
+
 def ayarlar():
     if not ara("Yedekleme"):
         bas("Ayarlar"); bekle("Yedekleme")
@@ -211,6 +280,10 @@ kabuk("svc", "power", "stayon", "true"); kabuk("logcat", "-b", "crash", "-c")
 bolum("ekranlar", ekranlar)
 DOLU = os.path.join(tempfile.mkdtemp(), "kayitlar.json")
 sh("pull", f"{VERI}/files/oto_yedek/kayitlar.json", DOLU, kontrol=False)
+bolum("yarım dilekçe", taslak)
+bolum("klavye", klavye)
+bolum("kaldığı yer", konum)
+bolum("içtihat", ictihat)
 bolum("yedek", yedek)
 bolum("uygulama kilidi", kilit)
 bolum("kabloyla kopyalama", kablo)

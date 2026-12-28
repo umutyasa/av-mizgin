@@ -2,25 +2,26 @@ package com.umutyasa.avmizgin
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.util.Log
+import android.database.sqlite.SQLiteException
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import java.io.File
+import java.io.IOException
 import java.util.UUID
+
+// Telefonda iki ayrı veritabanı vardır: AppDb kişisel kayıtları tutar; KanunDb uygulamayla gelen kanun metinleridir, hiç değişmez.
 
 /**
  * @param metin fıkra ve bentler ayrı satırdadır; dipnot işaretleri üst simgedir (¹²³), [isaretsiz] çıkarır
  * @param ust üst başlıkların yolu: "Sözleşmenin kurulması › Öneri ve kabul"
  * @param dipnot her satırı bir not: "12) 2/7/2012 tarihli ..."
  */
-@Entity(tableName = "madde", indices = [Index("kanunKodu")])
 data class Madde(
-    @PrimaryKey val id: Int,
+    val id: Int,
     val kanunKodu: String,
     val kanunAdi: String,
     val maddeNo: String,
@@ -45,10 +46,11 @@ data class KararKayit(
  */
 fun yeniKimlik(): String = UUID.randomUUID().toString()
 
+/** Bütün tutarlar kuruştur; Tutar.kt okur ve yazar. */
 @Entity(tableName = "dosya")
 data class Dosya(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val muvekkil: String, val karsiTaraf: String = "",
-    val mahkeme: String = "", val esas: String = "", val konu: String = "", val ucret: Double = 0.0,
+    val mahkeme: String = "", val esas: String = "", val konu: String = "", val ucret: Long = 0,
     val kapali: Boolean = false, val notlar: String = "", val eklenme: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
 )
@@ -61,14 +63,14 @@ data class Durusma(
 
 @Entity(tableName = "tahsilat")
 data class Tahsilat(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Long,
     val zaman: Long, val aciklama: String = "",
     @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
 )
 
 @Entity(tableName = "masraf")
 data class Masraf(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Double,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val tutar: Long,
     val zaman: Long, val aciklama: String = "",
     @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
 )
@@ -82,8 +84,15 @@ data class Belge(
 @Entity(tableName = "madde_not", primaryKeys = ["kod", "no"])
 data class MaddeNot(val kod: String, val no: String, val metin: String, val renk: Int, val guncelleme: Long)
 
+/** Kaydedilmemiş yazı. Anahtarı ekran belirler: "dilekce|dosya|şablon|sıfat", "dosya|dosya kimliği", "not|kanun|madde". */
+@Entity(tableName = "taslak")
+data class Taslak(@PrimaryKey val anahtar: String, val metin: String, val guncelleme: Long)
+
 @Dao
 interface DosyaDao {
+    @Query("SELECT * FROM taslak") suspend fun taslakListe(): List<Taslak>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun taslakKaydet(t: Taslak)
+    @Query("DELETE FROM taslak WHERE anahtar = :anahtar") suspend fun taslakSil(anahtar: String)
     @Query("SELECT * FROM masraf ORDER BY zaman DESC") fun masraflar(): Flow<List<Masraf>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun masrafEkle(m: Masraf): Long
     @Query("DELETE FROM masraf WHERE id = :id") suspend fun masrafSil(id: Long)
@@ -116,18 +125,30 @@ interface DosyaDao {
     @Query("SELECT * FROM madde_not") suspend fun notListe(): List<MaddeNot>
 }
 
-data class MaddeNumarasi(val kanunKodu: String, val maddeNo: String)
+/** Uzun bir karar tek seferde okunursa Android'in satır sınırını (2 MB) aşıp uygulamayı kapatır; metin bu kadar harflik parçalarla okunur. */
+private const val PARCA = 100_000
 
 @Dao
 interface MaddeDao {
-    @Query("SELECT * FROM madde ORDER BY id")
-    suspend fun hepsi(): List<Madde>
-
-    @Query("SELECT * FROM karar_kayit ORDER BY eklenme DESC")
+    // Listede metin boştur; metni kararMetni okur.
+    @Query("SELECT id, daire, esas, karar, tarih, mahkeme, sonuc, tur, '' AS metin, eklenme FROM karar_kayit ORDER BY eklenme DESC")
     fun kararlar(): Flow<List<KararKayit>>
 
-    @Query("SELECT * FROM karar_kayit") suspend fun kararListe(): List<KararKayit>
-    @Query("SELECT * FROM favori") suspend fun favoriListe(): List<Favori>
+    @Query("SELECT id, daire, esas, karar, tarih, mahkeme, sonuc, tur, '' AS metin, eklenme FROM karar_kayit") suspend fun kararBasliklari(): List<KararKayit>
+    @Query("SELECT substr(metin, :bas, :uzunluk) FROM karar_kayit WHERE id = :id") suspend fun kararParcasi(id: String, bas: Int, uzunluk: Int): String?
+
+    suspend fun kararMetni(id: String): String {
+        val b = StringBuilder()
+        var bas = 1
+        while (true) {
+            val p = kararParcasi(id, bas, PARCA)
+            if (p.isNullOrEmpty()) return b.toString()
+            b.append(p)
+            bas += PARCA
+        }
+    }
+
+    suspend fun kararListe(): List<KararKayit> = kararBasliklari().map { it.copy(metin = kararMetni(it.id)) }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun kararKaydet(k: KararKayit)
@@ -135,33 +156,16 @@ interface MaddeDao {
     @Query("DELETE FROM karar_kayit WHERE id = :id")
     suspend fun kararSil(id: String)
 
-    @Query("SELECT kanunKodu, maddeNo FROM madde ORDER BY id")
-    suspend fun numaralar(): List<MaddeNumarasi>
-
     @Query("SELECT * FROM favori ORDER BY eklenme DESC")
     fun favoriler(): Flow<List<Favori>>
+
+    @Query("SELECT * FROM favori") suspend fun favoriListe(): List<Favori>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun favoriEkle(f: Favori)
 
     @Query("DELETE FROM favori WHERE kod = :kod AND no = :no")
     suspend fun favoriSil(kod: String, no: String)
-
-    @Query("SELECT * FROM madde WHERE kanunKodu = :kod ORDER BY id")
-    suspend fun kanunMaddeleri(kod: String): List<Madde>
-
-    @Query("SELECT COUNT(*) FROM madde")
-    suspend fun sayi(): Int
-
-    @Query("DELETE FROM madde")
-    suspend fun sil()
-
-    @Insert
-    suspend fun ekle(m: List<Madde>)
-
-    /** Favoride saklanan başlık, metin yenilenince bugünkü başlıkla değişir. */
-    @Query("UPDATE favori SET baslik = (SELECT m.baslik FROM madde m WHERE m.kanunKodu = favori.kod AND m.maddeNo = favori.no) WHERE EXISTS (SELECT 1 FROM madde m WHERE m.kanunKodu = favori.kod AND m.maddeNo = favori.no)")
-    suspend fun favoriBasliklari()
 }
 
 val M2_3 = object : Migration(2, 3) {
@@ -206,21 +210,46 @@ val M6_7 = object : Migration(6, 7) {
     }
 }
 
-/** Kanun metinleri yeniden üretildi: madde tablosuna üst başlık ve dipnot geldi (içini [ilkYukleme] doldurur), yanlış madde numaraları düzeldi. */
+/** Kanun metinleri yeniden üretildi, yanlış madde numaraları düzeldi: not ve favoriler doğru numaraya geçer. */
 val M7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("DROP TABLE IF EXISTS `madde`")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `madde` (`id` INTEGER NOT NULL, `kanunKodu` TEXT NOT NULL, `kanunAdi` TEXT NOT NULL, `maddeNo` TEXT NOT NULL, `baslik` TEXT NOT NULL, `metin` TEXT NOT NULL, `ust` TEXT NOT NULL, `dipnot` TEXT NOT NULL, PRIMARY KEY(`id`))")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_madde_kanunKodu` ON `madde` (`kanunKodu`)")
         for ((eski, yeni) in TASINAN_MADDE) for (t in listOf("favori", "madde_not"))
             db.execSQL("UPDATE OR REPLACE `$t` SET no = ? WHERE kod = ? AND no = ?", arrayOf(yeni, eski.first, eski.second))
     }
 }
 
-private const val DB_ADI = "mevzuat2.db"
-private const val DB_SURUM = 8
+/** Kanunlar ayrı dosyaya taşındı ([KanunDb]), tutarlar kuruşa çevrildi, taslak tablosu geldi. */
+val M8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS `madde`")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `taslak` (`anahtar` TEXT NOT NULL, `metin` TEXT NOT NULL, `guncelleme` INTEGER NOT NULL, PRIMARY KEY(`anahtar`))")
+        val alt = listOf("id", "dosyaId", "tutar", "zaman", "aciklama", "kimlik")
+        val altTur = "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dosyaId` INTEGER NOT NULL, `tutar` INTEGER NOT NULL, `zaman` INTEGER NOT NULL, `aciklama` TEXT NOT NULL, `kimlik` TEXT NOT NULL DEFAULT ''"
+        kurusaCevir(db, "tahsilat", "tutar", alt, altTur)
+        kurusaCevir(db, "masraf", "tutar", alt, altTur)
+        kurusaCevir(
+            db, "dosya", "ucret", listOf("id", "muvekkil", "karsiTaraf", "mahkeme", "esas", "konu", "ucret", "kapali", "notlar", "eklenme", "kimlik"),
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `muvekkil` TEXT NOT NULL, `karsiTaraf` TEXT NOT NULL, `mahkeme` TEXT NOT NULL, `esas` TEXT NOT NULL, `konu` TEXT NOT NULL, `ucret` INTEGER NOT NULL, `kapali` INTEGER NOT NULL, `notlar` TEXT NOT NULL, `eklenme` INTEGER NOT NULL, `kimlik` TEXT NOT NULL DEFAULT ''",
+        )
+    }
 
-@Database(entities = [Madde::class, Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class], version = DB_SURUM, exportSchema = false)
+    /** SQLite sütun türünü değiştiremez: tablo yeni türle baştan kurulur. Silinmiş kayıtların numarası yeniden verilmesin diye sayaç da taşınır. */
+    private fun kurusaCevir(db: SupportSQLiteDatabase, tablo: String, tutar: String, sutunlar: List<String>, turler: String) {
+        val ad = sutunlar.joinToString { "`$it`" }
+        val deger = sutunlar.joinToString { if (it == tutar) "CAST(ROUND(`$it` * 100) AS INTEGER)" else "`$it`" }
+        db.execSQL("CREATE TABLE `${tablo}_yeni` ($turler)")
+        db.execSQL("INSERT INTO `${tablo}_yeni` ($ad) SELECT $deger FROM `$tablo`")
+        db.execSQL("DELETE FROM sqlite_sequence WHERE name = '${tablo}_yeni'")
+        db.execSQL("INSERT INTO sqlite_sequence (name, seq) SELECT '${tablo}_yeni', seq FROM sqlite_sequence WHERE name = '$tablo'")
+        db.execSQL("DROP TABLE `$tablo`")
+        db.execSQL("ALTER TABLE `${tablo}_yeni` RENAME TO `$tablo`")
+    }
+}
+
+private const val DB_ADI = "mevzuat2.db"
+private const val DB_SURUM = 9
+
+@Database(entities = [Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class, Taslak::class], version = DB_SURUM, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
     abstract fun dosyaDao(): DosyaDao
@@ -232,7 +261,7 @@ abstract class AppDb : RoomDatabase() {
                 degisimdenOnceKopyala(c.applicationContext)
                 // Geçiş adımı eksikse kayıtları silme, hata ver: sürüm artırılınca yeni Migration mutlaka eklenmeli.
                 Room.databaseBuilder(c.applicationContext, AppDb::class.java, DB_ADI)
-                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7, M7_8).build().also { inst = it }
+                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9).build().also { inst = it }
             }
         }
     }
@@ -258,27 +287,61 @@ private fun degisimdenOnceKopyala(c: Context) {
             kl.listFiles { x -> x.name.endsWith(".db") }?.sortedByDescending { it.lastModified() }?.drop(2)?.forEach { it.delete() }
         }
     } catch (e: Exception) {
-        Log.e("AvMizgin", "Değişiklikten önceki kopya alınamadı", e)
+        Hata.yaz(c, "Değişiklikten önceki kopya", e)
     }
     pref.edit().putInt("dbSurum", DB_SURUM).apply()
 }
 
-/** Kanun metinlerini ilk açılışta ve her sürüm değişiminde yükler. 6 MB veri okunduğu için arka planda çalışır. */
-suspend fun ilkYukleme(c: Context, dao: MaddeDao) = withContext(Dispatchers.IO) {
-    val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
-    if (dao.sayi() > 0 && pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return@withContext
-    dao.sil()
-    val arr = JSONArray(c.assets.open("mevzuat.json").bufferedReader().readText())
-    val list = ArrayList<Madde>(7000)
-    for (i in 0 until arr.length()) {
-        val k = arr.getJSONObject(i)
-        val ms = k.getJSONArray("maddeler")
-        for (j in 0 until ms.length()) {
-            val m = ms.getJSONObject(j)
-            list += Madde(list.size + 1, k.getString("kod"), k.getString("ad"), m.getString("no"), m.getString("baslik"), m.getString("metin"), m.optString("ust"), m.optString("dipnot"))
+/**
+ * Kanun metinleri: tools/mevzuat_db.py'nin ürettiği, uygulamayla hazır gelen ve yalnız okunan dosya.
+ * Sıkıştırılmış paketten her sürümde bir kez telefona açılır; kişisel kayıtlara dokunmaz.
+ */
+class KanunDb private constructor(private val db: SQLiteDatabase) {
+    private fun oku(kosul: String, vararg deger: String): List<Madde> =
+        db.rawQuery("SELECT id, kanunKodu, kanunAdi, maddeNo, baslik, metin, ust, dipnot FROM madde $kosul ORDER BY id", deger).use { c ->
+            val l = ArrayList<Madde>()
+            while (c.moveToNext()) l += Madde(c.getInt(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getString(5), c.getString(6), c.getString(7))
+            l
+        }
+
+    suspend fun hepsi(): List<Madde> = withContext(Dispatchers.IO) { oku("") }
+    suspend fun kanun(kod: String): List<Madde> = withContext(Dispatchers.IO) { oku("WHERE kanunKodu = ?", kod) }
+
+    /** Kanun kodu -> madde numaraları, sırasıyla. */
+    suspend fun numaralar(): Map<String, List<String>> = withContext(Dispatchers.IO) {
+        val m = LinkedHashMap<String, ArrayList<String>>()
+        db.rawQuery("SELECT kanunKodu, maddeNo FROM madde ORDER BY id", null).use { c -> while (c.moveToNext()) m.getOrPut(c.getString(0)) { ArrayList() } += c.getString(1) }
+        m
+    }
+
+    fun baslik(kod: String, no: String): String? =
+        db.rawQuery("SELECT baslik FROM madde WHERE kanunKodu = ? AND maddeNo = ?", arrayOf(kod, no)).use { if (it.moveToFirst()) it.getString(0) else null }
+
+    companion object {
+        suspend fun ac(c: Context): KanunDb = withContext(Dispatchers.IO) {
+            val kl = c.noBackupFilesDir
+            val f = File(kl, "kanun-${BuildConfig.VERSION_CODE}.db")
+            if (!f.exists()) {
+                // Yarım kalan dosya kullanılmaz: adını ancak tamamı yazılınca alır.
+                val yarim = File(kl, "kanun.yarim")
+                c.assets.open("kanun.db").use { g -> yarim.outputStream().use { g.copyTo(it) } }
+                if (!yarim.renameTo(f)) throw IOException("kanun dosyası yazılamadı")
+                kl.listFiles { x -> x.name.startsWith("kanun-") && x.name != f.name }?.forEach { it.delete() }
+            }
+            try {
+                KanunDb(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS))
+            } catch (e: SQLiteException) {
+                f.delete() // sonraki denemede baştan açılır
+                throw e
+            }
         }
     }
-    list.chunked(200).forEach { dao.ekle(it) }
-    dao.favoriBasliklari()
+}
+
+/** Sürüm değişince bir kez: favoride saklanan başlık bugünkü başlıkla yenilenir. */
+suspend fun favoriBasliklariniYenile(c: Context, kanun: KanunDb, dao: MaddeDao) = withContext(Dispatchers.IO) {
+    val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
+    if (pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return@withContext
+    for (f in dao.favoriListe()) kanun.baslik(f.kod, f.no)?.let { if (it != f.baslik) dao.favoriEkle(f.copy(baslik = it)) }
     pref.edit().putInt("surum", BuildConfig.VERSION_CODE).apply()
 }

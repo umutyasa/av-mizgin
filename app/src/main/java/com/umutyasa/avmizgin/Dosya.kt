@@ -5,13 +5,10 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,8 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -34,37 +29,38 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val TRL = Locale("tr", "TR")
-private val ZAMAN_FMT = DateTimeFormatter.ofPattern("d MMM yyyy EEE, HH:mm", TRL)
+private val ZAMAN_FMT = DateTimeFormatter.ofPattern("d MMM yyyy EEE, HH.mm", TRL)
 private val GUN_FMT = DateTimeFormatter.ofPattern("d MMM yyyy", TRL)
 private val YESIL = Color(0xFF2E7D5B)
 private val KIRMIZI = Color(0xFFC0392B)
 
 private fun zamanYaz(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(ZAMAN_FMT)
 private fun gunYaz(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(GUN_FMT)
-private fun para(x: Double) = tutarYaz(x)
 
 @Composable
 fun DosyaEkrani(vm: VM) {
     var secili by rememberSaveable { mutableStateOf<Long?>(null) }
-    var form by remember { mutableStateOf<Dosya?>(null) }
+    // Açık formun dosya numarası; yeni dosyada 0.
+    var form by rememberSaveable { mutableStateOf<Long?>(null) }
     val dosyalar = vm.dosyalar.collectAsState().value
     val scope = rememberCoroutineScope()
     BackHandler(enabled = secili != null) { secili = null }
 
     val d = dosyalar.firstOrNull { it.id == secili }
-    if (d != null) DosyaDetay(vm, d, { secili = null }, { form = d })
-    else DosyaListe(vm, { secili = it }, { form = Dosya(muvekkil = "") })
+    if (d != null) DosyaDetay(vm, d, { secili = null }, { form = d.id })
+    else DosyaListe(vm, { secili = it }, { form = 0 })
 
-    form?.let { f ->
-        DosyaForm(f, { form = null }) { yeni ->
+    (if (form == 0L) YENI_DOSYA else dosyalar.firstOrNull { it.id == form })?.let { f ->
+        DosyaForm(vm, f, { form = null }) { yeni ->
             scope.launch {
                 val id = vm.ddao.dosyaKaydet(yeni)
                 if (yeni.id == 0L) secili = id
@@ -73,6 +69,9 @@ fun DosyaEkrani(vm: VM) {
         }
     }
 }
+
+/** Henüz kaydedilmemiş dosya. Dosyaya bağlı olmayan dilekçelerin taslağı da bununla saklanır. */
+val YENI_DOSYA = Dosya(muvekkil = "", eklenme = 0, kimlik = "")
 
 @Composable
 private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
@@ -85,9 +84,11 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
     val acikIds = acik.map { it.id }.toSet()
     val gelecek = durusmalar.filter { it.zaman >= simdi && it.dosyaId in acikIds }
     val hafta = gelecek.count { it.zaman - simdi < 7L * 86_400_000 }
-    var sablonDlg by remember { mutableStateOf(false) }
-    var sablon by remember { mutableStateOf<Sablon?>(null) }
-    val bakiye = acik.sumOf { x -> x.ucret + masraflar.filter { it.dosyaId == x.id }.sumOf { it.tutar } - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar } }.coerceAtLeast(0.0)
+    val bakiye = remember(dosyalar, masraflar, tahsilatlar) { bakiyeler(dosyalar, masraflar, tahsilatlar) }
+    val sonraki = remember(durusmalar, simdi / 60_000) { durusmalar.filter { it.zaman >= simdi }.groupBy { it.dosyaId }.mapValues { it.value.first() } }
+    val fazla = acik.sumOf { bakiye[it.id]?.fazla ?: 0L }
+    var sablonDlg by rememberSaveable { mutableStateOf(false) }
+    var dilekce by rememberSaveable { mutableStateOf<String?>(null) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -97,8 +98,9 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
             Row(Modifier.padding(16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Ozet("📁", "${acik.size}", "Açık dosya", Modifier.weight(1f).fillMaxHeight())
                 Ozet("📅", "$hafta", "7 gün içinde duruşma", Modifier.weight(1f).fillMaxHeight())
-                Ozet("💰", para(bakiye), "Toplam bakiye", Modifier.weight(1f).fillMaxHeight())
+                Ozet("💰", tutarYaz(acik.sumOf { bakiye[it.id]?.kalan ?: 0L }), "Toplam bakiye", Modifier.weight(1f).fillMaxHeight())
             }
+            if (fazla > 0) Text("Fazla ödeme toplamı ${tutarYaz(fazla)}; bakiyeden düşülmedi.", Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             AltinDugme(yeni, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -128,8 +130,7 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
             Text("Henüz dosya yok. \"Yeni dosya\" ile başla.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(dosyalar, key = { it.id }) { x ->
-            val kalan = x.ucret + masraflar.filter { it.dosyaId == x.id }.sumOf { it.tutar } - tahsilatlar.filter { it.dosyaId == x.id }.sumOf { it.tutar }
-            val sonraki = durusmalar.firstOrNull { it.dosyaId == x.id && it.zaman >= simdi }
+            val b = bakiye[x.id] ?: Bakiye()
             Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), tikla = { ac(x.id) }) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,21 +141,22 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
                             val alt = listOf(x.mahkeme, x.esas).filter { it.isNotBlank() }.joinToString(" · ")
                             if (alt.isNotEmpty()) Text(alt, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (x.ucret > 0 || kalan > 0) Text(
-                            if (kalan > 0) para(kalan) else "Ödendi",
-                            color = (if (kalan > 0) KIRMIZI else YESIL).okunur(), fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                        if (!b.ucretYok) Text(
+                            if (b.kalan > 0) tutarYaz(b.kalan) else if (b.fazla > 0) "${tutarYaz(b.fazla)} fazla" else "Ödendi",
+                            color = (if (b.kalan > 0) KIRMIZI else YESIL).okunur(), fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                         )
                     }
-                    if (sonraki != null && !x.kapali) {
+                    val u = sonraki[x.id]
+                    if (u != null && !x.kapali) {
                         Spacer(Modifier.height(6.dp))
-                        Text("📅 ${zamanYaz(sonraki.zaman)}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AltinYazi)
+                        Text("📅 ${zamanYaz(u.zaman)}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = AltinYazi)
                     }
                 }
             }
         }
     }
-    if (sablonDlg) SablonSecici({ sablonDlg = false }) { sablon = it; sablonDlg = false }
-    sablon?.let { DilekceEkrani(Dosya(muvekkil = ""), it) { sablon = null } }
+    if (sablonDlg) SablonSecici(vm, YENI_DOSYA, { sablonDlg = false }) { dilekce = it; sablonDlg = false }
+    dilekce?.let { a -> DilekceEkrani(vm, YENI_DOSYA, a) { dilekce = it } }
 }
 
 @Composable
@@ -169,7 +171,6 @@ private fun Ozet(emoji: String, deger: String, etiket: String, mod: Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) {
     val ctx = LocalContext.current
@@ -178,23 +179,22 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
     val tahsilatlar = vm.tahsilatlar.collectAsState().value.filter { it.dosyaId == d.id }
     val masraflar = vm.masraflar.collectAsState().value.filter { it.dosyaId == d.id }
     val belgeler = vm.belgeler.collectAsState().value.filter { it.dosyaId == d.id }
-    val toplam = tahsilatlar.sumOf { it.tutar }
-    val masrafToplam = masraflar.sumOf { it.tutar }
-    val kalan = d.ucret + masrafToplam - toplam
-    var masrafDlg by remember { mutableStateOf(false) }
+    val b = Bakiye(d.ucret, masraflar.sumOf { it.tutar }, tahsilatlar.sumOf { it.tutar })
+    var masrafDlg by rememberSaveable { mutableStateOf(false) }
     var belgeEkleniyor by remember { mutableStateOf(false) }
     val dosyaSec = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u ->
         u?.let {
             scope.launch {
                 belgeEkleniyor = true
-                val b = belgeKopyala(ctx, it)
+                val k = belgeKopyala(ctx, it)
                 belgeEkleniyor = false
-                if (b == null) Toast.makeText(ctx, "Belge eklenemedi", Toast.LENGTH_SHORT).show()
-                else vm.ddao.belgeEkle(Belge(dosyaId = d.id, ad = b.first, dosyaAdi = b.second, zaman = System.currentTimeMillis()))
+                if (k == null) Toast.makeText(ctx, "Belge eklenemedi", Toast.LENGTH_SHORT).show()
+                else vm.ddao.belgeEkle(Belge(dosyaId = d.id, ad = k.first, dosyaAdi = k.second, zaman = System.currentTimeMillis()))
             }
         }
     }
-    var bekleyenFoto by remember { mutableStateOf<String?>(null) }
+    // Kamera açıkken telefon uygulamayı kapatabilir; dönünce çekilen fotoğraf yine dosyaya eklenir.
+    var bekleyenFoto by rememberSaveable { mutableStateOf<String?>(null) }
     val fotoCek = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val dn = bekleyenFoto; bekleyenFoto = null
         if (dn != null) {
@@ -202,11 +202,11 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
             else java.io.File(belgeKlasor(ctx), dn).delete()
         }
     }
-    var durusmaDlg by remember { mutableStateOf(false) }
-    var odemeDlg by remember { mutableStateOf(false) }
+    var durusmaDlg by rememberSaveable { mutableStateOf(false) }
+    var odemeDlg by rememberSaveable { mutableStateOf(false) }
     var silDlg by remember { mutableStateOf(false) }
-    var sablonDlg by remember { mutableStateOf(false) }
-    var sablon by remember { mutableStateOf<Sablon?>(null) }
+    var sablonDlg by rememberSaveable { mutableStateOf(false) }
+    var dilekce by rememberSaveable { mutableStateOf<String?>(null) }
     var silinecek by remember { mutableStateOf<Silinecek?>(null) }
     var bildirimKapali by remember { mutableStateOf(false) }
     var hatirlatmaAni by remember { mutableStateOf<String?>(null) }
@@ -235,26 +235,26 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
 
         AltBaslik("💰 Ücret ve tahsilat", Modifier.padding(horizontal = 16.dp))
         LacivertKart(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("KALAN BAKİYE", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(if (b.fazla > 0) "FAZLA ÖDEME" else "KALAN BAKİYE", color = Altin, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (d.ucret + masrafToplam <= 0) "Ücret girilmedi" else if (kalan > 0) para(kalan) else "Tamamı ödendi",
+                if (b.ucretYok) "Ücret girilmedi" else if (b.kalan > 0) tutarYaz(b.kalan) else if (b.fazla > 0) tutarYaz(b.fazla) else "Tamamı ödendi",
                 color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif,
             )
-            if (d.ucret + masrafToplam > 0) Text("Ücret ${para(d.ucret)} · Masraf ${para(masrafToplam)} · Tahsil ${para(toplam)}".replace(" ₺", "\u00A0₺"), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
+            if (b != Bakiye()) Text("Ücret ${tutarYaz(b.ucret)} · Masraf ${tutarYaz(b.masraf)} · Tahsil ${tutarYaz(b.tahsilat)}".replace(" ₺", "\u00A0₺"), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
         }
         BaslikSatir("Ödemeler") { odemeDlg = true }
         if (tahsilatlar.isEmpty()) Text("Ödeme kaydı yok", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         tahsilatlar.forEach { t ->
-            KayitSatir("${para(t.tutar)}  ${t.aciklama}".trim(), gunYaz(t.zaman)) {
-                silinecek = Silinecek("Ödeme", "${para(t.tutar)} · ${gunYaz(t.zaman)}") { vm.silGeriAl("Ödeme", { vm.ddao.tahsilatSil(t.id) }, { vm.ddao.tahsilatEkle(t) }) }
+            KayitSatir("${tutarYaz(t.tutar)}  ${t.aciklama}".trim(), gunYaz(t.zaman)) {
+                silinecek = Silinecek("Ödeme", "${tutarYaz(t.tutar)} · ${gunYaz(t.zaman)}") { vm.silGeriAl("Ödeme", { vm.ddao.tahsilatSil(t.id) }, { vm.ddao.tahsilatEkle(t) }) }
             }
         }
 
         BaslikSatir("🧾 Masraflar") { masrafDlg = true }
         if (masraflar.isEmpty()) Text("Masraf kaydı yok", Modifier.padding(horizontal = 16.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         masraflar.forEach { t ->
-            KayitSatir("${para(t.tutar)}  ${t.aciklama}".trim(), gunYaz(t.zaman)) {
-                silinecek = Silinecek("Masraf", "${para(t.tutar)} · ${gunYaz(t.zaman)}") { vm.silGeriAl("Masraf", { vm.ddao.masrafSil(t.id) }, { vm.ddao.masrafEkle(t) }) }
+            KayitSatir("${tutarYaz(t.tutar)}  ${t.aciklama}".trim(), gunYaz(t.zaman)) {
+                silinecek = Silinecek("Masraf", "${tutarYaz(t.tutar)} · ${gunYaz(t.zaman)}") { vm.silGeriAl("Masraf", { vm.ddao.masrafSil(t.id) }, { vm.ddao.masrafEkle(t) }) }
             }
         }
 
@@ -294,10 +294,7 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
 
         Spacer(Modifier.height(16.dp))
         OutlinedButton(
-            onClick = {
-                val dokum = hesapDokumu(d, masraflar, tahsilatlar, kalan)
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, dokum), null))
-            },
+            onClick = { metinPaylas(ctx, hesapDokumu(d, masraflar, tahsilatlar), "Hesap dökümü ${d.muvekkil}") },
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         ) { Text("🧾 Hesap dökümünü paylaş") }
         Spacer(Modifier.height(8.dp))
@@ -310,8 +307,8 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         Spacer(Modifier.height(24.dp))
     }
 
-    if (sablonDlg) SablonSecici({ sablonDlg = false }) { sablon = it; sablonDlg = false }
-    sablon?.let { DilekceEkrani(d, it) { sablon = null } }
+    if (sablonDlg) SablonSecici(vm, d, { sablonDlg = false }) { dilekce = it; sablonDlg = false }
+    dilekce?.let { a -> DilekceEkrani(vm, d, a) { dilekce = it } }
     if (durusmaDlg) DurusmaDialog({ durusmaDlg = false }) { zaman, acik ->
         // Hatırlatmayı duruşma kaydından VM kurar (Hatirlatma.esitle).
         scope.launch { vm.ddao.durusmaEkle(Durusma(dosyaId = d.id, zaman = zaman, aciklama = acik)) }
@@ -327,27 +324,11 @@ private fun DosyaDetay(vm: VM, d: Dosya, geri: () -> Unit, duzenle: () -> Unit) 
         scope.launch { vm.ddao.masrafEkle(Masraf(dosyaId = d.id, tutar = tutar, zaman = System.currentTimeMillis(), aciklama = acik)) }
         masrafDlg = false
     }
-    if (silDlg) AlertDialog(
-        onDismissRequest = { silDlg = false },
-        title = { Text("Dosya silinsin mi?") },
-        text = { Text("${d.muvekkil} dosyası; duruşmaları, ödemeleri, masrafları ve belgeleriyle birlikte kalıcı olarak silinir.") },
-        confirmButton = {
-            TextButton({
-                vm.dosyaSil(d.id)
-                silDlg = false; geri()
-            }) { Text("Sil", color = KIRMIZI) }
-        },
-        dismissButton = { TextButton({ silDlg = false }) { Text("Vazgeç") } },
-    )
-    silinecek?.let { x ->
-        AlertDialog(
-            onDismissRequest = { silinecek = null },
-            title = { Text("${x.tur} silinsin mi?") },
-            text = { Text(x.ad) },
-            confirmButton = { TextButton({ x.sil(); silinecek = null }) { Text("Sil", color = KIRMIZI) } },
-            dismissButton = { TextButton({ silinecek = null }) { Text("Vazgeç") } },
-        )
-    }
+    if (silDlg) OnayPenceresi(
+        "Dosya silinsin mi?", "${d.muvekkil} dosyası; duruşmaları, ödemeleri, masrafları, belgeleri ve dilekçe taslaklarıyla birlikte kalıcı olarak silinir.",
+        "Sil", { silDlg = false },
+    ) { vm.dosyaSil(d); geri() }
+    silinecek?.let { x -> OnayPenceresi("${x.tur} silinsin mi?", x.ad, "Sil", { silinecek = null }, x.sil) }
     if (bildirimKapali) BildirimKapaliDialog { bildirimKapali = false }
 }
 
@@ -381,50 +362,45 @@ private fun KayitSatir(ust: String, alt: String, gecmis: Boolean = false, tikla:
     }
 }
 
+private val FORM = listOf("Müvekkil *", "Karşı taraf", "Mahkeme", "Esas no (örn. 2026/123)", "Konu", "Vekâlet ücreti (₺)", "Not")
+private const val UCRET = 5
+
+private fun alanlar(d: Dosya) = listOf(d.muvekkil, d.karsiTaraf, d.mahkeme, d.esas, d.konu, if (d.ucret > 0) tutarDuzenle(d.ucret) else "", d.notlar)
+
+/** Yazılan her harf taslağa gider; telefon kapansa bile form kaldığı yerden açılır. */
 @Composable
-private fun DosyaForm(d: Dosya, kapat: () -> Unit, kaydet: (Dosya) -> Unit) {
-    var muv by remember { mutableStateOf(d.muvekkil) }
-    var karsi by remember { mutableStateOf(d.karsiTaraf) }
-    var mah by remember { mutableStateOf(d.mahkeme) }
-    var esas by remember { mutableStateOf(d.esas) }
-    var konu by remember { mutableStateOf(d.konu) }
-    var ucret by remember { mutableStateOf(if (d.ucret > 0) tutarDuzenle(d.ucret) else "") }
-    var not by remember { mutableStateOf(d.notlar) }
-    AlertDialog(
-        onDismissRequest = kapat,
-        title = { Text(if (d.id == 0L) "Yeni dosya" else "Dosyayı düzenle") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Alan("Müvekkil *", muv) { muv = it }
-                Alan("Karşı taraf", karsi) { karsi = it }
-                Alan("Mahkeme", mah) { mah = it }
-                Alan("Esas no (örn. 2026/123)", esas) { esas = it }
-                Alan("Konu", konu) { konu = it }
-                TutarAlani("Vekâlet ücreti (₺)", ucret) { ucret = it }
-                Alan("Not", not, single = false) { not = it }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = muv.isNotBlank() && (ucret.isBlank() || tutarAl(ucret) != null),
-                onClick = {
-                    kaydet(d.copy(
-                        muvekkil = muv.trim(), karsiTaraf = karsi.trim(), mahkeme = mah.trim(), esas = esas.trim(),
-                        konu = konu.trim(), ucret = tutarAl(ucret) ?: 0.0, notlar = not.trim(),
-                    ))
-                },
-            ) { Text("Kaydet") }
-        },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    )
+private fun DosyaForm(vm: VM, d: Dosya, kapat: () -> Unit, kaydet: (Dosya) -> Unit) {
+    val taslaklar = vm.taslaklar ?: return
+    val anahtar = "dosya|${d.kimlik}"
+    val ilk = remember(d) { alanlar(d) }
+    val a = taslaklar[anahtar]?.let { t -> JSONArray(t.metin).let { j -> List(j.length()) { j.getString(it) } } } ?: ilk
+    val geriGeldi = rememberSaveable { a != ilk }
+    var soru by rememberSaveable { mutableStateOf(false) }
+    val gecerli = a[0].isNotBlank() && (a[UCRET].isBlank() || tutarAl(a[UCRET]) != null)
+    fun yaz(l: List<String>) = vm.taslakYaz(anahtar, if (l == ilk) null else JSONArray(l).toString())
+    fun bitir() {
+        val t = a.map { it.trim() }
+        // Yeni dosyanın kimliği ve tarihi kaydedildiği anda verilir.
+        val temel = if (d.id == 0L) Dosya(muvekkil = "") else d
+        kaydet(temel.copy(muvekkil = t[0], karsiTaraf = t[1], mahkeme = t[2], esas = t[3], konu = t[4], ucret = tutarAl(t[UCRET]) ?: 0L, notlar = t[6]))
+        vm.taslakYaz(anahtar, null)
+    }
+    YaziPenceresi(if (d.id == 0L) "Yeni dosya" else "Dosyayı düzenle", { if (a == ilk) kapat() else soru = true }, "Kaydet", ::bitir, gecerli) {
+        if (geriGeldi && a != ilk) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Yarım kalan yazınız geri getirildi.", Modifier.weight(1f), fontSize = 13.sp)
+            TextButton({ yaz(ilk) }) { Text("Sil") }
+        }
+        FORM.forEachIndexed { i, ad ->
+            val degis = { x: String -> yaz(a.toMutableList().also { it[i] = x }) }
+            if (i == UCRET) TutarAlani(ad, a[i], degis) else Alan(ad, a[i], single = i != FORM.lastIndex, degis = degis)
+        }
+    }
+    if (soru) KaydedilsinMi({ soru = false }, { vm.taslakYaz(anahtar, null); kapat() }, if (gecerli) ::bitir else null)
 }
 
 @Composable
-private fun Alan(etiket: String, deger: String, tur: KeyboardType = KeyboardType.Text, single: Boolean = true, degis: (String) -> Unit) {
-    OutlinedTextField(
-        deger, degis, Modifier.fillMaxWidth(), label = { Text(etiket) }, singleLine = single,
-        keyboardOptions = KeyboardOptions(keyboardType = tur),
-    )
+private fun Alan(etiket: String, deger: String, single: Boolean = true, degis: (String) -> Unit) {
+    OutlinedTextField(deger, degis, Modifier.fillMaxWidth(), label = { Text(etiket) }, singleLine = single)
 }
 
 @Composable
@@ -437,68 +413,31 @@ private fun TutarAlani(etiket: String, deger: String, degis: (String) -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DurusmaDialog(kapat: () -> Unit, tamam: (Long, String) -> Unit) {
-    var gun by remember { mutableStateOf(LocalDate.now().plusDays(7)) }
-    var saat by remember { mutableStateOf("10:00") }
-    var acik by remember { mutableStateOf("") }
-    var takvim by remember { mutableStateOf(false) }
-    val saatGecerli = Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(saat.trim())
-    AlertDialog(
-        onDismissRequest = kapat,
-        title = { Text("Duruşma ekle") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton({ takvim = true }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Rounded.Event, null); Spacer(Modifier.width(8.dp)); Text(gun.format(GUN_FMT))
-                }
-                Alan("Saat (SS:DD)", saat, KeyboardType.Number) { saat = it.take(5) }
-                Alan("Açıklama (örn. tanık dinleme)", acik) { acik = it }
-                Text("Bir gün önce saat 09:00'da bildirim gelir.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = saatGecerli, onClick = {
-                val (h, m) = saat.trim().split(":").map { it.toInt() }
-                tamam(gun.atTime(h, m).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), acik.trim())
-            }) { Text("Ekle") }
-        },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    )
-    if (takvim) {
-        val st = rememberDatePickerState(initialSelectedDateMillis = gun.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { takvim = false },
-            confirmButton = {
-                TextButton({
-                    st.selectedDateMillis?.let { gun = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
-                    takvim = false
-                }) { Text("Tamam") }
-            },
-            dismissButton = { TextButton({ takvim = false }) { Text("Vazgeç") } },
-        ) { DatePicker(st) }
+    var gun by rememberSaveable { mutableLongStateOf(LocalDate.now().plusDays(7).toEpochDay()) }
+    var dakika by rememberSaveable { mutableIntStateOf(10 * 60) }
+    var acik by rememberSaveable { mutableStateOf("") }
+    val saat = LocalTime.of(dakika / 60, dakika % 60)
+    YaziPenceresi(
+        "Duruşma ekle", kapat, "Ekle",
+        { tamam(LocalDate.ofEpochDay(gun).atTime(saat).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), acik.trim()) }, dolu = acik.isNotEmpty(),
+    ) {
+        TarihSec("Gün", LocalDate.ofEpochDay(gun)) { gun = it.toEpochDay() }
+        SaatSec("Saat", saat) { dakika = it.hour * 60 + it.minute }
+        Alan("Açıklama (örn. tanık dinleme)", acik) { acik = it }
+        Text("Bir gün önce saat 09.00'da bildirim gelir.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun OdemeDialog(kapat: () -> Unit, baslik: String = "Ödeme ekle", tamam: (Double, String) -> Unit) {
-    var tutar by remember { mutableStateOf("") }
-    var acik by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = kapat,
-        title = { Text(baslik) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TutarAlani("Tutar (₺)", tutar) { tutar = it }
-                Alan("Açıklama (örn. 2. taksit)", acik) { acik = it }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = (tutarAl(tutar) ?: 0.0) > 0, onClick = { tutarAl(tutar)?.let { tamam(it, acik.trim()) } }) { Text("Ekle") }
-        },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    )
+private fun OdemeDialog(kapat: () -> Unit, baslik: String = "Ödeme ekle", tamam: (Long, String) -> Unit) {
+    var tutar by rememberSaveable { mutableStateOf("") }
+    var acik by rememberSaveable { mutableStateOf("") }
+    YaziPenceresi(baslik, kapat, "Ekle", { tutarAl(tutar)?.let { tamam(it, acik.trim()) } }, (tutarAl(tutar) ?: 0L) > 0, tutar.isNotEmpty() || acik.isNotEmpty()) {
+        TutarAlani("Tutar (₺)", tutar) { tutar = it }
+        Alan("Açıklama (örn. 2. taksit)", acik) { acik = it }
+    }
 }
 
 fun belgeKlasor(ctx: android.content.Context): java.io.File =
@@ -518,9 +457,22 @@ suspend fun belgeKopyala(ctx: android.content.Context, uri: android.net.Uri): Pa
         ctx.contentResolver.openInputStream(uri)!!.use { gir -> f.outputStream().use { gir.copyTo(it) } }
         ad to dn
     } catch (e: Exception) {
+        Hata.yaz(ctx, "Belge eklenirken", e)
         hedef?.delete()
         null
     }
+}
+
+/**
+ * Yarım kalmış fotoğrafı, geri alma süresi dolunca silinememiş belgeyi, paylaşılan metin dosyasını ve eski kurulum dosyasını siler.
+ * Kayıtlarda adı geçen ve son bir günde yazılan dosyaya dokunmaz. Hiç belge kaydı yoksa yalnız boş dosyaları siler: kayıtlar
+ * bir nedenle okunamadıysa belgeler gitmesin.
+ */
+suspend fun artikSil(ctx: android.content.Context, dao: DosyaDao) = withContext(Dispatchers.IO) {
+    val dun = System.currentTimeMillis() - 86_400_000L
+    val kayitli = dao.belgeListe().mapTo(HashSet()) { it.dosyaAdi }
+    belgeKlasor(ctx).listFiles { f -> f.name !in kayitli && f.lastModified() < dun && (kayitli.isNotEmpty() || f.length() == 0L) }?.forEach { it.delete() }
+    for (k in listOf("updates", "paylasilan")) java.io.File(ctx.cacheDir, k).listFiles { f -> f.lastModified() < dun }?.forEach { it.delete() }
 }
 
 fun belgeAc(ctx: android.content.Context, b: Belge) {
@@ -532,24 +484,4 @@ fun belgeAc(ctx: android.content.Context, b: Belge) {
     } catch (e: Exception) {
         Toast.makeText(ctx, "Bu belgeyi açacak uygulama bulunamadı", Toast.LENGTH_SHORT).show()
     }
-}
-
-fun hesapDokumu(d: Dosya, masraflar: List<Masraf>, tahsilatlar: List<Tahsilat>, kalan: Double): String {
-    val sb = StringBuilder()
-    sb.append("HESAP DÖKÜMÜ\n").append(d.muvekkil).append("\n")
-    val dosya = listOf(d.mahkeme, d.esas).filter { it.isNotBlank() }.joinToString(" ")
-    if (dosya.isNotBlank()) sb.append(dosya).append("\n")
-    sb.append("\nVekâlet ücreti: ").append(para(d.ucret)).append("\n")
-    if (masraflar.isNotEmpty()) {
-        sb.append("\nMasraflar:\n")
-        masraflar.sortedBy { it.zaman }.forEach { sb.append("- ").append(gunYaz(it.zaman)).append(" ").append(para(it.tutar)).append(" ").append(it.aciklama).append("\n") }
-        sb.append("Masraf toplamı: ").append(para(masraflar.sumOf { it.tutar })).append("\n")
-    }
-    if (tahsilatlar.isNotEmpty()) {
-        sb.append("\nÖdemeler:\n")
-        tahsilatlar.sortedBy { it.zaman }.forEach { sb.append("- ").append(gunYaz(it.zaman)).append(" ").append(para(it.tutar)).append(" ").append(it.aciklama).append("\n") }
-        sb.append("Ödenen toplam: ").append(para(tahsilatlar.sumOf { it.tutar })).append("\n")
-    }
-    sb.append("\nKALAN BAKİYE: ").append(if (kalan > 0) para(kalan) else "Yok (tamamı ödendi)")
-    return sb.toString()
 }

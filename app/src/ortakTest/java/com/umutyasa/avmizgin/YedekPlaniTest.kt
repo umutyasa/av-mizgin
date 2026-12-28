@@ -8,25 +8,26 @@ class YedekPlaniTest {
     private val simdi = 1_800_000_000_000L
     private fun hatirlatma(kod: Int, ms: Long) = Hatirlatma.Kayit(ms, kod, "Yarın son gün: $kod", "", "sure:$kod", 0)
 
-    private val ayse = Dosya(id = 1, muvekkil = "Ayşe", ucret = 1000.5, eklenme = 100, kimlik = "ayse")
+    private val ayse = Dosya(id = 1, muvekkil = "Ayşe", ucret = 100_050, eklenme = 100, kimlik = "ayse")
     private val mehmet = Dosya(id = 2, muvekkil = "Mehmet", eklenme = 200, kimlik = "mehmet")
     private val yedek = Kayitlar(
         dosya = listOf(ayse, mehmet),
         durusma = listOf(Durusma(1, 1, 5000, "tanık", "u1"), Durusma(2, 2, 6000, "", "u2")),
-        tahsilat = listOf(Tahsilat(1, 1, 500.25, 300, "1. taksit", "t1"), Tahsilat(2, 2, 700.0, 301, "", "t2")),
-        masraf = listOf(Masraf(1, 1, 50.0, 302, "harç", "m1")),
+        tahsilat = listOf(Tahsilat(1, 1, 50_025, 300, "1. taksit", "t1"), Tahsilat(2, 2, 70_000, 301, "", "t2")),
+        masraf = listOf(Masraf(1, 1, 5_000, 302, "harç", "m1")),
         belge = listOf(Belge(1, 1, "Vekâletname.pdf", "a.pdf", 303, "b1"), Belge(2, 2, "Yok.pdf", "yok.pdf", 304, "b2")),
         karar = listOf(KararKayit("k1", "d", "e", "k", "t", "m", "s", "tur", "metin", 1)),
         not = listOf(MaddeNot("TMK", "166", "yedekteki not", 1, 900)),
         favori = listOf(Favori("TCK", "81", "", 1)),
         hatirlatma = listOf(hatirlatma(7, simdi + 1000), hatirlatma(8, simdi - 1000)),
+        taslak = listOf(Taslak("dilekce|ayse|Cevap dilekçesi|1", "yedekteki", 5)),
         zaman = 400,
     )
     private fun planla(telefon: Kayitlar, y: Kayitlar = yedek) = yedekPlanla(y, telefon, simdi) { it.dosyaAdi != "yok.pdf" }
 
     @Test fun bos_telefona_hepsi_eklenir() {
         val p = planla(Kayitlar())
-        assertEquals("2 dosya, 2 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma", p.yeni.ozet())
+        assertEquals("2 dosya, 2 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma, 1 dilekçe taslağı", p.yeni.ozet())
         assertEquals(0, p.varOlan)
         assertEquals(1, p.eksikBelge)
         assertTrue(p.dosyaNo.isEmpty())
@@ -43,7 +44,7 @@ class YedekPlaniTest {
     @Test fun numaralar_cakissa_da_odeme_baska_muvekkile_gecmez() {
         val telefon = Kayitlar(
             dosya = listOf(Dosya(id = 1, muvekkil = "Zeynep", eklenme = 999, kimlik = "zeynep"), ayse.copy(id = 5, notlar = "telefonda düzenlendi")),
-            tahsilat = listOf(Tahsilat(1, 1, 9.0, 1, "", "tz"), Tahsilat(2, 5, 500.25, 300, "1. taksit", "t1")),
+            tahsilat = listOf(Tahsilat(1, 1, 900, 1, "", "tz"), Tahsilat(2, 5, 50_025, 300, "1. taksit", "t1")),
         )
         val p = planla(telefon)
         assertEquals(listOf("Mehmet"), p.yeni.dosya.map { it.muvekkil })
@@ -58,6 +59,12 @@ class YedekPlaniTest {
         val p = planla(Kayitlar(not = listOf(MaddeNot("TMK", "166", "telefondaki not", 1, 1))))
         assertTrue(p.yeni.not.isEmpty())
         assertEquals(1, p.farkliNot)
+    }
+
+    @Test fun telefondaki_taslak_ezilmez() {
+        val p = planla(Kayitlar(taslak = listOf(Taslak("dilekce|ayse|Cevap dilekçesi|1", "telefondaki", 1))))
+        assertTrue(p.yeni.taslak.isEmpty())
+        assertEquals(1, p.varOlan)
     }
 
     @Test fun silinen_kayit_yedekten_geri_gelir() {

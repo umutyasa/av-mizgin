@@ -1,13 +1,14 @@
 package com.umutyasa.avmizgin
 
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
@@ -15,14 +16,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -218,62 +220,111 @@ fun doldur(s: Sablon, d: Dosya, sifat: Int): String {
         .replace("{MS}", ms).replace("{KS}", ks)
 }
 
+// ---------- Taslaklar ----------
+
+private const val DILEKCE = "dilekce"
+
+/** Dilekçe taslağının anahtarı. Açık dilekçe ekranı da bununla anılır: "dilekce|dosyanın kimliği|şablon adı|0 davacı, 1 davalı". */
+fun dilekceAnahtari(d: Dosya, sablon: String, sifat: Int = 1) = "$DILEKCE|${d.kimlik}|$sablon|$sifat"
+
+private fun sablonAdi(anahtar: String) = anahtar.split('|')[2]
+private fun sifati(anahtar: String) = anahtar.substringAfterLast('|').toIntOrNull() ?: 1
+
+/** Adı değişmiş ya da kaldırılmış şablonun taslağı da açılabilsin. */
+private fun sablonu(anahtar: String): Sablon = sablonAdi(anahtar).let { ad -> SABLONLAR.firstOrNull { it.ad == ad } ?: Sablon(ad, "📄", "", false, "") }
+
+/** Yedeğe giren taslaklar; yarım not ve form yedeklenmez. */
+fun dilekceTaslaklari(l: List<Taslak>) = l.filter { it.anahtar.startsWith("$DILEKCE|") }
+
+private val TASLAK_ANI = DateTimeFormatter.ofPattern("d MMM HH.mm", Locale("tr", "TR"))
+
+/** @param sec açılacak dilekçenin anahtarı ([dilekceAnahtari]) */
 @Composable
-fun SablonSecici(kapat: () -> Unit, sec: (Sablon) -> Unit) {
+fun SablonSecici(vm: VM, d: Dosya, kapat: () -> Unit, sec: (String) -> Unit) {
+    val taslaklar = vm.taslaklar?.values.orEmpty().filter { it.anahtar.startsWith("$DILEKCE|${d.kimlik}|") }.sortedByDescending { it.guncelleme }
+    var silinecek by remember { mutableStateOf<Taslak?>(null) }
     AlertDialog(
         onDismissRequest = kapat,
         title = { Text("Dilekçe türü") },
         text = {
-            Column {
-                SABLONLAR.forEach { s ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { sec(s) }.padding(vertical = 10.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        EmojiResmi(s.emoji, 28.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(s.ad, fontWeight = FontWeight.Medium)
-                            Text(s.dayanak, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (taslaklar.isNotEmpty()) AltBaslik("Devam et", Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+                taslaklar.forEach { t ->
+                    val s = sablonu(t.anahtar)
+                    val an = Instant.ofEpochMilli(t.guncelleme).atZone(ZoneId.systemDefault()).format(TASLAK_ANI)
+                    SablonSatiri(s, (if (!s.sifatSec) "" else if (sifati(t.anahtar) == 0) "Davacı · " else "Davalı · ") + "Taslak, $an", { silinecek = t }) { sec(t.anahtar) }
                 }
+                if (taslaklar.isNotEmpty()) AltBaslik("Yeni", Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp))
+                SABLONLAR.forEach { s -> SablonSatiri(s, s.dayanak) { sec(dilekceAnahtari(d, s.ad)) } }
             }
         },
         confirmButton = {},
         dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
     )
+    silinecek?.let { t -> OnayPenceresi("Taslak silinsin mi?", "${sablonAdi(t.anahtar)} taslağı kalıcı olarak silinir.", "Sil", { silinecek = null }) { vm.taslakYaz(t.anahtar, null) } }
 }
 
 @Composable
-fun DilekceEkrani(d: Dosya, s: Sablon, kapat: () -> Unit) {
+private fun SablonSatiri(s: Sablon, alt: String, sil: (() -> Unit)? = null, tikla: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = tikla).padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EmojiResmi(s.emoji, 28.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(s.ad, fontWeight = FontWeight.Medium)
+            Text(alt, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (sil != null) IconButton(sil) { Icon(Icons.Rounded.Close, "Taslağı sil", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+}
+
+/**
+ * Yazılan her harf taslağa gider: geri tuşu, ekran dönmesi ve uygulamanın kapanması metni silmez. Davacı ve davalı metinleri ayrı durur.
+ * @param git başka anahtara (sıfat değişince) geçer; null ekranı kapatır
+ */
+@Composable
+fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
+    val taslaklar = vm.taslaklar ?: return
     val ctx = LocalContext.current
-    val pano = LocalClipboardManager.current
-    var sifat by remember { mutableIntStateOf(1) }
-    var metin by remember(sifat) { mutableStateOf(doldur(s, d, sifat)) }
+    val s = sablonu(anahtar)
+    val sifat = sifati(anahtar)
+    val bos = remember(anahtar, d) { doldur(s, d, sifat) }
+    val taslak = taslaklar[anahtar]
+    val metin = taslak?.metin ?: bos
+    var bastan by remember { mutableStateOf(false) }
+    fun kapat() {
+        if (taslak != null) Toast.makeText(ctx, "Taslak saklandı", Toast.LENGTH_SHORT).show()
+        git(null)
+    }
     BackHandler { kapat() }
+    KlavyeyeUy()
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            UstBar(s.ad, s.dayanak, geri = kapat) {
-                IconButton({ pano.setText(AnnotatedString(metin)); Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show() }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
-                IconButton({
-                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, metin), null))
-                }) { Icon(Icons.Rounded.Share, "Paylaş") }
+            UstBar(s.ad, s.dayanak, geri = ::kapat) {
+                IconButton({ metinKopyala(ctx, metin) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
+                IconButton({ metinPaylas(ctx, metin, s.ad) }) { Icon(Icons.Rounded.Share, "Paylaş") }
             }
             if (s.sifatSec) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Müvekkil:", fontSize = 13.sp)
-                FilterChip(sifat == 0, { sifat = 0 }, { Text("Davacı") })
-                FilterChip(sifat == 1, { sifat = 1 }, { Text("Davalı") })
+                FilterChip(sifat == 0, { git(dilekceAnahtari(d, s.ad, 0)) }, { Text("Davacı") })
+                FilterChip(sifat == 1, { git(dilekceAnahtari(d, s.ad, 1)) }, { Text("Davalı") })
             }
-            Text(
+            if (taslak == null) Text(
                 "Taslaktır. Dosya bilgileri otomatik doldu, boş kalan yerleri (…) tamamlayıp metni dosyanıza göre uyarlayın.",
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            else Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Yazdıklarınız kendiliğinden saklanıyor.", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton({ bastan = true }) { Text("Baştan başla", fontSize = 13.sp) }
+            }
             OutlinedTextField(
-                metin, { metin = it },
-                Modifier.fillMaxWidth().weight(1f).padding(16.dp),
-                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 22.sp),
+                metin, { vm.taslakYaz(anahtar, if (it == bos) null else it) },
+                Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
+                textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 22.sp),
             )
         }
     }
+    if (bastan) OnayPenceresi("Baştan başlansın mı?", "Yazdıklarınız silinir, şablon dosyanın bugünkü bilgileriyle yeniden doldurulur.", "Baştan başla", { bastan = false }) { vm.taslakYaz(anahtar, null) }
 }

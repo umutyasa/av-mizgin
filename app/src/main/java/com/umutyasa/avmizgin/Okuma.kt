@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
@@ -25,11 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
@@ -73,22 +76,26 @@ fun KanunEkrani(vm: VM) {
     val k = kanunBul(kod)
     val renk = grupRengi(kod).okunur()
     var q by rememberSaveable { mutableStateOf("") }
-    // Aranacak metin ilk aramada bir kez hazırlanır.
+    // Aranacak metin ilk aramada bir kez hazırlanır. Süzme arka planda yapılır; sonuç gelene kadar önceki liste durur.
     val aranan = remember(vm.maddeler) { lazy { vm.maddeler.map { norm(it.ust + "\n" + it.baslik + "\n" + isaretsiz(it.metin)) } } }
-    val liste = remember(vm.maddeler, vm.dizin, q) {
-        val t = norm(q).trim()
-        val hepsi = vm.maddeler.withIndex()
-        val numaraya = if (t.isEmpty()) null else vm.dizin[kod]?.suz(q)
-        when {
-            t.isEmpty() -> hepsi.toList()
-            numaraya != null -> hepsi.filter { it.index in numaraya }
-            else -> hepsi.filter { t in aranan.value[it.index] }
+    val hepsi = remember(vm.maddeler) { vm.maddeler.withIndex().toList() }
+    val suzulen by produceState<List<IndexedValue<Madde>>?>(null, hepsi, vm.dizin, q) {
+        val dizin = vm.dizin[kod]
+        value = withContext(Dispatchers.Default) {
+            val t = norm(q).trim()
+            val numaraya = if (t.isEmpty()) null else dizin?.suz(q)
+            when {
+                t.isEmpty() -> hepsi
+                numaraya != null -> hepsi.filter { it.index in numaraya }
+                else -> hepsi.filter { t in aranan.value[it.index] }
+            }
         }
     }
+    val liste = if (q.isBlank()) hepsi else suzulen
     Column(Modifier.fillMaxSize()) {
         UstBar(k?.ad ?: "", "Kanun No. ${k?.no ?: ""} · ${vm.maddeler.size} madde", geri = { vm.geri() })
         AramaKutusu(q, "Madde no veya kelime") { q = it }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (liste != null) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (k != null && q.isBlank()) item { MetinBilgisi(k, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) }
             if (liste.isEmpty() && vm.maddeler.isNotEmpty()) item {
                 Text("Bu kanunda “${q.trim()}” bulunamadı.", Modifier.padding(horizontal = 20.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -126,29 +133,24 @@ fun OkumaEkrani(vm: VM, m: Madde) {
     val k = kanunBul(m.kanunKodu)
     val kisa = k?.kisa ?: m.kanunKodu
     val ctx = LocalContext.current
-    val pano = LocalClipboardManager.current
     val favori = vm.favoriler.collectAsState().value.any { it.kod == m.kanunKodu && it.no == m.maddeNo }
     val kayitliNot = vm.notlar.collectAsState().value.firstOrNull { it.kod == m.kanunKodu && it.no == m.maddeNo }
     var atlaDlg by remember { mutableStateOf(false) }
     var dipnot by remember(m) { mutableStateOf<String?>(null) }
 
+    KlavyeyeUy()
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             UstBar("$kisa · ${ustBaslik(m.maddeNo)}", k?.ad, geri = { vm.geri() }) {
                 IconButton(onClick = { vm.favoriDegistir(m, favori) }) {
                     Icon(if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", tint = if (favori) Altin else Color.White)
                 }
-                IconButton(onClick = {
-                    pano.setText(AnnotatedString(paylasMetni(m, kisa)))
-                    Toast.makeText(ctx, "Kopyalandı", Toast.LENGTH_SHORT).show()
-                }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
-                IconButton(onClick = {
-                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, paylasMetni(m, kisa)), null))
-                }) { Icon(Icons.Rounded.Share, "Paylaş") }
+                IconButton(onClick = { metinKopyala(ctx, paylasMetni(m, kisa)) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
+                IconButton(onClick = { metinPaylas(ctx, paylasMetni(m, kisa), "$kisa ${maddeAnilis(m.maddeNo)}") }) { Icon(Icons.Rounded.Share, "Paylaş") }
             }
             SelectionContainer(Modifier.weight(1f)) {
                 // Her madde kendi başından açılır; atıftan geri dönülen madde bırakılan yerden.
-                val kaydirma = remember(m.id) { ScrollState(vm.acilisYeri) }
+                val kaydirma = rememberSaveable(m.id, saver = ScrollState.Saver) { ScrollState(vm.acilisYeri) }
                 Column(Modifier.fillMaxSize().verticalScroll(kaydirma).belir(m.id).padding(20.dp)) {
                     Text((k?.ad ?: "").uppercase(Locale("tr", "TR")), fontSize = 11.sp, letterSpacing = 1.sp, color = AltinYazi, fontWeight = FontWeight.Bold)
                     if (m.ust.isNotEmpty()) Text(m.ust, Modifier.padding(top = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -168,7 +170,7 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                     SinirKutusu(m)
                     MaddeMetni(vm, m, { kod, no -> vm.atifAc(kod, no, kaydirma.value) }) { dipnot = it }
                     if (m.dipnot.isNotEmpty()) Dipnotlar(m)
-                    NotKutusu(vm, m, kayitliNot)
+                    NotKutusu(vm, m, kayitliNot, kaydirma.viewportSize)
                     if (k != null) MetinBilgisi(k)
                 }
             }
@@ -185,6 +187,11 @@ fun OkumaEkrani(vm: VM, m: Madde) {
                 }
             }
         }
+    }
+    vm.notSorusu?.let { git ->
+        val n = vm.taslaklar?.get(notAnahtari(m))?.let(::notTaslagi)
+        fun cik() { vm.notSorusu = null; git() }
+        KaydedilsinMi({ vm.notSorusu = null }, { vm.taslakYaz(notAnahtari(m), null); cik() }) { n?.let { (renk, metin) -> vm.notKaydet(m, metin, renk) }; cik() }
     }
     if (atlaDlg) AtlaPenceresi(vm, m.kanunKodu) { atlaDlg = false }
     dipnot?.let { d ->
@@ -265,26 +272,39 @@ private fun Dipnotlar(m: Madde) {
     }
 }
 
+/** Kaydedilmemiş madde notunun taslak anahtarı ve biçimi ("renk|metin"). */
+fun notAnahtari(m: Madde) = "not|${m.kanunKodu}|${m.maddeNo}"
+fun notTaslagi(t: Taslak): Pair<Int, String> = (t.metin.substringBefore('|').toIntOrNull() ?: 0) to t.metin.substringAfter('|')
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NotKutusu(vm: VM, m: Madde, kayitli: MaddeNot?) {
+private fun NotKutusu(vm: VM, m: Madde, kayitli: MaddeNot?, ekranBoyu: Int) {
     val ctx = LocalContext.current
-    var metin by remember(m, kayitli?.metin) { mutableStateOf(kayitli?.metin ?: "") }
-    var renk by remember(m, kayitli?.renk) { mutableIntStateOf(kayitli?.renk ?: 0) }
-    Kutu(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
+    val eski = (kayitli?.renk ?: 0) to (kayitli?.metin ?: "")
+    val (renk, metin) = vm.taslaklar?.get(notAnahtari(m))?.let(::notTaslagi) ?: eski
+    fun yaz(r: Int, t: String) = vm.taslakYaz(notAnahtari(m), if (r to t == eski) null else "$r|$t")
+    // Yazarken kutunun tamamı, Kaydet düğmesiyle birlikte klavyenin üstünde kalır.
+    val gorunsun = remember { BringIntoViewRequester() }
+    var yaziliyor by remember { mutableStateOf(false) }
+    LaunchedEffect(yaziliyor, metin.count { it == '\n' }, ekranBoyu) { if (yaziliyor) { delay(250); gorunsun.bringIntoView() } }
+    Kutu(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp).bringIntoViewRequester(gorunsun)) {
         Column(Modifier.padding(14.dp)) {
             AltBaslik("📝 Notum")
-            OutlinedTextField(metin, { metin = it }, Modifier.fillMaxWidth().padding(top = 6.dp), placeholder = { Text("Bu madde için not ekleyin") })
+            OutlinedTextField(
+                metin, { yaz(renk, it) }, Modifier.fillMaxWidth().padding(top = 6.dp).onFocusChanged { yaziliyor = it.isFocused },
+                placeholder = { Text("Bu madde için not ekleyin") },
+            )
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NOT_RENKLERI.forEachIndexed { i, c ->
                     Box(
                         Modifier.size(32.dp).border(if (renk == i) 2.dp else 0.dp, if (renk == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
-                            .padding(4.dp).clip(CircleShape).background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { renk = i },
+                            .padding(4.dp).clip(CircleShape).background(if (i == 0) c.copy(alpha = 0.35f) else c).clickable { yaz(i, metin) },
                     )
                 }
                 Spacer(Modifier.weight(1f))
                 Button(
-                    onClick = { vm.notKaydet(m.kanunKodu, m.maddeNo, metin, renk); Toast.makeText(ctx, "Not kaydedildi", Toast.LENGTH_SHORT).show() },
-                    enabled = metin != (kayitli?.metin ?: "") || renk != (kayitli?.renk ?: 0),
+                    onClick = { vm.notKaydet(m, metin, renk); Toast.makeText(ctx, "Not kaydedildi", Toast.LENGTH_SHORT).show() },
+                    enabled = renk to metin != eski,
                 ) { Text("Kaydet") }
             }
         }
@@ -293,23 +313,16 @@ private fun NotKutusu(vm: VM, m: Madde, kayitli: MaddeNot?) {
 
 @Composable
 private fun AtlaPenceresi(vm: VM, kod: String, kapat: () -> Unit) {
-    var no by remember { mutableStateOf("") }
+    var no by rememberSaveable { mutableStateOf("") }
     var yok by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = kapat,
-        title = { Text("Maddeye git") },
-        text = {
-            OutlinedTextField(
-                no, { no = it.take(24); yok = false }, singleLine = true, label = { Text("Madde numarası") }, isError = yok,
-                supportingText = { Text(if (yok) "Bu kanunda böyle bir madde yok." else "Örn. 12, ek 1, geçici 3, mükerrer 298") },
-            )
-        },
-        confirmButton = {
-            TextButton({
-                val i = vm.dizin[kod]?.ara(no) ?: -1
-                if (i >= 0) { vm.maddeSec(i); kapat() } else yok = true
-            }, enabled = no.isNotBlank()) { Text("Git") }
-        },
-        dismissButton = { TextButton(kapat) { Text("Vazgeç") } },
-    )
+    fun git() {
+        val i = vm.dizin[kod]?.ara(no) ?: -1
+        if (i >= 0) { vm.maddeSec(i); kapat() } else yok = true
+    }
+    YaziPenceresi("Maddeye git", kapat, "Git", ::git, no.isNotBlank()) {
+        OutlinedTextField(
+            no, { no = it.take(24); yok = false }, singleLine = true, label = { Text("Madde numarası") }, isError = yok,
+            supportingText = { Text(if (yok) "Bu kanunda böyle bir madde yok." else "Örn. 12, ek 1, geçici 3, mükerrer 298") },
+        )
+    }
 }

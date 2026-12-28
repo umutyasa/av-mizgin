@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -36,7 +35,7 @@ import java.util.Locale
 
 private val OZEL_YARGI = listOf(Yargi.YOK, Yargi.HUKUK, Yargi.CEZA, Yargi.IDARE)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     val ctx = LocalContext.current
@@ -145,23 +144,7 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     }
 
     if (bildirimKapali) BildirimKapaliDialog { bildirimKapali = false }
-    if (takvim) {
-        val st = rememberDatePickerState(
-            initialSelectedDateMillis = baslangic.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        )
-        DatePickerDialog(
-            onDismissRequest = { takvim = false },
-            confirmButton = {
-                TextButton({
-                    st.selectedDateMillis?.let {
-                        gun = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
-                    }
-                    takvim = false
-                }) { Text("Tamam") }
-            },
-            dismissButton = { TextButton({ takvim = false }) { Text("Vazgeç") } },
-        ) { DatePicker(st) }
-    }
+    if (takvim) TarihDialog(baslangic, { takvim = false }) { gun = it.toEpochDay(); takvim = false }
 }
 
 /** Hazır süreler; arama kutusu ad, kanun ve madde numarasına bakar. */

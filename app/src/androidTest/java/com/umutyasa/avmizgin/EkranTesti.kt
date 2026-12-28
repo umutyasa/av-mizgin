@@ -20,11 +20,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,8 +65,9 @@ class EkranTesti {
         assertTrue("açılış penceresi görünmeli", vm.acilis)
         r.runOnUiThread { vm.acilis = false; vm.sekme = 0 }
         // İlk açılışta bütün kanunlar yüklenir; yavaş sanal telefonda dakikalar sürebilir.
-        r.waitUntil(300_000) { vm.indeksHazir || vm.hata != null }
+        r.waitUntil(300_000) { (vm.indeksHazir || vm.hata != null) && vm.taslaklar != null }
         assertEquals(null, vm.hata)
+        ui { vm.taslaklar?.keys?.forEach { vm.taslakYaz(it, null) } }
     }
 
     private fun ui(f: () -> Unit) { r.runOnUiThread(f); r.waitForIdle() }
@@ -88,14 +87,14 @@ class EkranTesti {
         LocalDate.now().plusDays(gunSonra).atTime(saat, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun ornekDosya(): Long = runBlocking {
-        val id = dd.dosyaKaydet(Dosya(muvekkil = "Ayşe Yılmaz", karsiTaraf = "Örnek Ltd. Şti.", mahkeme = "Ankara 5. İcra Müdürlüğü", esas = "2026/1234", konu = "İşçilik alacağı", ucret = 45_000.5, notlar = "Islah için süre verildi"))
+        val id = dd.dosyaKaydet(Dosya(muvekkil = "Ayşe Yılmaz", karsiTaraf = "Örnek Ltd. Şti.", mahkeme = "Ankara 5. İcra Müdürlüğü", esas = "2026/1234", konu = "İşçilik alacağı", ucret = 4_500_050, notlar = "Islah için süre verildi"))
         dd.durusmaEkle(Durusma(dosyaId = id, zaman = ms(12), aciklama = "Tanık dinleme"))
-        dd.tahsilatEkle(Tahsilat(dosyaId = id, tutar = 12_500.75, zaman = ms(-20), aciklama = "1. taksit"))
-        dd.masrafEkle(Masraf(dosyaId = id, tutar = 1_850.0, zaman = ms(-15), aciklama = "Harç"))
+        dd.tahsilatEkle(Tahsilat(dosyaId = id, tutar = 1_250_075, zaman = ms(-20), aciklama = "1. taksit"))
+        dd.masrafEkle(Masraf(dosyaId = id, tutar = 185_000, zaman = ms(-15), aciklama = "Harç"))
         val f = File(belgeKlasor(ctx), "ornek.txt").apply { writeText("örnek") }
         dd.belgeEkle(Belge(dosyaId = id, ad = "Vekâletname.pdf", dosyaAdi = f.name, zaman = ms(-10)))
-        val b = dd.dosyaKaydet(Dosya(muvekkil = "Mehmet Demir", mahkeme = "İzmir 2. Aile Mahkemesi", esas = "2026/77", ucret = 30_000.0))
-        dd.tahsilatEkle(Tahsilat(dosyaId = b, tutar = 30_000.0, zaman = ms(-3)))
+        val b = dd.dosyaKaydet(Dosya(muvekkil = "Mehmet Demir", mahkeme = "İzmir 2. Aile Mahkemesi", esas = "2026/77", ucret = 3_000_000))
+        dd.tahsilatEkle(Tahsilat(dosyaId = b, tutar = 3_000_000, zaman = ms(-3)))
         id
     }
 
@@ -135,7 +134,9 @@ class EkranTesti {
         geriTusu()
         ekran("10_karar") {
             r.waitUntil(10_000) { !gorunur("Karar yılı") }
-            ui { vm.kayitAc(KararKayit("k1", "12. Hukuk Dairesi", "2024/1234", "2025/567", "05.02.2025", "Ankara 5. İcra Hukuk Mahkemesi", "BOZMA", "İtiraz", "MAHKEMESİ: İcra Hukuk Mahkemesi\n\nTaraflar arasındaki kira alacağı davasında verilen karar incelendi. ".repeat(6), 1)) }
+            val k = KararKayit("k1", "12. Hukuk Dairesi", "2024/1234", "2025/567", "05.02.2025", "Ankara 5. İcra Hukuk Mahkemesi", "BOZMA", "İtiraz", "MAHKEMESİ: İcra Hukuk Mahkemesi\n\nTaraflar arasındaki kira alacağı davasında verilen karar incelendi. ".repeat(6), 1)
+            runBlocking { md.kararKaydet(k) }
+            ui { vm.kayitAc(k.copy(metin = "")) }
             bekle("2024/1234 E.")
         }
         ekran("11_sure") { ui { vm.kararKapat(); vm.sekme = 4 }; bekle("Süre Hesaplama") }
@@ -282,12 +283,12 @@ class EkranTesti {
     }
 
     @Test fun kuruslu_odeme_silme_onayi_ve_geri_alma() {
-        val id = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Kuruş Testi", ucret = 5_000.0)) }
+        val id = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Kuruş Testi", ucret = 500_000)) }
         ui { vm.sekme = 5 }; bekle("Kuruş Testi"); tikla("Kuruş Testi"); bekle("KALAN BAKİYE")
         r.onAllNodesWithText("Ekle")[0].performScrollTo().performClick(); bekle("Ödeme ekle")
         r.onNodeWithText("Tutar (₺)").performTextInput("1500,50"); bekle("= 1.500,50 ₺"); cek("35_odeme")
         r.onAllNodesWithText("Ekle").onLast().performClick()
-        r.waitUntil(5_000) { runBlocking { dd.tahsilatlar().first() }.singleOrNull()?.tutar == 1500.5 }
+        r.waitUntil(5_000) { runBlocking { dd.tahsilatlar().first() }.singleOrNull()?.tutar == 150_050L }
         bekle("3.499,50 ₺")
         r.onAllNodesWithContentDescription("Sil").onLast().performScrollTo().performClick(); bekle("Ödeme silinsin mi?"); cek("36_silme_onayi")
         assertEquals(1, runBlocking { dd.tahsilatlar().first() }.size)
@@ -295,7 +296,7 @@ class EkranTesti {
         bekle("Geri al"); cek("37_geri_al")
         r.waitUntil(5_000) { runBlocking { dd.tahsilatlar().first() }.isEmpty() }
         tikla("Geri al")
-        r.waitUntil(5_000) { runBlocking { dd.tahsilatlar().first() }.singleOrNull()?.tutar == 1500.5 }
+        r.waitUntil(5_000) { runBlocking { dd.tahsilatlar().first() }.singleOrNull()?.tutar == 150_050L }
         assertEquals(id, runBlocking { dd.tahsilatlar().first() }.single().dosyaId)
     }
 
@@ -374,9 +375,10 @@ class EkranTesti {
         r.waitUntil(10_000) { durusmalar().isEmpty() }
         runBlocking { dd.durusmaEkle(u) }
         r.waitUntil(10_000) { durusmalar().size == 1 }
-        ui { vm.dosyaSil(id) }
+        ui { vm.taslakYaz(dilekceAnahtari(d, "Cevap dilekçesi"), "yarım"); vm.dosyaSil(d) }
         r.waitUntil(10_000) { durusmalar().isEmpty() && runBlocking { dd.belgeler().first() }.isEmpty() }
         r.waitUntil(10_000) { !File(belgeKlasor(ctx), "ornek.txt").exists() }
+        assertEquals(emptySet<String>(), vm.taslaklar!!.keys)
     }
 
     // Sürüm 44 yalnız dört alan yazıyordu: zaman, kod, metin, tarih.
@@ -402,7 +404,7 @@ class EkranTesti {
         assertEquals("${vm.bildirim}", VM.YedekAdim.YerSec, vm.yedek)
         f.writeBytes(ByteArray(300_000)) // var olan uzun dosyanın üzerine yazılınca sonu kalmamalı
         ui { vm.yedekKaydet(Uri.fromFile(f)) }; yedekBitsin()
-        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma"))
+        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma, 1 dilekçe taslağı"))
         return f
     }
     private fun onay(): Yedek.Acilan { yedekBitsin(); return (vm.yedek as? VM.YedekAdim.Onay)?.acilan ?: throw AssertionError("onay beklenirdi: ${vm.yedek} ${vm.bildirim}") }
@@ -412,6 +414,7 @@ class EkranTesti {
         dd.belgeListe().forEach { dd.belgeSil(it.id); File(belgeKlasor(ctx), it.dosyaAdi).delete() }
         dd.notListe().forEach { dd.notSil(it.kod, it.no) }
         md.kararListe().forEach { md.kararSil(it.id) }; md.favoriListe().forEach { md.favoriSil(it.kod, it.no) }
+        dd.taslakListe().forEach { dd.taslakSil(it.anahtar) }
         Hatirlatma.sureler(ctx).forEach { Hatirlatma.iptal(ctx, it) }
     }
 
@@ -422,7 +425,7 @@ class EkranTesti {
         (k.dosya.map { it.copy(id = 0).toString() } + k.durusma.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
             k.tahsilat.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } + k.masraf.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
             k.belge.map { "${ad[it.dosyaId]} ${it.ad} ${it.kimlik} ${File(belgeKlasor(ctx), it.dosyaAdi).readText()}" } +
-            k.karar.map { it.toString() } + k.not.map { it.toString() } + k.favori.map { it.toString() } + k.hatirlatma.map { it.toString() }).sorted()
+            k.karar.map { it.toString() } + k.not.map { it.toString() } + k.favori.map { it.toString() } + k.hatirlatma.map { it.toString() } + k.taslak.map { it.toString() }).sorted()
     }
 
     private fun tamOrnek() {
@@ -430,6 +433,7 @@ class EkranTesti {
         runBlocking {
             dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımı", 1, 5)); md.favoriEkle(Favori("TCK", "81", "Kasten öldürme", 6))
             md.kararKaydet(KararKayit("k9", "3. Hukuk Dairesi", "2024/9", "2025/9", "01.02.2025", "Ankara", "ONAMA", "Alacak", "Karar metni ğüşİ", 7))
+            dd.taslakKaydet(Taslak("dilekce||Cevap dilekçesi|1", "Yarım kalan dilekçe", 9)); dd.taslakKaydet(Taslak("not|TMK|166", "1|yedeğe girmez", 9))
         }
         Hatirlatma.sureKur(ctx, LocalDate.now().plusDays(30), "İstinaf başvurusu")
     }
@@ -471,7 +475,7 @@ class EkranTesti {
             dd.dosyaKaydet(ayse.copy(notlar = "telefonda düzenlendi"))
             dd.tahsilatListe().first { it.dosyaId == ayse.id }.let { dd.tahsilatSil(it.id) }
             val z = dd.dosyaKaydet(Dosya(muvekkil = "Zeynep Kaya"))
-            dd.tahsilatEkle(Tahsilat(dosyaId = z, tutar = 1.0, zaman = 1))
+            dd.tahsilatEkle(Tahsilat(dosyaId = z, tutar = 100, zaman = 1))
         }
         ui { vm.geriYukleAc(Uri.fromFile(f), parola) }
         val a = onay()
@@ -481,12 +485,12 @@ class EkranTesti {
         val ad = k.dosya.associate { it.id to it.muvekkil }
         assertEquals(listOf("Ayşe Yılmaz", "Mehmet Demir", "Zeynep Kaya"), k.dosya.map { it.muvekkil }.sorted())
         assertEquals("telefonda düzenlendi", k.dosya.first { it.muvekkil == "Ayşe Yılmaz" }.notlar)
-        assertEquals(listOf("Ayşe Yılmaz" to 12_500.75, "Mehmet Demir" to 30_000.0, "Zeynep Kaya" to 1.0), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.sortedBy { it.first })
+        assertEquals(listOf("Ayşe Yılmaz" to 1_250_075L, "Mehmet Demir" to 3_000_000L, "Zeynep Kaya" to 100L), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.sortedBy { it.first })
     }
 
     @Test fun eski_parolasiz_yedek_numara_cakissa_da_dogru_musteriye_yazar() {
         kayitlariSil()
-        val z = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Zeynep Kaya")).also { dd.tahsilatEkle(Tahsilat(dosyaId = it, tutar = 1.0, zaman = 1)) } }
+        val z = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Zeynep Kaya")).also { dd.tahsilatEkle(Tahsilat(dosyaId = it, tutar = 100, zaman = 1)) } }
         val f = File(ctx.cacheDir, "eski.json").apply {
             writeText("""{"surum":1,"dosya":[{"id":$z,"muvekkil":"Ayşe Yılmaz","karsiTaraf":"","mahkeme":"","esas":"","konu":"","ucret":100.5,"kapali":false,"notlar":"","eklenme":77}],
                 "durusma":[],"tahsilat":[{"id":1,"dosyaId":$z,"tutar":50.25,"zaman":88,"aciklama":"taksit"}],"masraf":[],"notlar":[],"favori":[]}""")
@@ -496,7 +500,7 @@ class EkranTesti {
         ui { vm.geriYukleUygula(a) }; yedekBitsin()
         val k = runBlocking { Yedek.topla(ctx) }
         val ad = k.dosya.associate { it.id to it.muvekkil }
-        assertEquals(setOf("Zeynep Kaya" to 1.0, "Ayşe Yılmaz" to 50.25), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.toSet())
+        assertEquals(setOf("Zeynep Kaya" to 100L, "Ayşe Yılmaz" to 5_025L), k.tahsilat.map { ad[it.dosyaId] to it.tutar }.toSet())
         ui { vm.geriYukle(Uri.fromFile(f)) }; yedekBitsin()
         assertTrue("ikinci kez ekledi: ${vm.yedek}", vm.yedek == null && vm.bildirim!!.contains("zaten var"))
     }
@@ -593,10 +597,13 @@ class EkranTesti {
         assertFalse(File(ctx.cacheDir, "updates/update.apk").exists())
     }
 
+    /** İlk açılıştaki gibi kanun dosyası baştan açılır, dizin kurulur; bu sırada ekranın en uzun duraklaması ölçülür. */
     @Test fun kanun_yuklemesi_ekrani_dondurmaz() {
-        ctx.getSharedPreferences("veri", Context.MODE_PRIVATE).edit().putInt("surum", 0).commit()
+        val f = File(ctx.noBackupFilesDir, "kanun-${BuildConfig.VERSION_CODE}.db")
+        assertTrue(f.delete())
         var enUzun = 0L
         var bitti = false
+        val bas = SystemClock.uptimeMillis()
         ui {
             val h = Handler(Looper.getMainLooper())
             var son = SystemClock.uptimeMillis()
@@ -607,11 +614,187 @@ class EkranTesti {
                     if (!bitti) h.postDelayed(this, 16)
                 }
             })
-            r.activity.lifecycleScope.launch { ilkYukleme(ctx, AppDb.get(ctx).dao()); bitti = true }
+            vm.veriYukle().invokeOnCompletion { bitti = true }
         }
         r.waitUntil(300_000) { bitti }
-        println("en uzun duraklama: $enUzun ms")
-        assertTrue("ekran $enUzun ms durdu", enUzun < 1500)
+        println("SURE kanunlar ve arama ${SystemClock.uptimeMillis() - bas} ms, en uzun duraklama $enUzun ms")
+        assertEquals(null, vm.hata)
+        assertTrue(f.exists())
+        assertTrue("ekran $enUzun ms durdu", enUzun < 700)
+    }
+
+    @Test fun kanunlar_acilamazsa_tekrar_denenir() {
+        ui { vm.hata = "Telefonda boş yer kalmamış olabilir." }
+        bekle("Kanunlar açılamadı"); cek("56_tekrar_dene")
+        tikla("Tekrar dene")
+        r.waitUntil(60_000) { vm.hata == null && !gorunur("Kanunlar açılamadı") }
+    }
+
+    // ---------- Taslaklar ----------
+
+    private fun yenidenKur() { r.activityRule.scenario.recreate(); r.waitForIdle(); r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java]; vm.acilis = false }; r.waitForIdle() }
+
+    @Test fun yarim_dilekce_kaybolmaz() {
+        ornekDosya()
+        ui { vm.sekme = 5 }; bekle("Ayşe Yılmaz"); tikla("Ayşe Yılmaz")
+        r.onNodeWithText("📄 Dilekçe hazırla").performScrollTo().performClick(); tikla("Temyiz dilekçesi (hukuk)")
+        bekle("TEMYİZ EDEN (DAVALI)")
+        val alan = hasSetTextAction()
+        r.onNode(alan).performTextReplacement("Davalı metni")
+        tikla("Davacı"); bekle("TEMYİZ EDEN (DAVACI)")
+        r.onNode(alan).performTextReplacement("Davacı metni")
+        tikla("Davalı"); bekle("Davalı metni")
+        yenidenKur(); bekle("Davalı metni"); cek("60_dilekce_taslak")
+        geri(); bekle("KALAN BAKİYE")
+        // Kayıt diske de yazıldı mı?
+        r.waitUntil(5_000) { runBlocking { dd.taslakListe() }.size == 2 }
+        r.onNodeWithText("📄 Dilekçe hazırla").performScrollTo().performClick(); bekle("Devam et"); cek("61_dilekce_devam")
+        r.onAllNodesWithText("Taslak, ", substring = true).assertCountEquals(2)
+        r.onNodeWithText("Davacı · Taslak", substring = true).performClick(); bekle("Davacı metni")
+        tikla("Baştan başla"); r.onAllNodesWithText("Baştan başla").onLast().performClick()
+        bekle("TEMYİZ EDEN (DAVACI)")
+        r.waitUntil(5_000) { runBlocking { dd.taslakListe() }.size == 1 }
+    }
+
+    @Test fun dosya_formu_yazilani_korur_ve_cikarken_sorar() {
+        ui { vm.sekme = 5 }; bekle("Dosyalarım"); tikla("Yeni dosya")
+        r.onNodeWithText("Konu").performTextInput("Alacak")
+        r.onAllNodesWithText("Vazgeç").onLast().performClick()
+        bekle("Zorunlu alan boş"); tikla("Yazmaya dön")
+        r.onNodeWithText("Müvekkil *").performTextInput("Zeynep Kaya")
+        yenidenKur(); bekle("Zeynep Kaya")
+        // İlk geri tuşu klavyeyi kapatabilir.
+        repeat(3) { if (!gorunur("Yazdıklarınız kaydedilsin mi?")) { geriTusu(); SystemClock.sleep(700) } }
+        bekle("Yazdıklarınız kaydedilsin mi?"); cek("62_kaydedilsin_mi")
+        r.onAllNodesWithText("Kaydet").onLast().performClick()
+        bekle("Ücret girilmedi")
+        val d = runBlocking { dd.dosyaListe() }.single()
+        assertEquals(listOf("Zeynep Kaya", "Alacak"), listOf(d.muvekkil, d.konu)); assertTrue(d.kimlik.length > 10 && d.eklenme > 0)
+        assertEquals(emptySet<String>(), vm.taslaklar!!.keys)
+        // Kaydetmeden çıkınca eski hâli kalır.
+        r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick()
+        r.onNodeWithText("Mahkeme").performTextInput("yanlış")
+        r.onAllNodesWithText("Vazgeç").onLast().performClick(); tikla("Kaydetme")
+        r.waitUntil(5_000) { !gorunur("Dosyayı düzenle") }
+        assertEquals("", runBlocking { dd.dosyaListe() }.single().mahkeme)
+        // Telefon kapanmış gibi: diskte duran taslakla form dolu açılır.
+        ui { vm.taslakYaz("dosya|", org.json.JSONArray(listOf("Yarım", "", "", "", "", "", "")).toString()) }
+        geri(); bekle("Dosyalarım"); tikla("Yeni dosya"); bekle("Yarım kalan yazınız geri getirildi."); cek("63_yarim_form")
+    }
+
+    @Test fun kaydedilmeyen_not_sorulur() {
+        ui { vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81")
+        fun alan(yazi: String = "Bu madde için not ekleyin") = r.onNode(hasSetTextAction() and hasText(yazi)).performScrollTo()
+        alan().performTextInput("Emsal bak")
+        r.onNodeWithContentDescription("Sonraki madde").performClick(); bekle("Yazdıklarınız kaydedilsin mi?")
+        tikla("Yazmaya dön"); assertTrue(gorunur("TCK · Madde 81") && gorunur("Emsal bak"))
+        geri(); bekle("Yazdıklarınız kaydedilsin mi?"); tikla("Kaydetme")
+        r.waitUntil(5_000) { vm.aktif < 0 }
+        ui { vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81"); assertFalse(gorunur("Emsal bak"))
+        alan().performTextInput("Kalıcı not")
+        r.onNodeWithContentDescription("Sonraki madde").performClick(); bekle("Yazdıklarınız kaydedilsin mi?")
+        tikla("Kaydet"); bekle("TCK · Madde 82")
+        r.waitUntil(5_000) { runBlocking { dd.notListe() }.singleOrNull()?.metin == "Kalıcı not" && vm.taslaklar!!.isEmpty() }
+        ui { vm.maddeSec(vm.aktif - 1) }; bekle("Kalıcı not")
+        // Kaydet düğmesi de notu yazar, taslak bırakmaz.
+        alan("Kalıcı not").performTextReplacement("Düzeltilmiş not"); tikla("Kaydet")
+        r.waitUntil(5_000) { runBlocking { dd.notListe() }.single().metin == "Düzeltilmiş not" && vm.taslaklar!!.isEmpty() }
+        ui { vm.maddeSec(vm.aktif + 1) }; bekle("TCK · Madde 82")
+    }
+
+    // ---------- Tutar, tarih, saat ----------
+
+    @Test fun fazla_odeme_ayri_gorunur() {
+        ornekDosya()
+        runBlocking { val m = dd.dosyaListe().first { it.muvekkil == "Mehmet Demir" }; dd.tahsilatEkle(Tahsilat(dosyaId = m.id, tutar = 1_000_000, zaman = ms(-1))) }
+        ui { vm.sekme = 5 }
+        // 45.000,50 + 1.850 - 12.500,75; Mehmet'in fazla ödediği 10.000 düşülmez
+        bekle("34.349,75 ₺"); bekle("Fazla ödeme toplamı 10.000 ₺"); bekle("10.000 ₺ fazla"); cek("64_fazla_odeme")
+        r.onNodeWithText("Mehmet Demir").performScrollTo().performClick(); bekle("FAZLA ÖDEME"); cek("65_fazla_odeme_detay")
+    }
+
+    @Test fun durusma_saati_kadrandan_secilir() {
+        runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Saat Testi")) }
+        ui { vm.sekme = 5 }; bekle("Saat Testi"); tikla("Saat Testi")
+        r.onAllNodesWithText("Ekle")[2].performScrollTo().performClick(); bekle("Duruşma ekle"); cek("66_durusma_ekle")
+        r.onNodeWithText("Saat: 10.00").performClick(); r.waitForIdle(); cek("67_saat")
+        r.onNodeWithContentDescription("14 ", substring = true).performClick(); r.waitForIdle()
+        tikla("Tamam"); bekle("Saat: 14.00")
+        r.onNodeWithText("Gün: ", substring = true).performClick(); r.waitForIdle(); cek("68_tarih"); tikla("Tamam")
+        r.onNodeWithText("Açıklama", substring = true).performTextInput("Tanık")
+        r.onAllNodesWithText("Ekle").onLast().performClick()
+        r.waitUntil(5_000) { runBlocking { dd.durusmaListe() }.isNotEmpty() }
+        val u = runBlocking { dd.durusmaListe() }.single()
+        assertEquals(LocalDate.now().plusDays(7).atTime(14, 0), java.time.Instant.ofEpochMilli(u.zaman).atZone(ZoneId.systemDefault()).toLocalDateTime())
+        assertEquals("Tanık", u.aciklama)
+    }
+
+    // ---------- Büyük kayıtlar ----------
+
+    @Test fun dev_karar_acilir_saklanir_dosya_olarak_paylasilir() {
+        val paragraf = "Davacı vekili, müvekkilinin alacağının ödenmediğini ileri sürerek davanın kabulünü istemiştir. ".repeat(12).trim()
+        val metin = List(2_400) { "$it. $paragraf" }.joinToString("\n") // 2,7 milyon harf: tek satır sınırının üstünde
+        val k = KararKayit("dev", "Hukuk Genel Kurulu", "2024/1", "2025/1", "01.02.2025", "Ankara", "BOZMA", "Alacak", metin, 1)
+        runBlocking { md.kararKaydet(k); assertEquals(metin, md.kararMetni("dev")); assertEquals(1, Yedek.topla(ctx).karar.count { it.metin == metin }) }
+        r.waitUntil(10_000) { vm.kayitlar.value.any { it.id == "dev" } }
+        ui { vm.sekme = 3 }; bekle("Hukuk Genel Kurulu")
+        val bas = SystemClock.uptimeMillis()
+        tikla("Hukuk Genel Kurulu"); bekle("0. Davacı vekili")
+        println("SURE dev karar ${SystemClock.uptimeMillis() - bas} ms")
+        r.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(1_200); bekle("1199. Davacı vekili"); cek("69_dev_karar")
+        ui { metinPaylas(r.activity, metin, "Hukuk Genel Kurulu, 2024/1 E.") }
+        val f = File(ctx.cacheDir, "paylasilan/Hukuk_Genel_Kurulu_2024_1_E.txt")
+        assertTrue("${f.parentFile?.list()?.toList()}", f.length() > 2_700_000)
+        SystemClock.sleep(2_000); cek("70_paylas"); geriTusu()
+        runBlocking { md.kararSil("dev") }
+    }
+
+    @Test fun ikiyuz_dosya_ikibin_odeme() {
+        runBlocking {
+            for (i in 1..200) {
+                val id = dd.dosyaKaydet(Dosya(muvekkil = "Müvekkil $i", mahkeme = "Ankara $i. İş Mahkemesi", ucret = 10_000_00, eklenme = i.toLong()))
+                repeat(10) { dd.tahsilatEkle(Tahsilat(dosyaId = id, tutar = 100_10, zaman = ms(-it.toLong()))) }
+                dd.durusmaEkle(Durusma(dosyaId = id, zaman = ms(i.toLong())))
+            }
+        }
+        r.waitUntil(30_000) { vm.tahsilatlar.value.size == 2_000 && vm.durusmalar.value.size == 200 }
+        val bas = SystemClock.uptimeMillis()
+        // 200 × (10.000 - 10 × 100,10)
+        ui { vm.sekme = 5 }; bekle("1.799.800 ₺")
+        r.onNode(hasScrollToIndexAction()).performScrollToIndex(180)
+        r.waitForIdle()
+        println("SURE 200 dosya ${SystemClock.uptimeMillis() - bas} ms"); cek("71_ikiyuz_dosya")
+    }
+
+    // ---------- Hata kaydı ve temizlik ----------
+
+    @Test fun hata_kaydinda_muvekkil_bilgisi_yoktur() {
+        Hata.sil(ctx)
+        Hata.yaz(ctx, "Deneme", IllegalStateException("Ayşe Yılmaz 45.000", android.database.sqlite.SQLiteException("INSERT Mehmet Demir")))
+        val m = Hata.metin(ctx)
+        assertTrue(m, "IllegalStateException" in m && "sebebi: android.database.sqlite.SQLiteException" in m && "EkranTesti" in m && "Deneme" in m)
+        assertFalse(m, "Ayşe" in m || "45.000" in m || "Mehmet" in m)
+        repeat(25) { Hata.yaz(ctx, "Deneme $it", RuntimeException()); SystemClock.sleep(3) }
+        assertEquals(20, Hata.sayi(ctx))
+        ui { vm.ayarGoster = true }; r.onNodeWithText("🛠️ Hata kaydı").performScrollTo(); bekle("20 hata kaydı var"); cek("72_hata_kaydi")
+        r.onNodeWithText("Göster").performScrollTo().performClick(); bekle("java.lang.RuntimeException"); cek("73_hata_metni"); tikla("Kapat")
+        r.onNodeWithText("Sil").performScrollTo().performClick(); bekle("Kayıtlı hata yok")
+        ui { vm.ayarGoster = false }
+    }
+
+    @Test fun artik_dosyalar_silinir_belgeler_durur() {
+        ornekDosya()
+        val eski = System.currentTimeMillis() - 3 * 86_400_000L
+        fun dosya(yer: File, ad: String, eskiMi: Boolean, icerik: String = "x") = File(yer.apply { mkdirs() }, ad).apply { writeText(icerik); if (eskiMi) assertTrue(setLastModified(eski)) }
+        val b = belgeKlasor(ctx)
+        val kayitli = File(b, "ornek.txt").apply { setLastModified(eski) }
+        val yarim = dosya(b, "foto_1.jpg", true); val yeni = dosya(b, "foto_2.jpg", false); val apk = dosya(File(ctx.cacheDir, "updates"), "update.apk", true)
+        runBlocking { artikSil(ctx, dd) }
+        assertEquals(listOf(true, false, true, false), listOf(kayitli, yarim, yeni, apk).map { it.exists() })
+        // Belge kaydı hiç yoksa dolu dosyaya dokunulmaz.
+        runBlocking { dd.belgeListe().forEach { dd.belgeSil(it.id) }; val bos = dosya(b, "foto_3.jpg", true, ""); artikSil(ctx, dd); assertFalse(bos.exists()) }
+        assertTrue(kayitli.exists())
+        yeni.delete(); kayitli.delete()
     }
 
     // tools/test/ekran.sh bu testi bildirimleri kapatarak ayrıca çalıştırır.

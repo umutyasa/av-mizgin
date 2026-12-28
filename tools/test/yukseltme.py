@@ -3,7 +3,7 @@
 kullanım: yukseltme.py <v44.apk> <asil.apk>   (açık bir sanal telefon gerekir)"""
 import hashlib, json, os, re, sqlite3, subprocess, sys, tempfile, time
 
-from telefon import API, PKG, VERI, ac, acilis_suresi, cokme, kok, sh
+from telefon import API, PKG, VERI, ac, acilis_suresi, cokme, hazirlik_suresi, kok, sh
 
 DB = "mevzuat2.db"
 TABLOLAR = ["dosya", "durusma", "tahsilat", "masraf", "belge", "madde_not", "favori", "karar_kayit"]
@@ -12,10 +12,12 @@ T = tempfile.mkdtemp()
 
 
 def bekle_yuklensin(surum):
-    for _ in range(100):
+    """Kanunların kullanıma hazır olmasını bekler, kaç saniye sürdüğünü döner."""
+    bas = time.time()
+    while time.time() - bas < 300:
         if f'name="surum" value="{surum}"' in sh("shell", "cat", f"{VERI}/shared_prefs/veri.xml", kontrol=False):
-            return
-        time.sleep(3)
+            return time.time() - bas
+        time.sleep(0.3)
     sys.exit("Kanun verisi yüklenmedi:\n" + sh("logcat", "-d", "-b", "crash"))
 
 
@@ -39,7 +41,7 @@ kok()
 sh("uninstall", PKG, kontrol=False)
 sh("logcat", "-b", "crash", "-c")
 print(sh("install", sys.argv[1]).strip())
-ac(); bekle_yuklensin(44); time.sleep(2)
+ac(); eski_ilk = bekle_yuklensin(44); time.sleep(2)
 sh("shell", "am", "force-stop", PKG)
 
 sahip = sh("shell", "stat", "-c", "%U:%G", VERI).strip()
@@ -59,6 +61,7 @@ INSERT INTO madde_not(kod,no,metin,renk,guncelleme) VALUES ('TMK','166','Kusur',
 INSERT INTO favori(kod,no,baslik,eklenme) VALUES ('TCK','81','Kasten öldürme',{simdi}),('TBK','522','Ücretin belirlenmesi',{simdi}),('AVUKATLIK','32','eski başlık',{simdi});
 INSERT INTO karar_kayit(id,daire,esas,karar,tarih,mahkeme,sonuc,tur,metin,eklenme) VALUES ('k1','12. Hukuk Dairesi','2024/1','2025/2','01.02.2025','Ankara','ONAMA','İtiraz','{"Uzun karar metni. " * 4000}',{simdi});
 """)
+c.execute("UPDATE sqlite_sequence SET seq = 25 WHERE name = 'dosya'")  # 8-25 numaralı dosyalar silinmiş
 c.commit(); c.execute("PRAGMA wal_checkpoint(TRUNCATE)"); once = dokum(c); c.close()
 sh("shell", "rm", "-f", f"{VERI}/databases/{DB}-wal", f"{VERI}/databases/{DB}-shm")
 sh("push", os.path.join(T, DB), f"{VERI}/databases/{DB}")
@@ -92,14 +95,25 @@ sh("shell", "am", "force-stop", PKG)
 
 surum = re.search(r"versionCode='(\d+)'", subprocess.run([sorted(__import__("glob").glob(os.environ["ANDROID_HOME"] + "/build-tools/*/aapt2"))[-1], "dump", "badging", sys.argv[2]], capture_output=True, text=True).stdout).group(1)
 print("yeni sürüm:", surum, sh("install", "-r", sys.argv[2]).strip())
-ac(); bekle_yuklensin(surum); time.sleep(3)
+ac(); yeni_ilk = bekle_yuklensin(surum); time.sleep(3)
 kurulu = sh("shell", "cat", f"{VERI}/shared_prefs/hatirlatma.xml", kontrol=False)
 alarm = sh("shell", "dumpsys", "alarm")
 sh("shell", "am", "force-stop", PKG)
 c = db_cek(); sonra = dokum(c)
-maddeler = c.execute("SELECT COUNT(*) FROM madde").fetchone()[0]
+tablolar = {r[0]: r[1] for r in c.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table'")}
+sayac = c.execute("SELECT seq FROM sqlite_sequence WHERE name = 'dosya'").fetchone()[0]
 
 hata = []
+# Kanunlar artık ayrı dosyada; kişisel veritabanında kalmamalı. Tutarlar kuruş, silinmiş dosyaların numarası yeniden verilmez.
+if "madde" in tablolar or "taslak" not in tablolar or any(x.endswith("_yeni") for x in tablolar):
+    hata.append(f"tablolar yanlış: {sorted(tablolar)}")
+if sayac != 25:
+    hata.append(f"dosya numarası sayacı {sayac}, 25 kalmalıydı")
+kanun = sh("shell", "ls", f"{VERI}/no_backup", kontrol=False).split()
+if kanun != [f"kanun-{surum}.db"]:
+    sys.exit(f"kanun dosyası açılmamış: {kanun}")
+sh("pull", f"{VERI}/no_backup/{kanun[0]}", os.path.join(T, "kanun.db"))
+maddeler = sqlite3.connect(os.path.join(T, "kanun.db")).execute("SELECT COUNT(*) FROM madde").fetchone()[0]
 for t in KIMLIKLI:
     k = [r[0] for r in c.execute(f"SELECT kimlik FROM {t}")]
     if not k or len(set(k)) != len(k) or not all(re.fullmatch(r"e\d+(-\d+){1,2}", x) for x in k):
@@ -113,16 +127,20 @@ else:
     if k.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or dokum(k) != once:
         hata.append("değişiklikten önceki kopya kayıtlarla aynı değil")
 # Numarası düzelen maddenin notu ve favorisi yeni numaraya geçer, favorinin başlığı bugünkü metinden gelir; başka hiçbir şey değişmez.
-veri = {(k["kod"], m["no"]): m["baslik"] for k in json.load(open("app/src/main/assets/mevzuat.json", encoding="utf-8")) for m in k["maddeler"]}
+veri = {(k["kod"], m["no"]): m["baslik"] for k in json.load(open("tools/mevzuat.json", encoding="utf-8")) for m in k["maddeler"]}
 TASINAN = {("KMK", "Geçici 3"): "5711:Geçici 3", ("VUK", "53"): "53-55", ("AVUKATLIK", "32"): "32-33"}
+TUTAR = {"dosya": 6, "tahsilat": 2, "masraf": 2}  # tutar sütununun yeri
 def yeni(t, satir):
     r = list(eval(satir))
+    if t in TUTAR:
+        r[TUTAR[t]] = round(r[TUTAR[t]] * 100)
+        return repr(tuple(r))
     r[1] = TASINAN.get((r[0], r[1]), r[1])
     if t == "favori":
         r[2] = veri[r[0], r[1]]
     return repr(tuple(r))
 for t in TABLOLAR:
-    olmali = sorted(yeni(t, x) for x in once[t]) if t in ("madde_not", "favori") else once[t]
+    olmali = sorted(yeni(t, x) for x in once[t]) if t in ("madde_not", "favori") or t in TUTAR else once[t]
     if olmali != sonra[t]:
         hata.append(f"{t} değişti:\n beklenen {olmali}\n gelen {sonra[t]}")
 beklenen = len(veri)
@@ -143,6 +161,7 @@ if cokme():
 if hata:
     sys.exit("YÜKSELTME BAŞARISIZ\n" + "\n".join(hata))
 print("Yükseltme tamam:", {t: len(v) for t, v in sonra.items()}, "madde", maddeler)
+print(f"Kanunların hazır olması: sürüm 44 {eski_ilk:.1f} sn, yeni sürüm {yeni_ilk:.1f} sn (güncellemeden sonraki ilk açılış). Yeni sürümde sonraki açılış: {hazirlik_suresi()}")
 print(f"Açılış: sürüm 44 {eski_sure} ms, yeni sürüm {acilis_suresi()} ms. Paket: {os.path.getsize(sys.argv[1]) / 1e6:.1f} MB, {os.path.getsize(sys.argv[2]) / 1e6:.1f} MB")
 
 # Telefon yeniden başladı, uygulama hiç açılmadı: hatırlatma yine de gelmeli.

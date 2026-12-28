@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mevzuat.gov.tr PDF'lerinden app/src/main/assets/mevzuat.json'u üretir.
+"""mevzuat.gov.tr PDF'lerinden tools/mevzuat.json'u üretir.
   mevzuat_uret.py <PDF klasörü>     dosya adları sitedeki gibi: 1.5.6098.pdf (tür.tertip.kanun no)
 Gerekli: pdftohtml (poppler-utils). PDF'ler Word çıktısıdır: yazı boyu, kalınlık ve satır başı girintisi yapıyı verir.
   gövde 18 punto, dipnot 15-17 punto, metindeki dipnot işareti 12, dipnotun başındaki numara 10 punto
@@ -7,7 +7,7 @@ Gerekli: pdftohtml (poppler-utils). PDF'ler Word çıktısıdır: yazı boyu, ka
 import collections, html, json, os, re, subprocess, sys, tempfile
 
 K = os.path.dirname(os.path.abspath(__file__))
-HEDEF = os.path.join(K, "..", "app/src/main/assets/mevzuat.json")
+HEDEF = os.path.join(K, "mevzuat.json")
 BILGI = os.path.join(K, "..", "app/src/main/java/com/umutyasa/avmizgin/MetinBilgi.kt")
 KANUNLAR = [
     ("TBK", "1.5.6098", "6098 sayılı Türk Borçlar Kanunu"), ("TCK", "1.5.5237", "5237 sayılı Türk Ceza Kanunu"),
