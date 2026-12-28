@@ -176,3 +176,17 @@ while "Hatırlatma denemesi" not in sh("shell", "dumpsys", "notification", "--no
         sys.exit("HATIRLATMA GELMEDİ\n" + "\n".join(x for x in sh("shell", "dumpsys", "alarm").split("\n") if PKG in x)[:3000])
     time.sleep(5)
 print(f"Hatırlatma geldi: {time.time() - bas:.0f} saniye (75 saniye sonrasına kurulmuştu), uygulama açılmadan")
+
+# Yeni sürüm bakışı da uygulama açılmadan kurulmuş olmalı; küçültülmüş pakette çalıştırılıp bittiği görülür.
+if "GuncelIsi" not in sh("shell", "dumpsys", "jobscheduler", PKG):
+    sys.exit("GÜNLÜK SÜRÜM BAKIŞI KURULMADI")
+sh("logcat", "-c")
+print(sh("shell", "cmd", "jobscheduler", "run", "-f", PKG, "7001").strip())
+bas = time.time()
+while "GUNCEL bitti" not in (g := sh("logcat", "-d", "-s", "AvMizgin")):
+    if time.time() - bas > 90:
+        sys.exit("SÜRÜM BAKIŞI BİTMEDİ\n" + g[-2000:])
+    time.sleep(2)
+print("Günlük sürüm bakışı:", re.search(r"GUNCEL bitti .*", g)[0])
+if cokme():
+    sys.exit("çökme kaydı var:\n" + cokme()[-3000:])

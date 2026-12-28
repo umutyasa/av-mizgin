@@ -904,6 +904,10 @@ class EkranTesti {
     @Test fun bildirim_kapaliyken_soyler() {
         assumeTrue(arg.getString("bildirim") == "kapali")
         assertFalse(Hatirlatma.izinVar(ctx))
+        // İzin hiç verilmemişse ana ekran nedenini söyleyip sorar; Android 13 öncesinde izin sorulmaz.
+        assertEquals(Build.VERSION.SDK_INT >= 33, gorunur("Yeni sürüm çıkınca haber verelim mi?"))
+        if (Build.VERSION.SDK_INT >= 33) cek("37_bildirim_sor")
+        ui { vm.ayarGoster = true }; bekle("Telefonda bu uygulamanın bildirimleri kapalı"); r.onNodeWithText("Bildirimleri aç").performScrollTo(); cek("37_ayar_bildirim"); ui { vm.ayarGoster = false }
         ui { vm.sekme = 4 }; bekle("Süre Hesaplama")
         r.onNodeWithText("Hatırlat").performScrollTo().performClick()
         if (Build.VERSION.SDK_INT >= 33) izinPenceresi("permission_deny_button")
@@ -916,6 +920,8 @@ class EkranTesti {
         r.waitForIdle()
         assertFalse(gorunur("Bildirimler kapalı"))
         cek("39_bildirim_acildi")
+        ui { vm.sekmeSec(Sekme.KANUNLAR) }; bekle("haber verelim mi"); tikla("Haber ver"); r.waitUntil(5_000) { !gorunur("haber verelim mi") }
+        assertTrue(vm.guncelBildirim)
     }
 
     /** Android 13 ve üstünün izin penceresindeki düğmeye basar. */
@@ -961,5 +967,49 @@ class EkranTesti {
         }
         assertEquals("Yarın duruşma: Ayşe Yılmaz|5 Ocak 2027 Salı, 10.30", durusma(false))
         assertEquals("Yarın duruşmanız var|5 Ocak 2027 Salı, 10.30", durusma(true))
+    }
+
+    @Test fun yeni_surum_bildirimi_bir_kez_gelir_ve_karti_acar() {
+        assumeTrue(arg.getString("bildirim") != "kapali")
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        val js = ctx.getSystemService(android.app.job.JobScheduler::class.java)
+        fun bildirim() = nm.activeNotifications.firstOrNull { it.tag == GuncelBildirim.ETIKET }?.notification
+        val pref = ctx.getSharedPreferences("guncelleme", Context.MODE_PRIVATE)
+        try {
+            // Günlük bakış kurulu, ayardan kapanıp açılıyor
+            assertTrue(js.getPendingJob(GuncelBildirim.IS)!!.run { isPeriodic && isPersisted && intervalMillis == 86_400_000L })
+            ui { vm.guncelBildirimAyarla(false) }; assertEquals(null, js.getPendingJob(GuncelBildirim.IS))
+            val s = Surum(90_001, "", null, "- Cümleyle arama güçlendi\n- İkinci satır")
+            GuncelBildirim.ekranda = false
+            GuncelBildirim.goster(ctx, s); SystemClock.sleep(1_000); assertEquals(null, bildirim())
+            ui { vm.guncelBildirimAyarla(true) }; assertTrue(js.getPendingJob(GuncelBildirim.IS) != null)
+
+            // Uygulama ekrandayken gelmez, kapalıyken bir kez gelir
+            GuncelBildirim.ekranda = true; GuncelBildirim.goster(ctx, s); SystemClock.sleep(1_000); assertEquals(null, bildirim())
+            GuncelBildirim.ekranda = false; GuncelBildirim.goster(ctx, s); r.waitUntil(5_000) { bildirim() != null }
+            val n = bildirim()!!
+            assertEquals("Yeni sürüm hazır|Güncellemek için dokunun", "${n.extras.getCharSequence("android.title")}|${n.extras.getCharSequence("android.text")}")
+            assertEquals("Güncellemek için dokunun.\nCümleyle arama güçlendi", n.extras.getCharSequence("android.bigText").toString())
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar expand-notifications").close()
+            SystemClock.sleep(2_500); cek("41_guncelleme_bildirimi")
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("cmd statusbar collapse").close(); SystemClock.sleep(1_500)
+            GuncelBildirim.kaldir(ctx); r.waitUntil(5_000) { bildirim() == null }
+            GuncelBildirim.goster(ctx, s); SystemClock.sleep(1_000); assertEquals("aynı sürüm ikinci kez bildirildi", null, bildirim())
+
+            // Gerçek sunucudaki son deneme sürümü, eski kurulu sürüme göre yenidir. Sunucuya ulaşılamazsa atlanır.
+            pref.edit().remove("bildirilen").commit()
+            val ulasildi = try { runBlocking { GuncelBildirim.bak(ctx, 1) }; true } catch (_: java.io.IOException) { false }
+            println("CANLI GÜNCELLEME ulaşıldı: $ulasildi")
+            if (ulasildi) { r.waitUntil(5_000) { bildirim() != null }; assertTrue(pref.getInt("bildirilen", 0) in 90..90_000) }
+
+            // Dokununca başka yerdeyken bile ana ekranın başındaki kart görünür
+            ui { vm.guncel = s; vm.ayarGoster = true; vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81")
+            n.contentIntent.send()
+            r.waitUntil(15_000) { !vm.ayarGoster && vm.aktif < 0 }
+            bekle("Yeni sürüm var"); r.onNodeWithText("Güncelle").assertIsDisplayed(); cek("42_guncelleme_karti")
+        } finally {
+            GuncelBildirim.kaldir(ctx); pref.edit().clear().commit()
+            ui { vm.guncel = null; vm.ayarGoster = false; vm.guncelBildirimAyarla(true) }
+        }
     }
 }

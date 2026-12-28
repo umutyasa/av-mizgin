@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -57,6 +58,7 @@ fun AyarEkrani(vm: VM) {
                 }
                 Kart("🏠 Ana ekran") { Anahtar("Günün sözü ve hukuk bilgisi", "Ana ekranda her gün değişen küçük kart.", vm.gunlukAcik, true) { vm.gunlukAyarla(it) } }
                 Kart("💾 Yedekleme") { Yedekleme(vm) }
+                Kart("🔔 Yeni sürüm") { YeniSurum(vm) }
                 Kart("🔒 Gizlilik") { Gizlilik(vm) }
                 Kart("🛠️ Hata kaydı") { HataKaydi() }
                 Kart("ℹ️ Hakkında") {
@@ -68,6 +70,24 @@ fun AyarEkrani(vm: VM) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun YeniSurum(vm: VM) {
+    val ctx = LocalContext.current
+    var izin by remember { mutableStateOf(GuncelBildirim.izinVar(ctx)) }
+    LifecycleResumeEffect(Unit) { izin = GuncelBildirim.izinVar(ctx); onPauseOrDispose {} } // telefon ayarlarından dönünce
+    val izinIste = bildirimIzni { izin = GuncelBildirim.izinVar(ctx) }
+    Anahtar("Yeni sürüm bildirimi", "Günde bir kez bakılır, yeni sürüm çıkınca telefonunuza bildirim gelir.", vm.guncelBildirim, true) {
+        vm.guncelBildirimAyarla(it); if (it) izinIste()
+    }
+    if (vm.guncelBildirim && !izin) {
+        Text("Telefonda bu uygulamanın bildirimleri kapalı.", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+        TextButton({ Hatirlatma.bildirimAyarlari(ctx) }, contentPadding = PaddingValues(0.dp)) { Text("Bildirimleri aç") }
+    }
+    if (vm.guncelBildirim && Hatirlatma.xiaomi) TextButton({ Hatirlatma.otomatikBaslatma(ctx) }, contentPadding = PaddingValues(0.dp)) {
+        Text("Xiaomi: otomatik başlatma iznini aç")
     }
 }
 

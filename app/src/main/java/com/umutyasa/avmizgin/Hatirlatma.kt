@@ -224,7 +224,10 @@ object Hatirlatma {
 
 class BootAlici : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Hatirlatma.yenidenKur(ctx)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        Hatirlatma.yenidenKur(ctx)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) GuncelBildirim.kaldir(ctx)
+        GuncelBildirim.kur(ctx)
     }
 }
 

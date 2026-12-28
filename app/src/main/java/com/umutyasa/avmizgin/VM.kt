@@ -208,6 +208,18 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     fun googleYedekAyarla(acik: Boolean) { googleYedek = acik; viewModelScope.launch { Yedek.otoAyarla(getApplication(), acik) } }
     var adGizle by mutableStateOf(Hatirlatma.adGizle(app))
         private set
+    var guncelBildirim by mutableStateOf(GuncelBildirim.acik(app))
+        private set
+    fun guncelBildirimAyarla(acik: Boolean) { guncelBildirim = acik; GuncelBildirim.ayarla(getApplication(), acik) }
+    /** Ana ekrandaki "yeni sürüm çıkınca haber verelim mi" kartı; bir kez cevaplanır. */
+    var bildirimSor by mutableStateOf(GuncelBildirim.sorulsunMu(app))
+        private set
+    fun bildirimSoruldu(istiyor: Boolean) {
+        bildirimSor = false; GuncelBildirim.soruldu(getApplication())
+        if (!istiyor) guncelBildirimAyarla(false)
+    }
+    /** Ana ekran listesi başa kaydırılsın: güncelleme kartı en üsttedir. */
+    var basaDon by mutableStateOf(false)
     fun adGizleAyarla(gizle: Boolean) { adGizle = gizle; Hatirlatma.adGizleAyarla(getApplication(), gizle) }
 
     /** Dosyayı bütün kayıtlarıyla siler. Kayıtlar tek işlemde gider, belge dosyaları ondan sonra silinir. */
@@ -495,9 +507,10 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
 
     fun dosyaAc(id: Long) = gec(degistir = true) { { dosyaId = id } }
 
-    /** Bildirime dokunuldu: duruşma hatırlatması dosyasını, süre hatırlatması hesap ekranını açar. */
+    /** Bildirime dokunuldu: duruşma hatırlatması dosyasını, süre hatırlatması hesap ekranını, yeni sürüm ana ekrandaki kartı açar. */
     fun bildirimdenAc(anahtar: String) {
-        if (anahtar.startsWith(Hatirlatma.SURE)) yereGit(Yer(Sekme.HESAP))
+        if (anahtar == GuncelBildirim.ANAHTAR) { ayarGoster = false; yereGit(Yer()); guncelBak(basaDon = true) }
+        else if (anahtar.startsWith(Hatirlatma.SURE)) yereGit(Yer(Sekme.HESAP))
         else if (anahtar.startsWith(Hatirlatma.DURUSMA)) viewModelScope.launch {
             val id = anahtar.removePrefix(Hatirlatma.DURUSMA).toLongOrNull()
             yereGit(Yer(Sekme.DOSYALAR, dosya = ddao.durusmalar().first().firstOrNull { it.id == id }?.dosyaId))
@@ -551,7 +564,8 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             }
         }
         lookupYukle()
-        viewModelScope.launch { guncel = runCatching { yeniSurumVarMi() }.getOrNull() }
+        guncelBak()
+        GuncelBildirim.kur(app)
         veriYukle()
         konumaDon()
     }
@@ -579,6 +593,12 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             Hata.yaz(getApplication(), "Kanunlar yüklenirken", e)
             hata = "Telefonda boş yer kalmamış olabilir. Biraz yer açıp tekrar deneyin."
         }
+    }
+
+    /** Yeni sürüm varsa ana ekrandaki kart çıkar. */
+    private fun guncelBak(basaDon: Boolean = false) = viewModelScope.launch {
+        runCatching { yeniSurumVarMi() }.getOrNull()?.let { guncel = it; GuncelBildirim.kaldir(getApplication()) }
+        if (basaDon) this@VM.basaDon = true
     }
 
     fun guncelle() = viewModelScope.launch {

@@ -3,6 +3,7 @@ package com.umutyasa.avmizgin
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
@@ -23,7 +24,9 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun AnaEkran(vm: VM) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    val yer = rememberLazyListState()
+    LaunchedEffect(vm.basaDon) { if (vm.basaDon) { yer.scrollToItem(0); vm.basaDon = false } }
+    LazyColumn(Modifier.fillMaxSize(), yer, contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             Box {
                 Box(Modifier.padding(bottom = 27.dp)) {
@@ -41,6 +44,7 @@ fun AnaEkran(vm: VM) {
             }
         }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
+        if (vm.bildirimSor) item { BildirimSorKarti(vm) }
         vm.hata?.let { item { UyariKarti("Kanunlar açılamadı", it, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tekrar dene") { vm.veriYukle() } } }
         vm.otoGelen?.let { ozet ->
             item {
@@ -155,6 +159,24 @@ fun GuncellemeKarti(vm: VM) {
                 Spacer(Modifier.height(8.dp))
                 Text("Neler değişti", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(notlar, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 12, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+    }
+}
+
+/** Android 13 ve üstünde bildirim izni kendiliğinden gelmez; nedeni söylenip bir kez sorulur. */
+@Composable
+private fun BildirimSorKarti(vm: VM) {
+    val izinIste = bildirimIzni { vm.bildirimSoruldu(true) }
+    val r = MaterialTheme.colorScheme
+    Kutu(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text("🔔 Yeni sürüm çıkınca haber verelim mi?", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text("Günde bir kez bakılır, yalnız yeni sürüm varsa bildirim gelir.", fontSize = 13.sp, color = r.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TextButton({ izinIste() }, contentPadding = PaddingValues(0.dp)) { Text("Haber ver") }
+                TextButton({ vm.bildirimSoruldu(false) }, contentPadding = PaddingValues(0.dp)) { Text("İstemiyorum") }
             }
         }
     }

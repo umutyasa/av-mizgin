@@ -28,9 +28,9 @@ internal fun surum(kod: Int, yayin: JSONObject): Surum? {
 }
 
 /** Yeni sürüm varsa döner, yoksa null. Deneme uygulaması ön sürümlere, asıl uygulama yalnız yayınlanmış sürüme bakar. */
-suspend fun yeniSurumVarMi(): Surum? = withContext(Dispatchers.IO) {
+suspend fun yeniSurumVarMi(kurulu: Int = BuildConfig.VERSION_CODE): Surum? = withContext(Dispatchers.IO) {
     val s = if (BuildConfig.DENEME) denemeSurumu() else asilSurum()
-    s?.takeIf { it.kod > BuildConfig.VERSION_CODE }
+    s?.takeIf { it.kod > kurulu }
 }
 
 private fun oku(yol: String): String {
