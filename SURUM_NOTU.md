@@ -1,1 +1,1 @@
-- Açılıştaki fotoğraflı pencere ve sevgi sözleri kaldırıldı.
+- Uygulama Android 16'ya uyumlu hâle geldi, altyapısı yenilendi. Görünüşte büyük bir değişiklik yok; ekranlar telefonun üst ve alt çubuklarına oturuyor.

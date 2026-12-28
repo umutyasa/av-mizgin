@@ -1,21 +1,21 @@
 package com.umutyasa.avmizgin
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 
 val Lacivert = Color(0xFF14213D)
 /** Lacivert zemin üstündeki altın. Açık zemindeki yazılarda [AltinYazi] kullanılır, bu renk orada soluk kalır. */
@@ -73,16 +73,11 @@ private val Koseler = Shapes(
 fun AvTema(tema: Int = 0, content: @Composable () -> Unit) {
     val koyu = when (tema) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
     val renkler = if (koyu) Koyu else Acik
-    val gorunum = LocalView.current
-    // Telefonun üst ve alt çubuğu uygulamanın renginde: üstte başlıkların laciverti, altta menünün zemini.
+    // İçerik telefonun üst ve alt çubuğunun altına uzar (Android 15'ten beri zorunlu); çubukların arkasını Uygulama boyar.
+    val etkinlik = LocalActivity.current as? ComponentActivity
     SideEffect {
-        (gorunum.context as? Activity)?.window?.let { p ->
-            @Suppress("DEPRECATION")
-            p.statusBarColor = Lacivert.toArgb()
-            @Suppress("DEPRECATION")
-            p.navigationBarColor = renkler.surface.toArgb()
-            WindowCompat.getInsetsController(p, gorunum).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = !koyu }
-        }
+        val saydam = android.graphics.Color.TRANSPARENT
+        etkinlik?.enableEdgeToEdge(SystemBarStyle.dark(saydam), if (koyu) SystemBarStyle.dark(saydam) else SystemBarStyle.light(saydam, saydam))
     }
     MaterialTheme(colorScheme = renkler, typography = Yazilar, shapes = Koseler, content = content)
 }

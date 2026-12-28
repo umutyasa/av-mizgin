@@ -615,50 +615,61 @@ fun Uygulama(vm: VM = viewModel()) {
         }
     }
 
-    Box(Modifier.fillMaxSize().alpha(if (vm.kilitli) 0f else 1f)) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(vm.snack) },
-            bottomBar = {
-                NavigationBar(Modifier.shadow(16.dp, ambientColor = Lacivert, spotColor = Lacivert), containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-                    listOf(
-                        Triple("Kanunlar", Icons.Rounded.LibraryBooks, 0),
-                        Triple("Ara", Icons.Rounded.Search, 1),
-                        Triple("İçtihat", Icons.Rounded.Gavel, 2),
-                        Triple("Hesap", Icons.Rounded.Event, 4),
-                        Triple("Dosyalar", Icons.Rounded.Folder, 5),
-                    ).forEach { (ad, ikon, i) ->
-                        NavigationBarItem(
-                            selected = sekme == i, onClick = { vm.sekme = i },
-                            icon = { Icon(ikon, ad) }, label = { Text(ad) },
-                        )
-                    }
+    Column(Modifier.fillMaxSize().alpha(if (vm.kilitli) 0f else 1f).background(MaterialTheme.colorScheme.background)) {
+        // Telefonun üst çubuğunun arkası; sayfa kaysa da lacivert kalır.
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(Lacivert))
+        Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+            Katmanlar(vm, sekme, aktifMadde)
+        }
+    }
+    if (vm.kilitli) KilitEkrani(vm)
+}
+
+/** Menüler ve onların üstünde açılan madde, karar, ayar ve site ekranları. */
+@Composable
+private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) {
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(vm.snack) },
+        bottomBar = {
+            NavigationBar(Modifier.shadow(16.dp, ambientColor = Lacivert, spotColor = Lacivert), containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                listOf(
+                    Triple("Kanunlar", Icons.Rounded.LibraryBooks, 0),
+                    Triple("Ara", Icons.Rounded.Search, 1),
+                    Triple("İçtihat", Icons.Rounded.Gavel, 2),
+                    Triple("Hesap", Icons.Rounded.Event, 4),
+                    Triple("Dosyalar", Icons.Rounded.Folder, 5),
+                ).forEach { (ad, ikon, i) ->
+                    NavigationBarItem(
+                        selected = sekme == i, onClick = { vm.sekme = i },
+                        icon = { Icon(ikon, ad) }, label = { Text(ad) },
+                    )
                 }
-            },
-        ) { p ->
-            val kanun = if (sekme == 0) vm.kanunKod else null
-            val yerler = rememberSaveableStateHolder()
-            Box(Modifier.padding(p).fillMaxSize().belir(kanun ?: sekme, sagdan = kanun != null)) {
-                // Listeye dönünce kaldığı yerden sürer. Hesap ve Dosyalar her girişte baştan açılır: eski tarihle hesap yapılmasın.
-                if (sekme == 4) SureAraclari(vm)
-                else if (sekme == 5) DosyaEkrani(vm)
-                else yerler.SaveableStateProvider("$sekme $kanun") {
-                    when {
-                        kanun != null -> KanunEkrani(vm)
-                        sekme == 0 -> AnaEkran(vm)
-                        sekme == 1 -> AramaEkrani(vm)
-                        sekme == 2 -> IctihatEkrani(vm)
-                        else -> FavoriEkrani(vm)
-                    }
+            }
+        },
+    ) { p ->
+        val kanun = if (sekme == 0) vm.kanunKod else null
+        val yerler = rememberSaveableStateHolder()
+        Box(Modifier.padding(p).consumeWindowInsets(p).imePadding().fillMaxSize().belir(kanun ?: sekme, sagdan = kanun != null)) {
+            // Listeye dönünce kaldığı yerden sürer. Hesap ve Dosyalar her girişte baştan açılır: eski tarihle hesap yapılmasın.
+            if (sekme == 4) SureAraclari(vm)
+            else if (sekme == 5) DosyaEkrani(vm)
+            else yerler.SaveableStateProvider("$sekme $kanun") {
+                when {
+                    kanun != null -> KanunEkrani(vm)
+                    sekme == 0 -> AnaEkran(vm)
+                    sekme == 1 -> AramaEkrani(vm)
+                    sekme == 2 -> IctihatEkrani(vm)
+                    else -> FavoriEkrani(vm)
                 }
             }
         }
-        if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
-        if (vm.acikGoster) KararEkrani(vm)
-        if (vm.ayarGoster) AyarEkrani(vm)
-        vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
     }
-    if (vm.kilitli) KilitEkrani(vm)
+    if (aktifMadde != null) OkumaEkrani(vm, aktifMadde)
+    if (vm.acikGoster) KararEkrani(vm)
+    if (vm.ayarGoster) AyarEkrani(vm)
+    vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
 }
 
 // ---------- Ana ekran ----------

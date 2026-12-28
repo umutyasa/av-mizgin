@@ -1,6 +1,5 @@
 package com.umutyasa.avmizgin
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -273,10 +272,13 @@ fun BosDurum(resim: Int, baslik: String, alt: String) {
 
 // ---------- Pencereler ----------
 
-/** Klavye açılınca pencere onun üstünde kalan yere sığar; alttaki düğmeler klavyenin altında kalmaz. Yazı alanı olan her pencere ve ekran çağırır. */
+/** Tam ekran katmanların içeriği: telefonun alt çubuğuna girmez, klavye açılınca onun üstünde kalan yere sığar. */
+fun Modifier.altaSigdir(): Modifier = navigationBarsPadding().imePadding()
+
+/** Açılır pencere klavyenin üstünde kalan yere sığar; alttaki düğmeler klavyenin altında kalmaz. */
 @Composable
-fun KlavyeyeUy() {
-    val pencere = (LocalView.current.parent as? DialogWindowProvider)?.window ?: (LocalContext.current as? Activity)?.window ?: return
+private fun KlavyeyeUy() {
+    val pencere = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     DisposableEffect(pencere) {
         val eski = pencere.attributes.softInputMode
         pencere.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

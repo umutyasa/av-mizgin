@@ -299,9 +299,8 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
         git(null)
     }
     BackHandler { kapat() }
-    KlavyeyeUy()
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().altaSigdir()) {
             UstBar(s.ad, s.dayanak, geri = { kapat() }) {
                 IconButton({ metinKopyala(ctx, metin) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
                 IconButton({ metinPaylas(ctx, metin, s.ad) }) { Icon(Icons.Rounded.Share, "Paylaş") }

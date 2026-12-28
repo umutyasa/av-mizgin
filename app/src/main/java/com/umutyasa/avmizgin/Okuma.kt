@@ -138,9 +138,8 @@ fun OkumaEkrani(vm: VM, m: Madde) {
     var atlaDlg by remember { mutableStateOf(false) }
     var dipnot by remember(m) { mutableStateOf<String?>(null) }
 
-    KlavyeyeUy()
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().altaSigdir()) {
             UstBar("$kisa · ${ustBaslik(m.maddeNo)}", k?.ad, geri = { vm.geri() }) {
                 IconButton(onClick = { vm.favoriDegistir(m, favori) }) {
                     Icon(if (favori) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favori", tint = if (favori) Altin else Color.White)

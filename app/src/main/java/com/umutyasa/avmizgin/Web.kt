@@ -32,7 +32,7 @@ fun WebEkrani(baslik: String, url: String, kapat: () -> Unit) {
         if (!yukleniyor) { kotlinx.coroutines.delay(1200); hazir = true }
     }
     BackHandler { if (wv?.canGoBack() == true) wv?.goBack() else kapat() }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).altaSigdir()) {
         Row(Modifier.fillMaxWidth().background(Lacivert).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(kapat) { Icon(Icons.Rounded.Close, "Kapat", tint = Color.White) }
             Text(baslik, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)

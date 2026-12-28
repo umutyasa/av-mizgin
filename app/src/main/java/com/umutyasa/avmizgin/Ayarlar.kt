@@ -39,7 +39,7 @@ import java.time.format.DateTimeFormatter
 fun AyarEkrani(vm: VM) {
     BackHandler { vm.ayarGoster = false }
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().altaSigdir()) {
             UstBar("Ayarlar", geri = { vm.ayarGoster = false })
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Kart("🎨 Görünüm") {

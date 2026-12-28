@@ -434,7 +434,7 @@ fun KararEkrani(vm: VM) {
     fun tam(d: KararDetay) = "${d.baslik}\n${d.mahkeme} · ${d.tarih}\n\n${d.metin}"
 
     Surface(Modifier.fillMaxSize().belir(Unit, sagdan = true), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().altaSigdir()) {
             UstBar("Karar", d?.baslik, geri = { vm.kararKapat() }) {
                 if (d != null) {
                     IconButton(onClick = { vm.kararKaydetDegistir(d, kayitli) }) {
