@@ -998,8 +998,7 @@ class EkranTesti {
 
             // Gerçek sunucudaki son deneme sürümü, eski kurulu sürüme göre yenidir. Sunucuya ulaşılamazsa atlanır.
             pref.edit().remove("bildirilen").commit()
-            val ulasildi = try { runBlocking { GuncelBildirim.bak(ctx, 1) }; true } catch (_: java.io.IOException) { false }
-            println("CANLI GÜNCELLEME ulaşıldı: $ulasildi")
+            val ulasildi = try { runBlocking { GuncelBildirim.bak(ctx, 1) }; println("CANLI GÜNCELLEME geldi"); true } catch (e: java.io.IOException) { println("CANLI GÜNCELLEME ulaşılamadı: $e"); false }
             if (ulasildi) { r.waitUntil(5_000) { bildirim() != null }; assertTrue(pref.getInt("bildirilen", 0) in 90..90_000) }
 
             // Dokununca başka yerdeyken bile ana ekranın başındaki kart görünür

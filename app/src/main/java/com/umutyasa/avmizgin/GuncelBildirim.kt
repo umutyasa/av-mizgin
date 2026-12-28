@@ -101,11 +101,12 @@ class GuncelIsi : JobService() {
     override fun onStartJob(p: JobParameters): Boolean {
         Log.i("AvMizgin", "GUNCEL bakılıyor")
         isi = CoroutineScope(Dispatchers.IO).launch {
+            var sonuc = "tamam"
             val tekrar = try { GuncelBildirim.bak(applicationContext); false }
             catch (e: CancellationException) { throw e }
-            catch (_: IOException) { true }
+            catch (e: IOException) { sonuc = "ulaşılamadı: $e"; true }
             catch (e: Exception) { Hata.yaz(applicationContext, "Yeni sürüme bakılırken", e); false }
-            Log.i("AvMizgin", "GUNCEL bitti ${if (tekrar) "ulaşılamadı" else "tamam"}")
+            Log.i("AvMizgin", "GUNCEL bitti $sonuc")
             jobFinished(p, tekrar)
         }
         return true
