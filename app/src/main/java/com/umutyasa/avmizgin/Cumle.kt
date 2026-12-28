@@ -46,7 +46,7 @@ object Cumle {
             val kokler = if (ek.isEmpty()) listOf(kok) else when (kok.last()) { 'g' -> listOf(kok, kok.dropLast(1) + "k"); 'b' -> listOf(kok, kok.dropLast(1) + "p"); 'd' -> listOf(kok, kok.dropLast(1) + "t"); else -> listOf(kok) }
             for (x in kokler) {
                 adlar[x]?.let { if (ek.isEmpty() || AD_EKI.matches(ek)) return it }
-                fiiller[x]?.let { if (ek.isEmpty() || FIIL_EKI.matches(ek)) return if (OLUMSUZ.matches(ek)) it + it.map { c -> "$c!" } else it }
+                if (x == kok || kok.last() == 'd') fiiller[x]?.let { if (ek.isEmpty() || FIIL_EKI.matches(ek)) return if (OLUMSUZ.matches(ek)) it + it.map { c -> "$c!" } else it }
             }
         }
         return null
@@ -58,23 +58,27 @@ object Cumle {
     fun tanir(w: String) = w in bos || bul(w) != null
 
     /** Sözün kavramları. Sözlükte olmayan kelime "?kelime" olarak kalır, boş sözler ("nasıl", "ne yapmalıyım") atılır. */
-    private fun coz(n: String): Set<String> {
+    internal fun coz(n: String): Set<String> {
         var s = " " + AYIR.replace(n, " ").trim() + " "
         val l = LinkedHashSet<String>()
         for ((r, c) in kaliplar) if (r.containsMatchIn(s)) { s = r.replace(s, " "); c.trim().split(' ').forEach { l += it } }
         for (w in s.split(' ')) {
             if (w.length < 2 || w in bos) continue
             val b = bul(w)
-            if (b != null) { b.forEach { if (it != "-") l += it } }
+            if (b != null) { b.forEach { if (it[0] != '-') l += it } }
             else if (w.length >= 3 && w[0].isLetter()) l += "?" + w
         }
-        // Bağlam: kiracının çıkması tahliyedir, işçinin çıkarılması fesih.
-        if ("cik" in l) {
-            if (l.any { it == "kiraci" || it == "kiralayan" || it == "kira" || it == "otur" }) { l -= "cik"; l += "tahliye" }
+        // Bağlam: kiracının çıkması tahliyedir, işçinin çıkarılması fesih, ortağın çıkması ayrılma.
+        if ("cik" in l || "tasin" in l) {
+            if (l.any { it == "kiraci" || it == "kiralayan" || it == "kira" || it == "otur" || it == "ev" }) { l -= "cik"; l -= "tasin"; l += "tahliye" }
             else if (l.any { it == "isci" || it == "isveren" || it == "is" }) { l -= "cik"; l += "fesih" }
         }
+        if ("otur" in l && "tahliye" in l) l += "kiraci"
         return l
     }
+
+    /** Söylenmese de anlaşılan kavramlar: ev sahibi varsa kiracı da vardır. Tek adımdır, zincirlenmez. */
+    private fun imalar(q: Set<String>): Set<String> = q.flatMapTo(HashSet()) { IMA[it].orEmpty() }.apply { removeAll(q) }
 
     private class Durum(val kavram: Set<String>, val maddeler: List<Pair<String, String>>)
 
@@ -106,13 +110,14 @@ object Cumle {
         val q = coz(n).mapTo(LinkedHashSet(), ::bagla)
         val toplam = q.sumOf { agirlik[it] ?: BILINMEYEN }
         if (toplam == 0.0) return emptyMap()
+        val ima = imalar(q)
         val sonuc = HashMap<Pair<String, String>, Double>()
         for (d in durumlar) {
             val ortak = d.kavram.sumOf { if (it in q) agirlik.getValue(it) else 0.0 }
             if (ortak == 0.0) continue
-            val t = ortak / d.kavram.sumOf { agirlik.getValue(it) }
-            if (t < 0.7) continue
-            val p = t * t * t * (0.3 + 0.7 * ortak / toplam)
+            val t = (ortak + IMA_PAYI * d.kavram.sumOf { if (it in ima) agirlik.getValue(it) else 0.0 }) / d.kavram.sumOf { agirlik.getValue(it) }
+            if (t < ESIK) continue
+            val p = t * t * t * (TABAN + (1 - TABAN) * ortak / toplam)
             d.maddeler.forEachIndexed { i, m -> val x = p * (1 - 0.04 * i); if (x > (sonuc[m] ?: 0.0)) sonuc[m] = x }
         }
         return sonuc
@@ -122,4 +127,7 @@ object Cumle {
     fun kanunDili(n: String): List<String> = coz(n).mapNotNull { KANUN_DILI[it] }.flatten().distinct()
 
     private const val BILINMEYEN = 1.2
+    private const val IMA_PAYI = 0.85
+    private const val ESIK = 0.68
+    private const val TABAN = 0.12
 }

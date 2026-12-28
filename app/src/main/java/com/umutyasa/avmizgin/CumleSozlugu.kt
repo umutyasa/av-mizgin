@@ -9,16 +9,16 @@ ve veya ya da de ile icin diye gibi kadar sonra once ama fakat ancak ise eger he
 var varmi yok mumkun gerekir gerek gerekli lazim zorunda zorunlu sart mecbur olur olmaz olan olarak oldu oldum olunca olursa oluyor olmasi olmak olsun ki hakkinda uzerine gore karsi tarafindan
 yapmali yapmaliyim yapabilirim yapabilir yapilir yapmam yapilabilir yapacagim yapayim yaparim yapilmali yapiliyor yapar yapiyor edebilir edebilirim ederim eder ediyor ediyorlar ederiz etmek etti ettiler etmem
 istiyorum istiyoruz isterim isteyebilir isteyebilirim istenebilir istiyor diyor diyorlar dedi hallerde halde halinde durumda durumunda sebep nedeniyle nedenle yuzunden dolayi sebebiyle
-hakkim haklarim haklari hakki hak halen hemen artik simdi yine tekrar sadece yalniz baska diger ayni kendi kendim kendisi seyi sey tarihi arasindaki fark farki nedenleri sartlari sartlar kosullari kosullar tum butun hepsi hepsini
+hakkim haklarim haklari hakki hak halen hemen artik simdi yine tekrar sadece yalniz baska diger ayni kendi kendim kendisi seyi sey tarihi arasindaki fark farki nedenleri sartlari sartlar kosullari kosullar tum butun hepsi hepsini biri birine birini birinin birisi hic son zaman zamanla hangisi mutlaka kesin acaba tam turlu iyi kotu buyuk kucuk biraz sonrasi sonradan oncesi care yer yere yerde yapilmasi talep hakkimda hakkimizda haksiz hakli yapilan resmen bile hatta cunku yani nasil kadardir tek taraf aile
 """
 
 /** Kelime kökleri. Biçim: "kavram: kök kök fiilkökü-". Kavram "-" ise kelime atılır. */
 internal const val SOZLUK = """
--: ac- acil- kal- bak- koy- koyul- dur- soyle- bekle- bulun- dusun- al- alin- ver- veril- gel- git- iste- hastane arkadas adam kisi insan oglen bakim konu durum yer
+-: ol- et- ed- yap- ugra- isle- birak- bagla- goster- gir- cek- kalk- saglan- kisi ac- acil- kal- bak- koy- koyul- dur- soyle- bekle- bulun- dusun- al- alin- ver- veril- gel- git- iste- hastane arkadas adam kisi insan oglen bakim konu durum yer
 kiraci: kiraci mustecir
-kira: kira kontrat kiralama kiralik kiralanan
+kira: kira kontrat kiralama kiralik kiralanan kirala-
 kiralayan: kiralayan
-ev: ev konut mesken dukkan
+ev: ev konut mesken
 daire: daire
 otur: otur- ikamet
 tahliye: tahliye bosalt- bosal- tahliyesi
@@ -33,7 +33,8 @@ artis: artis zam artir- art- arttir- yukselt- fazlalas-
 isveren: isveren patron
 isci: isci calisan personel eleman garson usta
 is: is
-isyeri: isyeri fabrika magaza
+isyeri: isyeri fabrika
+magaza: magaza dukkan market satici
 calis: calis- calistir-
 mesai: mesai
 ucret: ucret maas yevmiye aylik
@@ -64,7 +65,8 @@ emekli: emekli emeklilik
 devamsizlik: devamsizlik devamsiz
 performans: performans verim verimsiz
 sube: sube
-degis: degis- degistir- degisiklik
+degis: degis- degistir- degisiklik guncelle-
+gorev: gorev pozisyon unvan
 taciz: taciz
 mobbing: mobbing zorbalik
 tutukla: tutukla- tutuklu tutuklan- tutukluluk
@@ -92,9 +94,13 @@ nisan: nisan nisanli
 soybagi: soybagi babalik
 soyad: soyad soyadi soyisim soyismi
 isim: isim ad ismi
+habersiz: habersiz
+sorusturma: sorusturma kovusturma savci
 taki: taki altin ziynet bilezik mucevher
 dugun: dugun
-paylas: paylas- paylasim bolus- bolusul- taksim
+paylas: paylas- paylasim bolus- bolusul- taksim ayir-
+anlas anlas!: anlasmazlik
+anlas: anlas- uzlas-
 mal: mal malvarligi mulk
 kisisel: kisisel
 borc: borc borclu
@@ -113,7 +119,9 @@ taahhut: taahhut taahhutname soz
 hapis: hapis
 satis: satis sat- satici satil- satin
 iade: iade
-ayip: ayip ayipli bozuk bozul- kusur kusurlu ariza arizali defolu hatali
+ayip: ayip ayipli bozuk bozul- ariza arizali defolu calismiyor
+kusur: kusur kusurlu
+hata: hata hatali yanlis yanlislik
 gizli: gizli sakli
 urun: urun esya
 telefon: telefon bilgisayar
@@ -121,7 +129,8 @@ internet: internet online mesafeli eticaret
 vazgec: vazgec- cay- cayma feragat
 tuketici: tuketici musteri
 garanti: garanti
-tamir: tamir onarim
+tamir: tamir onarim onar-
+servis: servis
 banka: banka
 kart: kart
 hesap: hesap
@@ -129,7 +138,7 @@ kredi: kredi
 abone: abone abonelik
 tapu: tapu
 iptal: iptal
-hisse: hisse hisseli pay ortak ortaklik ortaklasa
+hisse: hisse hisseli pay ortak ortaklik ortaklasa hissedar paydas
 noter: noter
 muteahhit: muteahhit yuklenici insaat
 gec: gec gecik- gecikme gecikmeli
@@ -148,8 +157,11 @@ kullan: kullan- kullanim
 ticaret: ticaret ticari
 trafik: trafik
 kaza: kaza carp-
+kac: kacti kacan kacip kacmis
+kacir: kacir-
+cukur: cukur kaldirim
 alkol: alkol alkollu sarhos
-arac: arac araba otomobil
+arac: arac araba otomobil motosiklet surucu
 sikayet: sikayet sikayetci
 dava: dava
 avukat: avukat vekil
@@ -158,6 +170,27 @@ arabulucu: arabulucu arabuluculuk
 mahkeme: mahkeme
 durusma: durusma
 masraf: masraf gider harc
+fiyat: fiyat bedel deger
+dusuk: dusuk az ucuz
+indirim: indirim azal- dusur- indir-
+taksit: taksit
+limit: limit
+kargo: kargo nakliye tasima
+reklam: reklam
+havale: havale eft transfer
+harca: harca-
+yabanci: yabanci
+baskasi: baskasi baskalari
+tedbir: tedbir
+takip: takip
+disiplin: disiplin
+sinav: sinav
+sorumlu: sorumlu sorumluluk
+birlikte: birlikte beraber
+yazili: yazili yazi
+sizdir: sizdir- sizinti
+riza: riza onay
+beyan: beyan beyanname
 istinaf: istinaf
 temyiz: temyiz
 delil: delil kanit ispat ispatla-
@@ -166,14 +199,15 @@ yakin: yakin akraba
 ceza: ceza cezalandir-
 beraat: beraat
 suc: suc
-sure: sure sureleri zamanasimi
+sure: sure sureleri
+zamanasimi: zamanasimi
 gun: gun
 ay: ay
 yil: yil sene
 yas: yas yasinda
 vergi: vergi
 fatura: fatura
-uzlasma: uzlas- uzlasma
+uzlasma: uzlasma uzlastirma
 veri: veri bilgi
 sil: sil- silin-
 fotograf: fotograf resim goruntu video
@@ -185,7 +219,7 @@ islem: islem karar
 duvar: duvar cit
 yik: yik- yikil- kir-
 zarar: zarar ziyan hasar
-hayvan: hayvan kopek kedi
+hayvan: hayvan kopek kedi inek
 agac: agac dal
 yol: yol
 basvur: basvur- basvuru
@@ -222,6 +256,7 @@ su: su
 kaybol: kaybol- kayip kaybet- kaybett-
 bul: bul-
 engelli: engelli ozurlu
+malul: malul malulluk malulen sakat sakatlik sakatlan-
 yasli: yasli
 vasi: vasi vesayet kisitli
 akil: akil akli
@@ -234,7 +269,8 @@ silah: silah bicak
 memur: memur polis zabita jandarma
 sigortaci: kasko
 mahkum: mahkum hukumlu cezaevi hapishane
-emlakci: emlakci emlak komisyoncu
+emlakci: emlakci emlak komisyoncu simsar
+komisyon: komisyon
 doktorhata: ameliyat tedavi
 arsa: arsa arazi tarla
 bagis: bagis bagisla- hediye
@@ -242,7 +278,8 @@ evlat: evlatlik
 otopark: otopark garaj
 kira_ihtar: ihtar ihtarname
 konus: konus- gorusme
-mesaj: mesaj sms eposta
+mesaj: mesaj sms eposta mesajlasma mesajlas- yazisma
+oku: oku-
 dinle: dinle-
 rehin: rehin rehinli ipotek ipotekli
 tekrarla: tekrarla-
@@ -254,6 +291,30 @@ yeni: yeni
 
 /** Birlikte anlam kazanan sözler; kelimelerden önce bakılır. Sol yan düzenli ifadedir. */
 internal const val KALIPLAR = """
+geri cek[a-z]* => vazgec
+haberi(?:m|miz)? olma[a-z]*|haber vermeden|izni(?:m|miz)? olma[a-z]*|rizasi olma[a-z]* => habersiz
+olunceye kadar bak[a-z]*|baki?mi? karsilig[a-z]*|bana baka[a-z]* => bakim
+haksiz sart[a-z]*|tek tarafli (?:madde|sart|hukum)[a-z]* => haksizsart sozlesme
+yurutme(?:yi|nin)? durdur[a-z]* => yurutmedurdurma
+el ?ko[yn][a-z]* => elkoyma
+el (?:yazi|yazma) => elyazisi
+yedek parca[a-z]* => yedekparca
+ekran goruntu[a-z]* => ekrangoruntusu
+israrli takip[a-z]*|israrla (?:takip|ara|mesaj|rahatsiz)[a-z]*|pesimi birakm[a-z]* => israrlitakip
+(?:anne|ana) (?:karn|rahm)[a-z]*|dogmamis (?:cocu|bebe)[a-z]* => cenin
+zor durum[a-z]*|zorda kal[a-z]*|caresiz[a-z]* => zordurum
+ticaret unvan[a-z]* => ticaretunvani
+veriler(?:i|e)?(?:m|n|miz|niz)?(?:in|i|e|den|de)?(?= )|kisisel (?:bilgi|veri)[a-z]* => veri
+haciz ihbarname[a-z]* => hacizihbar haciz
+limited[a-z]*|ltd => limited sirket
+anonim sirket[a-z]*|(?:a s|as)(?= ) => anonim sirket
+genel kurul[a-z]* => genelkurul
+yonetim kurul[a-z]* => yonetimkurulu
+kar pay[a-z]*|temettu[a-z]* => karpayi
+hayat sigorta[a-z]* => hayatsigortasi
+vergi daire[a-z]* => vergi
+kaldirim[a-z]*|cukur[a-z]* => cukur
+ikinci el[a-z]*|(?<![0-9])2 el[a-z]* => ikinciel
 ev sahib[a-z]*|mal sahib[a-z]*|kiraya veren[a-z]*|mulk sahib[a-z]* => kiralayan
 kira (?:sozlesme|kontrat)[a-z]* => kira sozlesme
 is(?:ten|imden|inden|imizden|yerinden) (?:cikar|at|kov|uzaklas)[a-z]* => isten_cikarma fesih isci
@@ -281,6 +342,9 @@ ne kadar once|onceden haber => ihbar sure
 kac yasinda[a-z]* => yas
 yas sinir[a-z]* => yas
 bana ait|ustume kayitli => mal
+saldiriya ugra[a-z]* => yarala
+soz(?:u|umu)? ver[a-z]* => taahhut
+on ?odeme[a-z]* => onodeme
 mal (?:paylas|rejim)[a-z]* => malrejimi mal paylas
 evlen(?:meden|ilmeden|mezden) (?:once)?[a-z]*|evlilik(?:ten)? once[a-z]* => evlilikoncesi mal
 aklil? (?:yerinde|basinda)[a-z]*|akil (?:hasta|saglig)[a-z]*|ayirt etme[a-z]* => akil
@@ -290,7 +354,6 @@ mirastan (?:cikar|mahrum|men)[a-z]*|evlatliktan (?:ret|red)[a-z]* => miras cikar
 mal kacir[a-z]* => malkacirma
 mirastan mal kacir[a-z]* => muris malkacirma miras
 sosyal medya[a-z]* => sosyalmedya
-kisisel veri[a-z]* => kisisel veri
 adli yardim[a-z]*|avukat tut(?:a|acak|amay)[a-z]*|param(?:iz)? yok|maddi durum[a-z]*|parasi yok => adliyardim avukat
 haber ver[a-z]* => bildir
 soz(?:unu|umu|unde)? (?:tut|dur)[a-z]* => taahhut
@@ -310,6 +373,21 @@ sahip cik[a-z]* => -
 ses kayd[a-z]* => seskaydi
 internet site[a-z]* => internet
 """
+
+/** Bir kavramın yanında kendiliğinden anlaşılan kavramlar. */
+internal val IMA: Map<String, List<String>> = mapOf(
+    "kiralayan" to listOf("kiraci", "kira"), "kiraci" to listOf("kira", "kiralayan", "ev"), "kira" to listOf("kiraci", "kiralayan"), "depozito" to listOf("kira", "kiraci"),
+    "isci" to listOf("isveren", "is"), "isveren" to listOf("isci", "is"), "isten_cikarma" to listOf("isveren"), "istifa" to listOf("is"), "kidem" to listOf("isci", "tazminat"), "ihbar" to listOf("isci"),
+    "iskazasi" to listOf("isci"), "mesai" to listOf("isci"), "yillik" to listOf("isci"), "iseiade" to listOf("isci", "isveren"),
+    "mirasci" to listOf("miras", "olum"), "miras" to listOf("olum", "mirasci"), "vasiyet" to listOf("miras", "olum"), "veraset" to listOf("miras"),
+    "bosan" to listOf("es"), "es" to listOf("evlen"), "nafaka" to listOf("bosan"), "velayet" to listOf("cocuk", "bosan"), "bebek" to listOf("cocuk"),
+    "haciz" to listOf("icra", "borc"), "icra" to listOf("takip", "borc"), "borc" to listOf("para"), "takip" to listOf("icra"), "alacak" to listOf("borc"), "kefil" to listOf("borc"),
+    "aidat" to listOf("apartman"), "yonetici" to listOf("apartman"), "daire" to listOf("ev", "apartman"), "ev" to listOf("daire", "mal"), "arsa" to listOf("mal"), "tapu" to listOf("ev", "arsa"), "rehin" to listOf("ev"),
+    "internet" to listOf("urun"), "garanti" to listOf("urun"), "kargo" to listOf("urun"), "servis" to listOf("tamir", "urun"), "ikinciel" to listOf("arac"), "hakem" to listOf("tuketici"),
+    "kusur" to listOf("ayip"), "hata" to listOf("ayip"), "zamanasimi" to listOf("sure"), "baba" to listOf("olum"), "trafik" to listOf("arac"), "arac" to listOf("trafik"), "gozalti" to listOf("tutukla"),
+    "hisse" to listOf("mal"), "limited" to listOf("hisse"), "anonim" to listOf("hisse"), "yarala" to listOf("suc"), "sahte" to listOf("suc"), "senet" to listOf("borc"), "cek" to listOf("senet"),
+    "istifa" to listOf("is", "isci"), "habersiz" to listOf("izinsiz"), "izinsiz" to listOf("habersiz"),
+)
 
 /** Kavramların kanun metnindeki karşılığı: gündelik söz metinde geçmese de madde bulunur. */
 internal val KANUN_DILI: Map<String, List<String>> = mapOf(
@@ -346,12 +424,12 @@ kira sözleşmesi yazılı değil, sözlü kira = TBK 299, TBK 12
 iki kiracı biri ödemiyor, borçlulardan biri ödemezse, ortak borç, birlikte borçlu = TBK 162, TBK 163
 ev sahibi eve izinsiz girdi = TCK 116, TBK 319
 aidat ödemeyen, aidat ödenmedi, aidat borcu, aidat kim öder, aidat kiracı ödeme = KMK 20, KMK 22
-apartman yönetici seçimi, yönetici zorunlu, daire yönetici atama = KMK 34
+apartman yönetici seçimi, daire yönetici atama = KMK 34
 apartman yöneticisi görevleri, yönetici hesap vermiyor = KMK 35, KMK 39, KMK 41
 apartman toplantı karar, kat malikleri karar iptal, apartman karar itiraz = KMK 33, KMK 32
-apartman ortak alan işgal, ortak alana eşya, çatı kimin, sığınak = KMK 4, KMK 16, KMK 19
+apartman ortak alan işgal, ortak alana eşya, sığınak = KMK 4, KMK 16, KMK 19
 apartmanda köpek, apartmanda hayvan = KMK 18, KMK 28
-üst kattan su akıyor, apartmanda su sızıntı, komşudan su geliyor = KMK 19, KMK 23, TBK 69
+üst kattan su akıyor, apartmanda su sızıntı = KMK 19, KMK 23, TBK 69
 evde iş yeri açmak apartman, dairede ofis = KMK 24
 komşu gürültü, gürültü yapan komşu şikayet, komşu rahatsız ediyor = TMK 737, TCK 183, KMK 18, TCK 123
 gürültü suç, gürültü ceza = TCK 183, TCK 123
@@ -376,7 +454,7 @@ istifa haber verme, işten ayrılma ihbar süre, işten çıkma kaç gün önce 
 ihbar tazminatı, ihbar süresine uymama = ISK 17
 istifa kıdem tazminatı, kıdem tazminatı şartları = ISK 120, ISK Geçici 6, ISK 24
 işten çıkarma dava süre, fesih bildirimi dava, işten çıkarma itiraz = ISK 20
-işe iade şart, işe iade davası = ISK 18, ISK 20, ISK 21
+işe iade davası = ISK 18, ISK 20, ISK 21
 işe iade işe başlatmama, işe iade kararı işveren, işe iade başvuru süre = ISK 21
 fazla mesai ücret, fazla mesai ödenmiyor, fazla mesai onay, fazla mesai yüzde = ISK 41
 haftada kaç saat çalışma, günde kaç saat çalışma, çalışma süresi en çok = ISK 63
@@ -473,7 +551,7 @@ kefillikten çıkma = TBK 598, TBK 599
 borç zamanaşımı, alacak kaç yıl = TBK 146, TBK 147
 faiz ne kadar istenir, borç faiz = TBK 88, TBK 120
 araba çarptı tazminat, trafik kazası yaralanma tazminat, trafik kaza tazminat = TBK 54, TBK 49, TBK 56
-trafik kazası ölüm tazminat, yakın trafik kaza ölüm, kazada kaybeden yakın tazminat, destek = TBK 53, TBK 56
+trafik kazası ölüm tazminat, yakın trafik kaza ölüm, kazada kaybeden yakın tazminat = TBK 53, TBK 56
 zarar veren öder, zararımı kim öder, malıma zarar verdi tazminat = TBK 49, TBK 50
 köpek ısırdı, hayvan zarar = TBK 67
 işçinin verdiği zarar işveren = TBK 66
@@ -487,7 +565,7 @@ icra itiraz süre kaçırma, gecikmiş itiraz = IIK 65
 itiraz iptal, haksız itiraz tazminat, icra inkar yüzde yirmi = IIK 67
 eve haciz, evdeki eşya haciz, haciz eşya alınmaz, buzdolabı haciz, haczedilemeyen = IIK 82
 tek ev haciz, borçlunun evi haciz, oturulan ev haciz = IIK 82
-ödenen borç haciz kalkmadı, haciz kaldırma = IIK 110, IIK 71
+ödenen borç haciz kalkmadı = IIK 110, IIK 71
 başkasının malı haciz, eşimin borcu eşyam haciz = IIK 96, IIK 97
 icra taahhüt ihlal, borç ödeme taahhüt ceza, borcu ödeme sözü hapis = IIK 340
 icra taksit = IIK 111
@@ -632,7 +710,7 @@ etiket fiyat kasada farklı fiyat = TUKETICI 54
 satıcı mal satmıyor, satıştan kaçınma = TUKETICI 6
 yalan reklam, reklamda yazan farklı = TUKETICI 61, TUKETICI 62
 saadet zinciri, piramit satış = TUKETICI 80
-sözleşmede küçük yazı, haksız şart = TUKETICI 5, TBK 20
+sözleşmede küçük yazı = TUKETICI 5, TBK 20
 ayıplı mal kaç yıl süre, ürün iki yıl sonra bozuldu = TUKETICI 12
 tüketici davası açmadan arabulucu = TUKETICI 73/A
 taksitle alışveriş vazgeçme = TUKETICI 18
@@ -663,7 +741,7 @@ borç karşılıklı mahsup, takas = TBK 139
 zamanaşımını kesen, borcu kabul etme zamanaşımı = TBK 154
 bağış geri alma, hediye geri isteme, bağışladığım evi geri alma = TBK 295, TBK 297
 ölünceye kadar bakma, bakma karşılığı ev = TBK 611, TBK 612
-emlakçı komisyon, emlakçı ücret, simsar = TBK 520, TBK 521
+emlakçı komisyon, emlakçı ücret = TBK 520, TBK 521
 otelde eşya çalındı, otel eşya kayıp = TBK 576, TBK 577
 otoparkta araba çizildi, otopark hasar = TBK 579
 piyango bahis kumar borcu = TBK 604, TBK 606
@@ -725,11 +803,10 @@ miras açma dava nerede = TMK 576
 miras ortaklığı temsilci = TMK 640
 ölen kişinin bankadaki para mirasçı = TMK 599, TMK 640
 sağken verilen mal hesaba katılır, denkleştirme = TMK 669
-bulunan eşya, yolda para buldum = TMK 769, TCK 160
+yolda para buldum, kayıp eşya buldum = TMK 769, TCK 160
 define buldum = TMK 772
 arazime ağaç dikti, başkasının arsasına bina yaptı = TMK 722, TMK 724
 arsa sınır taşan bina = TMK 725
-üst hakkı = TMK 726, TMK 826
 intifa hakkı oturma babaya, sükna = TMK 794, TMK 823
 ipotek kaldırma, borç bitti ipotek = TMK 883
 paydaş kira istemiyor, tek hissedar evi kullanıyor kira isteme = TMK 693, TMK 995
@@ -755,7 +832,7 @@ iş yaptırmama işyerini basma = TCK 117
 din inanç engelleme = TCK 115
 ırkçılık nefret = TCK 122, TCK 216
 mektup açma, eşimin telefonuna bakma, mesajları okuma = TCK 132, TCK 134, TCK 243
-hakaret karşılıklı, bana da küfür etti = TCK 129
+hakaret karşılıklı = TCK 129
 gasp ceza, silahla para alma, yağma = TCK 148, TCK 149
 çalınan mal satın alma = TCK 165
 aç hırsızlık ekmek çalma = TCK 147, TCK 145
@@ -794,13 +871,12 @@ on sekiz yaş altı ceza, çocuk suç kaç yaş = TCK 31
 akıl hastası suç = TCK 32
 suça teşebbüs = TCK 35
 suç ortaklığı, yardım eden ceza, azmettirme = TCK 37, TCK 38, TCK 39
-aynı suç tekrar = TCK 43, TCK 58
 iyi hal indirimi = TCK 62
-kaza ile, istemeden öldürme = TCK 22, TCK 85
+istemeden öldürme = TCK 22, TCK 85
 suç kaç yıl dava zamanaşımı, dava düşme süre = TCK 66
 ceza zamanaşımı = TCK 68
 hapis para cezası çevrilme = TCK 50, TCK 52
-eşya müsadere, paraya el koyma = TCK 54, TCK 55
+eşya müsadere = TCK 54, TCK 55
 polis evimi aradı, arama kararı, gece arama = CMK 116, CMK 118, CMK 119
 telefon el konuldu, bilgisayar el koyma, eşya geri alma polis = CMK 134, CMK 127, CMK 131
 susma hakkı, ifade verirken avukat = CMK 147, CMK 149
@@ -809,7 +885,6 @@ dna örnek kan alma = CMK 75, CMK 76
 tanıklık yapmama, eşime karşı tanıklık = CMK 45, CMK 48
 tanık gelmezse zorla getirme = CMK 43, CMK 44
 adli kontrol imza, yurt dışı yasağı kaldırma = CMK 109, CMK 110, CMK 111
-tutuklama nedenleri = CMK 100
 davaya katılma mağdur, müdahil olma = CMK 237, CMK 238
 mağdur avukat isteme = CMK 234, CMK 239
 sanık duruşmaya gelmezse = CMK 193, CMK 195, CMK 199
@@ -850,11 +925,10 @@ haksız dava açana ceza, kötü niyetli dava = HMK 329
 senet imza inkar = HMK 208, HMK 211
 sahte senet dava = HMK 208, HMK 209, TCK 204
 icra dairesi şikayet, icra memuru hata = IIK 16
-icra takibi nasıl başlatılır, icraya verme = IIK 58, IIK 42
+icra takibi nasıl başlatılır = IIK 58, IIK 42
 icra yetki itiraz = IIK 50
 menfi tespit, borçlu olmadığını ispat = IIK 72
 icraya ödenen parayı geri alma, istirdat = IIK 72
-itirazın kaldırılması = IIK 68, IIK 68/a
 kesin haciz süre, satış isteme süre = IIK 106, IIK 110
 bankadaki para haciz, üçüncü kişiye haciz ihbar = IIK 89
 haczedilen malı satma ceza = IIK 86, TCK 289
@@ -912,7 +986,7 @@ sigorta hasar ödemiyor, kasko ödemedi = TTK 1427, TTK 1409
 sigorta zamanaşımı = TTK 1420
 sigortaya yanlış bilgi = TTK 1435, TTK 1439
 kargo kayıp, kargo hasar, nakliye eşya kırıldı = TTK 875, TTK 880, TTK 889
-acente tazminat = TTK 122
+acente denkleştirme, acentelik bitti denkleştirme = TTK 122
 avukat dosya vermiyor, avukat dosya saklama = AVUKATLIK 39
 avukat iki taraf vekil = AVUKATLIK 38
 avukat ücret haciz hapis, avukat ücret ödememe = AVUKATLIK 166, AVUKATLIK 165
@@ -946,4 +1020,140 @@ bedelsiz el atma = ANAYASA 46, ANAYASA 35
 işçi alacak dava zorunlu arabulucu = IMK 3
 iş mahkemesi görev = IMK 5, IMK 6
 hizmet tespiti sgk dava = IMK 4, SGK 86
+boşanma istemiyorum ayrılık, ayrılık davası, ayrılık kararı süre = TMK 170, TMK 171, TMK 167
+eşimin sevgilisinden tazminat, eşimi aldatan kişi tazminat, üçüncü kişiden manevi tazminat aldatma = TBK 49, TBK 58, TMK 174
+kiracı artış oran, yıllık kira artış, beş yıllık kiracı artış, kira güncelleme dava, kira tespit davası = TBK 344, TBK 345
+hisse başkasına satış, ortak payını sattı haberim yok, hissedar yabancıya sattı = TMK 732, TMK 733, TMK 734
+malımı izinsiz kullanma, evimi işgal eden, işgal tazminatı, ecrimisil, izinsiz oturan çıkarma = TMK 683, TMK 995, TCK 154
+oturduğum ev başkası satın aldı, ev satış yeni malik kiracı tahliye, yeni ev sahibi tahliye = TBK 351, TBK 310
+kiracı süre bitmeden tahliye, kiracı erken tahliye tazminat, sözleşme bitmeden evden çıkma ne öder = TBK 325
+kira sözleşme yazılı, kira sözleşmesi noter, kira kontratı yok = TBK 299, TBK 12
+geçmiş kira alacağı süre, geriye dönük kira, kira alacağı zamanaşımı = TBK 147
+babam ölmeden evi satış göstermiş, baba evi kardeşe satış, baba sahte satış, miras kaçırma tapu iptal = TBK 19, TMK 565, TMK 560
+kiracı öldü tahliye, kiracı vefat eş çocuk oturmaya devam = TBK 333, TBK 356
+ihtiyaç tahliye başkasına kira, çıkardıktan sonra yeniden kiraya verdi, kendi oturacaktı başkasına kiraya verdi = TBK 355
+haksız işten çıkarma, işten çıkarıldım hak, işten çıkarma tazminat = ISK 18, ISK 17, ISK 21, ISK 20
+iş kazası gelir, iş kazası maaş bağlama, iş kazası sakat kalma maaş = SGK 19, SGK 18, SGK 16
+ölen yakın maaş, ölen baba maaş bağlama, ölen eş aylık, vefat eden aylık bağlama = SGK 34, SGK 32
+malul aylık, malulen emekli çalışamayacak, hastalık çalışamaz emekli = SGK 25, SGK 26
+bozuk ürün başvuru, ayıplı ürün şikayet, ürün bozuk satıcı değiştirmiyor = TUKETICI 11, TUKETICI 68, TUKETICI 8
+aynı ürün sürekli bozuluyor, ürün tamirden sonra tekrar bozuldu = TUKETICI 11, TUKETICI 56
+banka masraf iade, banka dosya masrafı, banka komisyon kesti, banka habersiz ücret kesti = TUKETICI 4, TUKETICI 31, TUKETICI 5
+yeni daire kusur, sıfır ev kusur, yeni ev çatlak rutubet, müteahhitten alınan ev ayıp = TBK 478, TBK 475, TUKETICI 11, TBK 219
+ikinci el araç gizli ayıp, ikinci el araç hasar, kilometre düşürme araç, ikinci el araba sorunlu çıktı = TBK 219, TBK 223, TBK 225, TBK 227
+tamir süre teslim ürün, serviste bekleyen ürün, tamire verilen ürün kaç gün, servis yedek parça = TUKETICI 58, TUKETICI 56, TUKETICI 11
+istemediğim ürün geldi, istemediğim ürün fatura, sipariş vermeden gönderme = TUKETICI 7, TBK 7
+internetten alınan ürün kargo kırık, internetten alınan ürün gelmedi, internet sipariş teslim edilmedi, siparişim gelmiyor = TUKETICI 48, TUKETICI 8
+kredi kart limit artırma, kart limit izinsiz = TUKETICI 31, TUKETICI 26
+kredi taksit gecikme, kredi borcu geç ödeme banka tüm borç, kredi ödeyemiyorum = TUKETICI 28
+kredi sözleşme cayma, krediden vazgeçme = TUKETICI 24
+ölen borç mal çok, ölen kişinin borcu malından fazla, borca batık miras = TMK 605, TMK 606, TMK 609
+miras ret süre kaçırma, mirası reddetmek için geç kaldım = TMK 606, TMK 605, TMK 615, TMK 610
+mirasçı pay ayırma, miras tapu hisse ayırma, mirasçı ortaklık bitirme, miras tarla bölüşme = TMK 642, TMK 644, TMK 698
+miras yönetim mirasçı anlaşamıyor, miras malları kim yönetir, miras temsilci atama = TMK 640
+mirasçı ölene karşı suç, mirasçı babayı dövdü, mirasa layık değil, mirasçı kötülük yaptı = TMK 578, TMK 510
+eşim öldü ev kimde kalır, ölen eşin evinde oturma hakkı, sağ kalan eş ev = TMK 652, TMK 240
+eşim öldü miras pay, eş mirasta payı = TMK 499
+doğmamış çocuk miras, cenin mirasçı = TMK 582, TMK 28, TMK 643
+mirasçısı olmayan kişi, kimsesi olmayan mirasçı yok devlete kalır, hiç mirasçı yok = TMK 501
+belirli malı vasiyet, vasiyetle ev bırakma, vasiyetle tek mal = TMK 517, TMK 600
+vasiyet uygulama, vasiyet yerine getiren görevli = TMK 550, TMK 552
+miras payını satma yabancı, mirasçı payını üçüncü kişiye sattı, miras hisse devir = TMK 677
+hayat sigortası miras = TMK 509, TMK 567
+haksız gözaltı beraat, haksız tutuklu kaldım beraat tazminat, suçsuz yere tutuklama = CMK 141, CMK 142
+eşyama zarar verdi, araca zarar verdi, camı kırdı zarar, arabaya zarar, bilerek kırdı = TCK 151, TCK 152, TBK 49
+çocuk ceza sorumluluk, çocuk kaç yaşında ceza alır, çocuk suç işlerse = TCK 31
+önödeme, ön ödeme = TCK 75
+suç zamanaşımı, suç kaç yılda düşer = TCK 66, TCK 67, TCK 68
+kaza ölüm yakın tazminat, ölümlü kaza tazminat, kazada ölen yakın, ölüm destekten yoksun = TBK 53, TBK 56
+kaza sakat kalma, kaza yaralanma tazminat, kaza kalıcı sakat, çalışma gücü kaybı tazminat = TBK 54, TBK 56
+kaza ölüm ceza = TCK 85
+kaza yaralama ceza, kazada birini yaralama = TCK 89
+kaza kusur tazminat, kendi kusur tazminat azalma, ortak kusur = TBK 52
+manevi tazminat ne kadar, manevi tazminat miktar = TBK 56, TBK 58
+tazminat süre, tazminat dava süre, tazminat zamanaşımı = TBK 72
+çukur araç zarar, yolda çukur, kaldırımda düştüm, belediye çukur = TBK 69, IYUK 13
+hayvan kaza, yola çıkan hayvan araç zarar, inek araba kaza = TBK 67, TCK 177
+sigorta yanlış beyan, sigorta poliçe eksik bilgi, sigorta poliçe geçersiz = TTK 1435, TTK 1439, TTK 1440
+sigorta ödemiyor, sigorta hasar eksik ödeme, sigorta şirketi parayı vermiyor = TTK 1427, TTK 1409
+tehlikeli araç kullanma, drift, makas atma, hız yapma suç, trafik tehlike = TCK 179, TCK 180
+kaza yapıp kaçtı, çarpıp kaçan sürücü, sürücü kaçtı = TCK 98
+taahhüt tutmama ödeme, ödeme taahhüdü bozma, icrada söz verip ödememe = IIK 340
+hacizde başkasının eşyası, evdeki eşya bana ait değil haciz, babamın borcu eşyama haciz = IIK 96, IIK 97, IIK 99
+borç yok ödedim iade, borçlu olmadığım para ödeme geri alma, fazla ödeme iade, yanlışlıkla ödeme = TBK 78, TBK 77, IIK 72
+mal kaçırma tedbir, borçlu kaçıyor haciz, dava bitmeden haciz = IIK 257
+haciz değer itiraz, kıymet takdiri itiraz, mal düşük değer itiraz icra = IIK 128/a, IIK 128, IIK 87
+haczedilen mal kendim satma, borçlu haciz mal satış yetki = IIK 111/a
+borçlunun malı yok, borçludan alacak mal çıkmadı, aciz belgesi, borçlu ödeyecek durumda değil alacak = IIK 143, IIK 105
+borçlu malını devretti, borçlu malını başkasına sattı, borçlu evi karısına devretti = IIK 277, IIK 280, IIK 278
+konkordato takip durma, konkordato süre haciz = IIK 294, IIK 288
+icra eski zamanaşımı, eski icra dosyası, icra dosya kaç yıl = IIK 39, IIK 78, IIK 33/a, IIK 71
+kefil doğrudan takip, alacaklı önce kefile gelir, borçlu dururken kefil takip = TBK 586, TBK 585, TBK 590
+kefil ne kadar sorumlu, kefil sorumluluk sınır = TBK 589, TBK 583, TBK 586
+sözleşme yazılı, sözlü sözleşme geçerli, sözlü anlaşma = TBK 12, TBK 13, TBK 14
+borç geç ödeme, borcunu zamanında ödemeyen, borç gecikme faiz = TBK 117, TBK 120, TBK 118
+alacak ne zaman düşer, alacak süre, alacak zamanaşımı, eski alacak = TBK 146, TBK 147
+zarar tazminat, birine zarar verme tazminat, zararımı istiyorum dava = TBK 49, TBK 50
+zor durum sözleşme, zor durumda imza, çaresizlikten imzaladım, çok ucuza sattırdılar = TBK 28
+ticaret unvanı kullanma, şirket ismim kopyalandı = TTK 52, TTK 50
+birlikte borçlanma, iki kişi borç, ticari birlikte borç = TBK 162, TBK 163, TTK 7
+limited hisse satış, limited pay devir noter = TTK 595
+limited ortak çıkma, limited şirketten ayrılma = TTK 638
+şirket ortak çıkarma, ortağı şirketten atma = TTK 640
+ortak şirket hesap göremiyor, ortak şirket bilgi alma, şirket defterini göstermiyor = TTK 437, TTK 614
+şirket kar payı, kar payı dağıtmıyor = TTK 507, TTK 608, TTK 509
+şirket ortaklar anlaşamıyor fesih, şirket kapatma dava, şirket haklı fesih = TTK 531, TTK 636
+ticari mal ayıp süre, tacir ayıplı mal ihbar, toptan alınan mal bozuk = TTK 23
+devlet arsama el koydu bedel, belediye arsamdan yol geçirdi, kamulaştırmasız el atma = ANAYASA 46, ANAYASA 35
+idare işlem dava durdurma, dava açtım işlem devam, işlem uygulanmasın, yürütmeyi durdurma = IYUK 27
+vergi dava kaybetme, vergi davası istinaf, idare davası reddedildi = IYUK 45, IYUK 46
+beyan itiraz vergi, kendi beyanıma dava, ihtirazi kayıt = VUK 378
+sınav soru hata, sınav sonuç itiraz, kpss iptal dava = IYUK 20/B, IYUK 7
+memur disiplin ceza, disiplin cezası iptal = IYUK 7, IYUK 2, ANAYASA 129
+idare hata zarar, devletin hatası zarar, kamu zarar tazminat = IYUK 13, IYUK 12, ANAYASA 125
+vergi ceza indirim dava açmadan, vergi cezası erken ödeme = VUK 376
+sahte banka link, sahte site bilgi girdim, kart bilgisi verdim dolandırıcı = TCK 158, TCK 245
+hesap kiralama, hesabımı başkasına kullandırdım, iban kiralama suç = TCK 158, TCK 245, TCK 39
+hesabımdan para çekildi, hesabımdan habersiz havale, bilgim dışında para transfer = TCK 245, TCK 158, TCK 142
+veri izinsiz kullanma, veri şikayet başvuru, veri izinsiz işleme, bilgilerimi sattılar = KVKK 11, KVKK 13, KVKK 14, TCK 136
+veri sızdırma, veri çalınma şirket, sitenin verileri sızdı = KVKK 12
+veri rıza geri alma, veri izin geri alma, veri silme = KVKK 7, KVKK 11
+veri sorumlu kayıt, veri sicil = KVKK 16
+ekran görüntüsü delil, mesaj delil mahkeme, yazışma delil = HMK 199, HMK 202, HMK 189
+telefon inceleme polis, bilgisayar inceleme, telefonuma bakabilir polis = CMK 134
+mesaj izinsiz okuma, yazışma izinsiz paylaşma, özel mesaj yayma = TCK 132, TCK 134
+ölü rahatsız, ölüye hakaret = TCK 130
+vekaletname sunmama, vekaletnamesiz dava = HMK 77, HMK 76
+kiracı boyasız, kiracı ev teslim boya = TBK 334, TBK 335
+nafaka ödenmiyor, eski eş nafaka ödemiyor = IIK 344
+kıdem ölüm işçi, ölen işçi kıdem aile, vefat işçi kıdem = ISK 120, ISK Geçici 6, TBK 440
+evlenme kıdem, askerlik kıdem, emekli kıdem, kadın evlenince işten ayrılma = ISK 120, ISK Geçici 6
+ücretsiz izin zorla, işveren ücretsiz izne çıkardı = ISK 22, ISK Geçici 10
+asgari ücret gösterme sigorta, ücret elden sigorta düşük, bordroda düşük ücret = SGK 86, SGK 80, ISK 37, ISK 32
+sgk prim yatırmıyor işveren, işveren sigortamı yatırmıyor = SGK 88, SGK 86, ISK 24
+işveren baskı istifa, zorla istifa, zorla imza istifa dilekçe = ISK 24, TBK 37, ISK 18
+işveren hakaret, işveren küfür = ISK 24, TCK 125
+tatil günü çalışma, pazar çalışma zorunlu = ISK 46, ISK 44
+yemek servis ücret kaldırma, işveren yemek parası kesti = ISK 22, ISK 62
+fazla mesai kaç saat yıl, fazla mesai sınır = ISK 41
+yıllık izin kullandırmıyor, yıllık izin vermiyor = ISK 53, ISK 56, ISK 103
+fesih yazılı bildirim, işten çıkarma sebep göstermeden, savunma almadan işten çıkarma = ISK 19, ISK 18
+işyeri kapandı tazminat, işyeri taşındı = ISK 22, ISK 6, ISK 17
+otuz işçi altı işe iade, altı ay kıdem işe iade = ISK 18
+anne baba vasi, alzheimer anne vasi, yaşlı baba malını satıyor = TMK 405, TMK 406, TMK 408
+savurgan kumar vasi, alkol bağımlısı kısıtlama = TMK 406
+çocuk mal anne baba satış, çocuğun parası = TMK 352, TMK 354, TMK 356
+velayet teyze dede, velayet anneanne = TMK 337, TMK 348, TMK 404
+çocuk yurt dışı çıkarma izin, çocuk pasaport baba izin = TMK 336, TMK 182, TMK 323
+babalık dna test, evlilik dışı çocuk nüfus baba = TMK 301, TMK 295, TMK 303
+çocuk tanıma = TMK 295
+nafaka eski eş evlendi, nafaka evlenince kesilir, nafaka birlikte yaşıyor = TMK 176
+iştirak nafaka süre, nafaka kaç yaşa kadar = TMK 328
+eş çalışma izin, eşim çalışmama izin vermiyor = TMK 192
+eş ev temsil borç, eşim adıma borç yaptı = TMK 188, TMK 189
+evlenme yasak, nikah iptal, evlilik geçersiz = TMK 145, TMK 148, TMK 129
+kandırarak evlenme, evlenirken hastalık gizleme = TMK 149, TMK 150
+takı erkek kadın, altınlarımı geri istiyorum, bozdurulan altın = TMK 220, TMK 226
+boşanma araba kime, boşanma banka para, emekli ikramiyesi boşanma = TMK 219, TMK 228, TMK 236
+boşanma aile konutu kim oturur, boşanma ev tahsis = TMK 254, TMK 169, TMK 197
 """

@@ -15,6 +15,8 @@ data class Paket(val sonuc: List<Madde>, val oneri: String?, val ilgili: List<St
 
 private val TRL = Locale("tr", "TR")
 private val TIRNAK = Regex("[\"“”„]([^\"“”„]+)[\"“”„]")
+/** "5 yıllık kiracı", "14 günde", "2. el": madde numarası değildir. Kanun adı yazıldıysa uygulanmaz ("tmk 124 yaş"). */
+private val MIKTAR = Regex("(?<![\\d/])(?:\\d+\\.? ?(?:gun|ay|yil|yas|saat|hafta|dakika|kisi|tl|lira|bin|milyon|kez|kere|taksit|sene)(?!ri)[a-z]*|2\\.? el)(?![a-z])")
 private val SAYI = Regex("(?:(ek gecici|gecici|ek|mukerrer|muk)\\.?\\s+(?:madde\\s+)?)?(\\d+(?:/[a-z](?![a-z]))?)")
 /** "81/1", "142-2-b", "5.1" yazımlarında maddeden sonraki fıkra ve bent. */
 private val FIKRA = Regex("(\\d+(?:/[a-z](?![a-z]))?+)(?:\\s?[/.,-]\\s?(?:\\d+|[a-z](?![a-z])))+")
@@ -251,7 +253,7 @@ class Indeks(private val liste: List<Madde>) {
         val (yazilan, kalan) = kanunAyir(qn).let { if (yalinNo) it.first to qn else it }
         val kanunlar = if (yalinNo) emptyList() else yazilan
         // "vuk mükerrer 298" önce Mükerrer 298'i, sonra 298'i getirir
-        val sayilar = SAYI.findAll(FIKRA.replace(kalan, "$1")).map { (it.groupValues[1].replace(Regex("^muk$"), "mukerrer") + it.groupValues[2]).filter(Char::isLetterOrDigit) to it.groupValues[2].replace("/", "") }.toList()
+        val sayilar = SAYI.findAll(FIKRA.replace(kalan, "$1").let { if (yazilan.isEmpty()) MIKTAR.replace(it, " ") else it }).map { (it.groupValues[1].replace(Regex("^muk$"), "mukerrer") + it.groupValues[2]).filter(Char::isLetterOrDigit) to it.groupValues[2].replace("/", "") }.toList()
         val onekler = setOf("ek", "gecici", "mukerrer", "muk")
         val toks = kelimeListesi(kalan).filter { it.length >= 2 && it !in DURAK && (sayilar.isEmpty() || it !in onekler) }.distinct()
         if (toks.isEmpty() && sayilar.isEmpty() && kanunlar.isEmpty()) return Paket(emptyList(), null, emptyList(), emptyList())
