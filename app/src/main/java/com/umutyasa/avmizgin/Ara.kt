@@ -204,12 +204,12 @@ class Indeks(private val liste: List<Madde>) {
         }
     }
 
+    private val yerler: Map<String, Int> by lazy { HashMap<String, Int>(n * 2).also { y -> liste.forEachIndexed { i, m -> y["${m.kanunKodu} ${m.maddeNo}"] = i } } }
+
     /** [TERIMLER]: terimin kökleri -> maddelerin sırası. */
     private val terimler: List<Pair<List<String>, List<Int>>> by lazy {
-        val yer = HashMap<String, Int>(n * 2)
-        liste.forEachIndexed { i, m -> yer["${m.kanunKodu} ${m.maddeNo}"] = i }
         TERIMLER.flatMap { (adlar, maddeler) ->
-            val l = maddeler.mapNotNull { (kod, no) -> yer["$kod $no"] }
+            val l = maddeler.mapNotNull { (kod, no) -> yerler["$kod $no"] }
             adlar.map { ad -> kelimeListesi(norm(ad)).filter { it.length >= 2 && it !in DURAK }.map(::kok) to l }
         }
     }
@@ -278,7 +278,7 @@ class Indeks(private val liste: List<Madde>) {
         for (t in toks) {
             var kels = halleri(t)
             if (kels.isNotEmpty()) vurgu += kok(t)
-            else if (t.length >= 4) {
+            else if (t.length >= 4 && !Cumle.tanir(t)) {
                 val f = bulanik(t)
                 if (f.isNotEmpty()) {
                     kels = f.map { sozluk.getValue(it) }
@@ -298,6 +298,8 @@ class Indeks(private val liste: List<Madde>) {
                 for (w in kelimeListesi(norm(f))) halleri(w).let { ks -> if (ks.isNotEmpty()) { grup(ks, 0.4, false); vurgu += kok(w) } }
             }
         }
+
+        if (toks.size >= 2) for (f in Cumle.kanunDili(kalan)) for (w in kelimeListesi(norm(f))) halleri(w).let { ks -> if (ks.isNotEmpty()) { grup(ks, 0.4, false); vurgu += kok(w) } }
 
         val toplam = toks.size.coerceAtLeast(1)
         val puan = HashMap<Int, Double>()
@@ -322,6 +324,12 @@ class Indeks(private val liste: List<Madde>) {
             for ((adet, _, l) in uyan) if (adet == enCok) l.filter(::uyar).forEachIndexed { s, i ->
                 puan[i] = (puan[i] ?: 0.0) + if (adet == toplam) 1_000.0 - 10 * s else (14.0 * adet / toplam - s).coerceAtLeast(0.0)
             }
+        }
+
+        // Cümle: terimin kendisi yazılmadıysa söz kavramlara çevrilir, uyan durumun maddeleri öne geçer.
+        if (toks.size >= 2 && puan.values.none { it >= 900 }) for ((yer, p) in Cumle.maddeler(kalan)) {
+            val i = yerler["${yer.first} ${yer.second}"] ?: continue
+            if (uyar(i)) puan[i] = (puan[i] ?: 0.0) + CUMLE * p
         }
 
         if (sayilar.isNotEmpty()) {
@@ -371,7 +379,7 @@ class Indeks(private val liste: List<Madde>) {
         return aranan.count { a -> terim.any { ayni(a, it) } }
     }
 
-    private companion object { const val EN_COK = 60; const val BOLUM = 6.0 }
+    private companion object { const val EN_COK = 60; const val BOLUM = 6.0; const val CUMLE = 60.0 }
 }
 
 /**
