@@ -673,6 +673,12 @@ class EkranTesti {
         val d = runBlocking { dd.dosyaListe() }.single()
         assertEquals(listOf("Zeynep Kaya", "Alacak"), listOf(d.muvekkil, d.konu)); assertTrue(d.kimlik.length > 10 && d.eklenme > 0)
         assertEquals(emptySet<String>(), vm.taslaklar!!.keys)
+        // Var olan dosyada son yazılan kaydedilir.
+        r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick()
+        r.onNodeWithText("Mahkeme").performTextInput("İzmir"); r.onNodeWithText("İzmir").performTextInput(" 2. Aile")
+        tikla("Kaydet"); r.waitUntil(5_000) { runBlocking { dd.dosyaListe() }.single().mahkeme == "İzmir 2. Aile" }
+        bekle("İzmir 2. Aile"); runBlocking { dd.dosyaKaydet(dd.dosyaListe().single().copy(mahkeme = "")) }
+        r.waitUntil(5_000) { !gorunur("İzmir 2. Aile") }
         // Kaydetmeden çıkınca eski hâli kalır.
         r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick()
         r.onNodeWithText("Mahkeme").performTextInput("yanlış")

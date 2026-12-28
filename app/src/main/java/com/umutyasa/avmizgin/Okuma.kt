@@ -319,7 +319,7 @@ private fun AtlaPenceresi(vm: VM, kod: String, kapat: () -> Unit) {
         val i = vm.dizin[kod]?.ara(no) ?: -1
         if (i >= 0) { vm.maddeSec(i); kapat() } else yok = true
     }
-    YaziPenceresi("Maddeye git", kapat, "Git", ::git, no.isNotBlank()) {
+    YaziPenceresi("Maddeye git", kapat, "Git", { git() }, no.isNotBlank()) {
         OutlinedTextField(
             no, { no = it.take(24); yok = false }, singleLine = true, label = { Text("Madde numarası") }, isError = yok,
             supportingText = { Text(if (yok) "Bu kanunda böyle bir madde yok." else "Örn. 12, ek 1, geçici 3, mükerrer 298") },

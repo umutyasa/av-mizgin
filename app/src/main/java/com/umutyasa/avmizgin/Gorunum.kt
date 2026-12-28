@@ -284,7 +284,10 @@ fun KlavyeyeUy() {
     }
 }
 
-/** Yazı alanı olan pencere. [dolu] iken dışına dokunmak kapatmaz, yazılan boşa gitmez. */
+/**
+ * Yazı alanı olan pencere. [dolu] iken dışına dokunmak kapatmaz, yazılan boşa gitmez.
+ * [tamam] için yerel işlev başvurusu (::ad) verilmez, { ad() } yazılır: Compose iki başvuruyu eşit sayıp ilk yazılanları kullanır.
+ */
 @Composable
 fun YaziPenceresi(
     baslik: String, kapat: () -> Unit, dugme: String, tamam: () -> Unit, etkin: Boolean = true, dolu: Boolean = false,
