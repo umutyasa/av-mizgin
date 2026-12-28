@@ -36,6 +36,15 @@ class KunyeTest {
         bekle("12. HD 2020/1234", e, null)
     }
 
+    @Test fun kunyedeki_daire() {
+        for ((q, d) in listOf(
+            "12. HD 2020/1234" to "12. hukuk dairesi", "Yargıtay 3. Ceza Dairesi 2020/1234 E." to "3. ceza dairesi", "9 CD., E. 2020/1234" to "9. ceza dairesi",
+            "HGK 2017/20-2873 E., 2017/1449 K." to "hukuk genel kurulu", "Ceza Genel Kurulu 2018/1-161 E." to "ceza genel kurulu", "2020/1234 E." to null, "12. hukuk dairesi kira" to null,
+        )) assertEquals(q, d, kunyeAyir(q).daire)
+        assertTrue(daireUyar("(Kapatılan)14. Hukuk Dairesi", "14. hukuk dairesi")); assertTrue(daireUyar("(Kapatılan) 13. Hukuk Dairesi", "13. hukuk dairesi"))
+        assertTrue(!daireUyar("12. Hukuk Dairesi", "2. hukuk dairesi")); assertTrue(!daireUyar("12. Ceza Dairesi", "12. hukuk dairesi"))
+    }
+
     @Test fun genel_kurul_yazimi() {
         bekle("HGK 2017/20-2873 E., 2017/1449 K.", 2017 to 2873, 2017 to 1449)
         bekle("CGK 2018/1-161 E., 2020/243 K.", 2018 to 161, 2020 to 243)

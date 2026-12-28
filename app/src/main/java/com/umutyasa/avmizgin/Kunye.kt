@@ -5,12 +5,23 @@ import java.time.LocalDate
 // Künye çözümleme ve karar özeti temizliği. Ekran kodu içermez; app/src/ortakTest altında sınanır.
 // Kalıplar norm() çıktısında aranır: küçük harf, Türkçe harfsiz, uzunluğu aslıyla aynı.
 
-class Kunye(val esas: Pair<Int, Int>?, val karar: Pair<Int, Int>?, val kalan: String)
+/** @param daire künyede yazan dairenin norm() biçimi: "12. hukuk dairesi", "ceza genel kurulu" */
+class Kunye(val esas: Pair<Int, Int>?, val karar: Pair<Int, Int>?, val kalan: String, val daire: String? = null)
 
 // 2020/1234 ve Genel Kurul yazımı 2017/20-2873, 2017/(13)3-1449
 private val NUMARA = Regex("""(?<![0-9/])([0-9]{4})\s*/\s*(?:\(?[0-9]{1,2}\)?\s*[0-9]{0,2}\s*-\s*)?([0-9]{1,7})(?![0-9/]|\s*/)""")
 private val ONDE = Regex("""(?:^|[^a-z0-9])(esas|karar|e|k)\s*\.?\s*(?:no|numarasi|sayisi|sayili)?\s*[.:]*\s*$""")
 private val ARKADA = Regex("""^\s*(?:sayili\s+)?(esas|karar|e|k)(?![a-z0-9])\s*(?:no|sayili)?\s*\.?""")
+private val DAIRE = Regex("""(?<![0-9])([0-9]{1,2})\s*\.?\s*(?:(hd|hukuk dairesi)|cd|ceza dairesi)(?![a-z])""")
+private val KURUL = Regex("""(?<![a-z])(?:y?(h|c)gk|(hukuk|ceza) genel kurulu)(?![a-z])""")
+
+private fun daireBul(n: String): String? =
+    KURUL.find(n)?.let { (if (it.groupValues[1] == "h" || it.groupValues[2] == "hukuk") "hukuk" else "ceza") + " genel kurulu" }
+        ?: DAIRE.find(n)?.let { "${it.groupValues[1].toInt()}. ${if (it.groupValues[2].isNotEmpty()) "hukuk" else "ceza"} dairesi" }
+
+/** Daire listesindeki ad ("(Kapatılan)14. Hukuk Dairesi") künyede yazan daire mi? */
+fun daireUyar(ad: String, daire: String): Boolean = norm(ad).replace("(kapatilan)", "").trim() == daire
+
 private val KUNYE_DOLGUSU = listOf(
     Regex("""(?:(?<![a-z])t\s*[.:]\s*)?(?<![0-9])[0-9]{1,2}[./][0-9]{1,2}[./][0-9]{4}(?![0-9])(?:\s*t(?![a-z])\.?)?"""),   // karar tarihi
     Regex("""(?<![0-9])[0-9]{1,2}\s*\.?\s*(?:hd|cd|hukuk dairesi|ceza dairesi)(?![a-z])\s*\.?"""),
@@ -42,6 +53,7 @@ fun kunyeAyir(q: String): Kunye {
         n = n.replaceRange(r, b)
     }
 
+    val daire = daireBul(n)
     var esas: Pair<Int, Int>? = null
     var karar: Pair<Int, Int>? = null
     nolar.forEachIndexed { i, m ->
@@ -63,7 +75,7 @@ fun kunyeAyir(q: String): Kunye {
     // İşaretsiz tek numara başka kelimelerin arasındaysa künye değil, arama metnidir.
     val isaretVar = ondekiler.any { it != null } || arkadakiler.any { it != null }
     if (!isaretVar && nolar.size == 1 && kalan.isNotEmpty()) return Kunye(null, null, q)
-    return Kunye(esas, karar, kalan)
+    return Kunye(esas, karar, kalan, daire)
 }
 
 /** Karar metninde sarıyla işaretlenecek kelime kökleri; künye numaraları ve işaretleri dışarıda kalır. */

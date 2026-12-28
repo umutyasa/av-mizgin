@@ -102,7 +102,23 @@ suspend fun yargitayListe(yol: String): List<Secenek> = withContext(Dispatchers.
     (0 until a.length()).map { val o = a.getJSONObject(it); Secenek(o.getString("id"), o.optString("title").trim()) }
 }
 
-suspend fun yargitayAra(qHam: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
+private var daireListesi: List<Secenek> = emptyList()
+
+/**
+ * Künyede daire yazıyorsa ("12. HD 2020/1234") yalnız o dairede arar: her dairenin kendi 2020/1234'ü vardır.
+ * Orada bulunmazsa daire yanlış yazılmış olabilir, bütün dairelere bakılır. Seçilen daire süzgeci künyeden önce gelir.
+ */
+suspend fun yargitayAra(q: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> {
+    val daire = kunyeAyir(q).daire
+    if (daire != null && f.daireIds.isEmpty()) {
+        if (daireListesi.isEmpty()) daireListesi = yargitayListe("/api/daireler/all")
+        val ids = daireListesi.filter { daireUyar(it.title, daire) }.map { it.id }.toSet()
+        if (ids.isNotEmpty()) sayfaGetir(q, sayfa, f.copy(daireIds = ids)).let { if (it.second > 0) return it }
+    }
+    return sayfaGetir(q, sayfa, f)
+}
+
+private suspend fun sayfaGetir(qHam: String, sayfa: Int, f: Filtre): Pair<List<Karar>, Int> = withContext(Dispatchers.IO) {
     val sb = StringBuilder("$TABAN/api/kararlar?page=$sayfa&size=$KARAR_SAYFASI")
     val kn = kunyeAyir(qHam.replace('“', '"').replace('”', '"').replace('„', '"').replace("''", "\""))
     val q = kn.kalan

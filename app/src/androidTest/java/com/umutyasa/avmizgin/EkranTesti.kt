@@ -420,6 +420,9 @@ class EkranTesti {
         val k = liste.first()
         val (kunyeyle, _) = runBlocking { yargitayAra("${k.daire} ${k.esas} E. ${k.karar} K.", 0, Filtre()) }
         assertTrue("${k.daire} ${k.esas} E. künyesiyle bulunamadı", kunyeyle.any { it.id == k.id })
+        // Yalnız esas numarası ve daire: öteki dairelerin aynı numaralı kararları gelmez.
+        val (daireli, _) = runBlocking { yargitayAra("8. CD 2020/1234 E.", 0, Filtre()) }
+        assertTrue("$daireli", daireli.isNotEmpty() && daireli.all { it.daire == "8. Ceza Dairesi" })
 
         ui { vm.sekme = 2; vm.kSorgu = soru; vm.kararAra(soru) }
         r.waitUntil(40_000) { vm.kSonuc.isNotEmpty() || vm.kHata != null }
