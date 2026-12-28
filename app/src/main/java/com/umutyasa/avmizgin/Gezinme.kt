@@ -17,8 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
@@ -95,9 +97,11 @@ private fun Katmanlar(vm: VM, sekme: Int, aktifMadde: Madde?) = BoxWithConstrain
 
 @Composable
 private fun AltMenu(vm: VM, sekme: Int) {
+    // Menüde beş ad yan yana sığmalı: telefonun yazısı çok büyükse menü yazısı belli bir boyda durur.
+    val yazi = (12f * minOf(1f, 1.2f / LocalDensity.current.fontScale)).sp
     NavigationBar(Modifier.shadow(16.dp, ambientColor = Lacivert, spotColor = Lacivert), containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         MENU.forEach { (ad, ikon, i) ->
-            NavigationBarItem(selected = sekme == i, onClick = { vm.sekmeSec(i) }, icon = { Icon(ikon, null) }, label = { Text(ad, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
+            NavigationBarItem(selected = sekme == i, onClick = { vm.sekmeSec(i) }, icon = { Icon(ikon, null) }, label = { Text(ad, fontSize = yazi, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) })
         }
     }
 }

@@ -91,10 +91,10 @@ fun Color.okunur() = okunurTon(this, koyuTema())
 @Composable @ReadOnlyComposable
 fun buyukYazi() = LocalDensity.current.fontScale > 1.3f
 
-/** Yan yana kartlar; büyük yazıda alt alta. */
+/** Yan yana kartlar; büyük yazıda ve dar sütunda alt alta. */
 @Composable
-fun YanYana(mod: Modifier = Modifier, vararg kartlar: @Composable (Modifier) -> Unit) {
-    if (buyukYazi()) Column(mod.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { kartlar.forEach { it(Modifier.fillMaxWidth()) } }
+fun YanYana(mod: Modifier = Modifier, vararg kartlar: @Composable (Modifier) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (buyukYazi() || maxWidth < 115.dp * kartlar.size) Column(mod.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { kartlar.forEach { it(Modifier.fillMaxWidth()) } }
     else Row(mod.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { kartlar.forEach { it(Modifier.weight(1f).fillMaxHeight()) } }
 }
 

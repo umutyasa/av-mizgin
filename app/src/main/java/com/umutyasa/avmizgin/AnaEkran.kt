@@ -27,7 +27,7 @@ fun AnaEkran(vm: VM) {
         item {
             Box {
                 Box(Modifier.padding(bottom = 27.dp)) {
-                    SayfaBasligi("Av.Mizgin", "Mevzuat ve içtihat, cebinizde", buyuk = true, altBosluk = 24.dp) {
+                    SayfaBasligi("Av.Mizgin", "Mevzuat ve içtihat, cebinizde", buyuk = true, altBosluk = if (buyukYazi()) 40.dp else 24.dp) {
                         IconButton(onClick = { vm.ayarGoster = true }) { Icon(Icons.Rounded.Settings, "Ayarlar", tint = Color.White) }
                     }
                 }
@@ -35,7 +35,7 @@ fun AnaEkran(vm: VM) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Search, null, tint = AltinYazi)
                         Spacer(Modifier.width(10.dp))
-                        Text("Madde veya kelime ara (örn. tck 81)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Madde veya kelime ara (örn. tck 81)", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

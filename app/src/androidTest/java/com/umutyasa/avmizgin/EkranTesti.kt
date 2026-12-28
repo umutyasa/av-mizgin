@@ -130,7 +130,7 @@ class EkranTesti {
         runBlocking { dd.notKaydet(MaddeNot("TMK", "166", "Kusur dağılımına dikkat", 1, 1)) }
         ekran("02_ana_ekran") { bekle("Av.Mizgin") }
         ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098") }
-        ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); bekle("M-298") }
+        ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); r.onNodeWithText("298").performImeAction(); bekle("M-298") }
         ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
         ekran("05_madde_sinir") { ui { vm.maddeAc("HMK", "341") }; bekle("İstinaf sınırı (TL)") }
         ekran("05_madde_bent") { ui { vm.maddeAc("CMK", "100") }; bekle("Madde 100"); r.onNodeWithText("Soykırım ve insanlığa karşı", substring = true).performScrollTo() }
@@ -161,7 +161,7 @@ class EkranTesti {
         ekran("11_sure_listesi") { tikla("Değiştir"); bekle("Kambiyo ödeme emrine itiraz ve şikâyet") }
         ekran("12_faiz") { tikla("Faiz hesabı"); bekle("Basit faiz hesabı") }
         ekran("13_dosyalar") { ui { vm.sekme = 5 }; bekle("Dosyalarım") }
-        ekran("14_dosya") { tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE") }
+        ekran("14_dosya") { r.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Ayşe Yılmaz", substring = true)); tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE") }
         ekran("15_dosya_alt") { r.onNodeWithText("📅 Duruşmalar").performScrollTo() }
         ekran("16_dilekce_turu") { r.onNodeWithText("📄 Dilekçe hazırla").performScrollTo().performClick(); bekle("Dilekçe türü") }
         ekran("17_dilekce") { tikla("Ödeme emrine itiraz (icra)"); bekle("ANKARA 5. İCRA MÜDÜRLÜĞÜ'NE") }
