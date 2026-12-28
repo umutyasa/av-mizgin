@@ -31,6 +31,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -65,6 +68,8 @@ object Ozel {
     /** Vakti gelmiş ileti; ana ekranda kartı görünür. */
     var bekleyen by mutableStateOf<Icerik?>(null)
         private set
+    /** Madde daha hiç açılmadıysa her girişte ekranın ortasında çıkan pencere; gözden kaçmasın. */
+    var pencere by mutableStateOf(false)
     /** Şu an ekranda okunan ileti. */
     var acik by mutableStateOf<Icerik?>(null)
 
@@ -98,7 +103,10 @@ object Ozel {
         val s = p.getString("icerik", null) ?: return
         val vakit = p.getLong("vakit", 0)
         when {
-            System.currentTimeMillis() >= vakit -> if (bekleyen == null) bekleyen = Icerik(JSONObject(s))
+            System.currentTimeMillis() >= vakit -> {
+                if (bekleyen == null) bekleyen = Icerik(JSONObject(s))
+                pencere = p.getLong("ilk", 0) == 0L
+            }
             else -> ctx.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, vakit, bekleyenNiyet(ctx))
         }
     }
@@ -124,6 +132,7 @@ object Ozel {
     fun ac(ctx: Context) {
         bak(ctx)
         acik = bekleyen ?: return
+        pencere = false
         ctx.getSystemService(NotificationManager::class.java).cancel(ETIKET, NO)
         if (pref(ctx).getLong("ilk", 0) == 0L) pref(ctx).edit().putLong("ilk", System.currentTimeMillis()).apply()
     }
@@ -132,7 +141,7 @@ object Ozel {
         pref(ctx).edit().clear().apply()
         ctx.getSystemService(AlarmManager::class.java).cancel(bekleyenNiyet(ctx))
         ctx.getSystemService(NotificationManager::class.java).cancel(ETIKET, NO)
-        bekleyen = null; acik = null
+        bekleyen = null; acik = null; pencere = false
     }
 
     private fun bekleyenNiyet(ctx: Context) =
@@ -141,6 +150,25 @@ object Ozel {
 
 class OzelAlici : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) = Ozel.bildir(ctx)
+}
+
+/** Madde açılana kadar her girişte çıkar. "Sonra" yalnız bu giriş için kapatır. */
+@Composable
+fun OzelPencere(i: Ozel.Icerik, ac: () -> Unit) {
+    Dialog({ Ozel.pencere = false }, DialogProperties(dismissOnClickOutside = false)) {
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(horizontal = 22.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Filled.Gavel, null, Modifier.size(40.dp), tint = Altin)
+                Spacer(Modifier.height(14.dp))
+                Text(i.bildirimBaslik, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
+                Text(i.bildirimMetin, fontSize = 15.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(20.dp))
+                Button(ac, Modifier.fillMaxWidth()) { Text("Maddeyi aç") }
+                TextButton({ Ozel.pencere = false }) { Text("Sonra") }
+            }
+        }
+    }
 }
 
 /** Ana ekrandaki kart: bildirimi kaçıran da buradan açar. */

@@ -73,12 +73,38 @@ if PKG in c:
 # İzin verilmemiş, ilk kez kurulan telefonda da kart çıkar, izin bir kez sorulur.
 sh("uninstall", PKG); sh("install", APK); kabuk(*AC)
 if API >= 33:
-    if not var("(?i)^(don.t allow|izin verme)$", 40):
+    if not var("(?i)^(don.t allow|izin verme)$", 90):
         sys.exit("BİLDİRİM İZNİ SORULMADI")
     kabuk("input", "keyevent", "KEYCODE_BACK")
-time.sleep(125); kabuk("am", "force-stop", PKG); kabuk(*AC)
-if not var("^Maddeyi aç$", 60):
-    sys.exit("BİLDİRİMSİZ TELEFONDA KART GÖRÜNMEDİ")
+time.sleep(150)
+
+
+def ac_yeniden():
+    kabuk("am", "force-stop", PKG); kabuk(*AC); time.sleep(5)
+
+
+def dokun(desen):
+    d = var(desen, 40)
+    if not d:
+        sys.exit("ÖĞE YOK: " + desen)
+    kabuk("input", "tap", str(d[4][0]), str(d[4][1])); time.sleep(3)
+
+
+# Madde açılana kadar pencere her girişte çıkar; "Sonra" yalnız o girişi geçer, kart yine durur.
+for _ in range(2):
+    ac_yeniden()
+    if not var("^Sonra$", 60):
+        sys.exit("BİLDİRİMSİZ TELEFONDA PENCERE GÖRÜNMEDİ")
+    dokun("^Sonra$")
+    if var("^Sonra$", 4) or not var("^Maddeyi aç$", 30):
+        sys.exit("PENCERE KAPANMADI YA DA KART GÖRÜNMEDİ")
+ac_yeniden(); var("^Sonra$", 60); dokun("^Maddeyi aç$")
+if not var(r"^Madde \d+$", 40):
+    sys.exit("PENCERE MADDEYİ AÇMADI")
+ac_yeniden()
+if not var("^Maddeyi aç$", 60) or var("^Sonra$", 6):
+    sys.exit("OKUNDUKTAN SONRA PENCERE YENİDEN ÇIKTI YA DA KART KAYBOLDU")
+print("Pencere tamam: açılana kadar her girişte çıkıyor, okununca çıkmıyor")
 c = kabuk("logcat", "-d", "-b", "crash", kontrol=False)
 if PKG in c:
     sys.exit("çökme kaydı var:\n" + c[-1500:])

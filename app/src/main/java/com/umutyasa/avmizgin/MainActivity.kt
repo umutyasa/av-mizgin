@@ -278,12 +278,10 @@ class MainActivity : ComponentActivity() {
             AvTema(vm.tema) { Uygulama(vm) }
         }
         if (savedInstanceState == null) bildirimden(intent)
-        lifecycleScope.launch {
-            Ozel.basla(applicationContext)
-            // Android 13 ve üstünde bildirim izni kendiliğinden gelmez.
-            if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && Ozel.izinSor(this@MainActivity))
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        }
+        lifecycleScope.launch { Ozel.basla(applicationContext) }
+        // Android 13 ve üstünde bildirim izni kendiliğinden gelmez.
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && Ozel.izinSor(this@MainActivity))
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
     }
 
     override fun onStart() { super.onStart(); Ozel.bildir(this) }
@@ -340,6 +338,8 @@ fun Uygulama(vm: VM = viewModel()) {
         if (vm.acilis) AcilisEkrani { vm.acilis = false }
         vm.web?.let { (b, u) -> WebEkrani(b, u) { vm.web = null } }
         Ozel.acik?.let { OzelEkran(vm, it) }
+        val ozel = Ozel.bekleyen
+        if (Ozel.pencere && ozel != null) { val ctx = LocalContext.current; OzelPencere(ozel) { Ozel.ac(ctx) } }
     }
 }
 
