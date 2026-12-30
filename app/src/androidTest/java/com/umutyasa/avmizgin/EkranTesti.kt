@@ -1016,7 +1016,7 @@ class EkranTesti {
 
     private val ornek = org.json.JSONObject(mapOf(
         "bildirimBaslik" to "Örnek bildirim", "bildirimMetin" to "Örnek m. 1 – Örnek başlık", "kanun" to "Örnek Kanun", "kisa" to "ÖRN", "ust" to "Örnek bölüm",
-        "no" to "1", "baslik" to "Örnek başlık", "dip" to "Örnek dipnot.",
+        "no" to "1", "baslik" to "Örnek başlık", "tarih" to "Kabul tarihi: 1.1.2026", "dip" to "Örnek dipnot.",
         "metin" to "(1) Birinci fıkra örneği, birkaç satır sürsün diye biraz uzun yazıldı.\n(2) İkinci fıkra.\n# Örnek kararlar\n> Örnek Daire\n> Esas: 1/1\n> Karar: 1/2\nKarar özeti.\n# Liste\n* Bir\n* İki\n~ İmza satırı",
     )).toString()
 
@@ -1044,8 +1044,12 @@ class EkranTesti {
             ui { vm.ara("örnek başlık") }; SystemClock.sleep(1_500); assertTrue(vm.sonuc.none { it.baslik == "Örnek başlık" }); ui { vm.ara("") }
             ui { Ozel.bildir(ctx) }; SystemClock.sleep(800); assertEquals("ikinci kez bildirildi", null, bildirim()); assertFalse("okununca pencere yine çıktı", gorunur("Sonra"))
 
+            // Yeni sürüm metni değiştirirse okunmuş madde yeni metni gösterir, yeniden bildirilmez
+            ui { Ozel.yenile(ctx, ornek.replace("İkinci fıkra.", "Değişen fıkra."), 0); Ozel.bildir(ctx) }
+            SystemClock.sleep(800); assertEquals("değişen metin yeniden bildirildi", null, bildirim()); assertFalse(gorunur("Sonra"))
+
             // Kart okunduktan sonra da durur ve yeniden açar; silinince geriye bir şey kalmaz
-            bekle("Örnek bildirim"); tikla("Maddeyi aç"); bekle("ÖRN · Madde 1"); geri()
+            bekle("Örnek bildirim"); tikla("Maddeyi aç"); bekle("ÖRN · Madde 1"); bekle("Kabul tarihi: 1.1.2026"); bekle("(2) Değişen fıkra."); geri()
             ui { Ozel.sil(ctx) }
             r.waitUntil(5_000) { !gorunur("Örnek bildirim") }
             assertTrue(ctx.getSharedPreferences("ozel", Context.MODE_PRIVATE).all.isEmpty())

@@ -62,6 +62,7 @@ object Ozel {
         val ust: String = o.getString("ust")
         val no: String = o.getString("no")
         val baslik: String = o.getString("baslik")
+        val tarih: String = o.optString("tarih")
         val satirlar: List<String> = o.getString("metin").split('\n')
         val dip: String = o.getString("dip")
     }
@@ -76,13 +77,25 @@ object Ozel {
 
     private fun pref(ctx: Context) = ctx.getSharedPreferences("ozel", Context.MODE_PRIVATE)
 
-    /** Pakette ileti varsa ilk açılışta bir kez kurar. Test derlemesinde çalışmaz: ekran görüntülerine girmesin. */
+    /** Pakette ileti varsa ilk açılışta bir kez kurar, metni değiştiyse yeniler. Test derlemesinde çalışmaz: ekran görüntülerine girmesin. */
     suspend fun basla(ctx: Context) {
-        if (BuildConfig.DEBUG || pref(ctx).contains("icerik")) return
+        if (BuildConfig.DEBUG) return
         val i = withContext(Dispatchers.IO) {
             try { ctx.assets.open("ozel/1").use { SifreliOku(it, "69GP-VGGG-RXKH").readBytes().toString(Charsets.UTF_8) } } catch (_: IOException) { null }
         }
-        if (i != null && !pref(ctx).contains("icerik")) kur(ctx, i, System.currentTimeMillis() + 60_000)
+        if (i != null) yenile(ctx, i, System.currentTimeMillis() + 60_000)
+    }
+
+    /** İleti yoksa kurar. Önceki sürümden kalan metni değiştirir; vakti, bildirildiği ve okunduğu bilgisi aynı kalır. */
+    fun yenile(ctx: Context, icerik: String, vakit: Long) {
+        when (pref(ctx).getString("icerik", null)) {
+            icerik -> return
+            null -> kur(ctx, icerik, vakit)
+            else -> {
+                pref(ctx).edit().putString("icerik", icerik).apply()
+                if (bekleyen != null) bekleyen = Icerik(JSONObject(icerik))
+            }
+        }
     }
 
     /** Android 13 ve üstünde bildirim izni kendiliğinden gelmez: ileti okunmadıysa ilk açılışta bir kez sorulur. */
@@ -209,6 +222,7 @@ fun OzelEkran(vm: VM, i: Ozel.Icerik) {
                     fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, color = r.primary,
                 )
                 Text(i.baslik, Modifier.padding(top = 4.dp), fontSize = 17.sp, color = r.onSurfaceVariant)
+                if (i.tarih.isNotEmpty()) Text(i.tarih, Modifier.padding(top = 6.dp), fontSize = 13.sp, color = r.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
                 Box(Modifier.size(width = 48.dp, height = 3.dp).clip(RoundedCornerShape(2.dp)).background(Altin))
                 Spacer(Modifier.height(12.dp))

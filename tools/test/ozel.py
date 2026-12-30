@@ -84,6 +84,8 @@ if ARA:
     dokun("^Maddeyi aç$")
     if not var(r"^Madde \d+$", 40):
         sys.exit("SÜRÜM 111'DEN GEÇİNCE MADDE AÇILMADI")
+    if not var("^Kabul tarihi", 10):
+        sys.exit("SÜRÜM 111'DEN GEÇİNCE ESKİ METİN KALDI")
     ac_yeniden()
     if not var("^Maddeyi aç$", 60) or var("^Sonra$", 6) or bildirim():
         sys.exit("SÜRÜM 111'DEN GEÇİNCE OKUNAN İLETİ YENİDEN ÇIKTI")
