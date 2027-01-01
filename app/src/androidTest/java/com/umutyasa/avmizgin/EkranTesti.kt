@@ -138,6 +138,7 @@ class EkranTesti {
         ekran("02_ana_ekran") { bekle("Av.Mizgin") }
         ekran("03_kanun") { ui { vm.kanunAc("TBK") }; bekle("Kanun No. 6098") }
         ekran("03_kanun_213") { ui { vm.kanunAc("VUK") }; bekle("Kanun No. 213"); r.onNodeWithText("Madde no veya kelime").performTextInput("298"); r.onNode(hasImeAction(ImeAction.Search)).performImeAction(); bekle("M-298") }
+        ekran("03_kanun_492") { ui { vm.kanunAc("HARCLAR") }; bekle("Kanun No. 492") }
         ekran("04_madde") { ui { vm.maddeAc("TMK", "166") }; bekle("Madde 166") }
         ekran("05_madde_sinir") { ui { vm.maddeAc("HMK", "341") }; bekle("İstinaf sınırı (TL)") }
         ekran("05_madde_bent") { ui { vm.maddeAc("CMK", "100") }; bekle("Madde 100"); r.onNodeWithText("Soykırım ve insanlığa karşı", substring = true).performScrollTo() }
@@ -299,6 +300,7 @@ class EkranTesti {
         // Tebliğle başlamayan sürede e-tebligat sorulmaz
         r.onNodeWithText("Değiştir").performScrollTo().performClick()
         r.onNodeWithText("Süre ara", substring = true).performTextInput("ihale")
+        klavyeOtursun()
         r.onNodeWithText("İhalenin feshi").performScrollTo().performClick()
         r.waitUntil(5_000) { !gorunur("E-tebligat") }
         r.onNodeWithText("11 Ocak 2027, Pazartesi").performScrollTo().assertIsDisplayed()
@@ -323,7 +325,7 @@ class EkranTesti {
         ui { vm.sekme = 4 }; bekle("Süre Hesaplama"); tikla("Faiz"); bekle("Basit faiz hesabı")
         r.onNodeWithText("Anapara (₺)").performTextInput("100000"); bekle("İŞLEMİŞ FAİZ")
         r.onNodeWithText("Ekle").performScrollTo().performClick(); bekle("Ödeme ekle")
-        r.onNodeWithText("Tutar (₺)").performTextInput("50000"); r.onAllNodesWithText("Ekle").onLast().performClick()
+        r.onNodeWithText("Tutar (₺)").performTextInput("50000"); klavyeOtursun(); r.onAllNodesWithText("Ekle").onLast().performClick()
         bekle("Kalan borç:"); r.onNodeWithText("Anaparadan düş").performScrollTo().performClick(); bekle("anapara 50.000 ₺"); cek("34_faiz_odemeli")
         r.onNodeWithText("Dosyaya ekle").performScrollTo().performClick(); bekle("Hangi dosya?"); cek("34_dosya_sec"); tikla("Faiz Testi")
         r.waitUntil(10_000) { runBlocking { dd.belgeListe() }.isNotEmpty() }
@@ -512,6 +514,7 @@ class EkranTesti {
         fun git(no: String) {
             r.onNodeWithContentDescription("Maddeye git").performClick()
             bekle("Madde numarası"); r.onNodeWithText("Madde numarası").performTextInput(no)
+            klavyeOtursun()
             tikla("Git")
         }
         git("9999"); bekle("Bu kanunda böyle bir madde yok."); cek("05_maddeye_git")
@@ -894,8 +897,10 @@ class EkranTesti {
         bekle("TEMYİZ EDEN (DAVALI)")
         val alan = hasSetTextAction()
         r.onNode(alan).performTextReplacement("Davalı metni")
+        klavyeOtursun()
         tikla("Davacı"); bekle("TEMYİZ EDEN (DAVACI)")
         r.onNode(alan).performTextReplacement("Davacı metni")
+        klavyeOtursun()
         tikla("Davalı"); bekle("Davalı metni")
         r.onNode(alan).performClick(); SystemClock.sleep(1_500); cek("60_dilekce_klavye")
         yenidenKur(); bekle("Davalı metni"); cek("60_dilekce_taslak")
@@ -913,9 +918,11 @@ class EkranTesti {
     @Test fun dosya_formu_yazilani_korur_ve_cikarken_sorar() {
         ui { vm.sekme = 5 }; bekle("Dosyalarım"); tikla("Yeni dosya")
         r.onNodeWithText("Konu").performTextInput("Alacak")
+        klavyeOtursun()
         r.onAllNodesWithText("Vazgeç").onLast().performClick()
         bekle("Zorunlu alan boş"); tikla("Yazmaya dön")
         r.onNodeWithText("Müvekkil *").performTextInput("Zeynep Kaya")
+        klavyeOtursun()
         r.onNodeWithText("Not").performScrollTo().performClick(); SystemClock.sleep(1_500); cek("62_form_klavye")
         yenidenKur(); bekle("Zeynep Kaya")
         // İlk geri tuşu klavyeyi kapatabilir.
@@ -929,6 +936,7 @@ class EkranTesti {
         // Var olan dosyada son yazılan kaydedilir.
         r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick()
         r.onNodeWithText("Mahkeme").performTextInput("İzmir"); r.onNodeWithText("İzmir").performTextInput(" 2. Aile")
+        klavyeOtursun()
         tikla("Kaydet"); r.waitUntil(5_000) { runBlocking { dd.dosyaListe() }.single().mahkeme == "İzmir 2. Aile" }
         bekle("İzmir 2. Aile"); runBlocking { dd.dosyaKaydet(dd.dosyaListe().single().copy(mahkeme = "")) }
         r.waitUntil(5_000) { !gorunur("İzmir 2. Aile") }
@@ -948,12 +956,14 @@ class EkranTesti {
         ui { vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81")
         fun alan(yazi: String = "Bu madde için not ekleyin") = r.onNode(hasSetTextAction() and hasText(yazi)).performScrollTo()
         alan().performTextInput("Emsal bak")
+        klavyeOtursun()
         r.onNodeWithContentDescription("Sonraki madde").performClick(); bekle("Yazdıklarınız kaydedilsin mi?")
         tikla("Yazmaya dön"); assertTrue(gorunur("TCK · Madde 81") && gorunur("Emsal bak"))
         geri(); bekle("Yazdıklarınız kaydedilsin mi?"); tikla("Kaydetme")
         r.waitUntil(5_000) { vm.aktif < 0 }
         ui { vm.maddeAc("TCK", "81") }; bekle("TCK · Madde 81"); assertFalse(gorunur("Emsal bak"))
         alan().performTextInput("Kalıcı not")
+        klavyeOtursun()
         r.onNodeWithContentDescription("Sonraki madde").performClick(); bekle("Yazdıklarınız kaydedilsin mi?")
         r.onAllNodesWithText("Kaydet").onLast().performClick(); bekle("TCK · Madde 82")
         r.waitUntil(5_000) { runBlocking { dd.notListe() }.singleOrNull()?.metin == "Kalıcı not" && vm.taslaklar!!.isEmpty() }
@@ -1008,7 +1018,7 @@ class EkranTesti {
         runBlocking { val x = dd.dosyaKaydet(Dosya(muvekkil = "Düzeltme Testi", ucret = 1_000_000)); dd.durusmaEkle(Durusma(dosyaId = x, zaman = ms(5), aciklama = "İlk")); dd.tahsilatEkle(Tahsilat(dosyaId = x, tutar = 100_000, zaman = ms(-4), aciklama = "Peşin")) }
         ui { vm.sekme = 5 }; bekle("Düzeltme Testi"); r.onAllNodesWithText("Düzeltme Testi").onFirst().performScrollTo().performClick(); bekle("KALAN BAKİYE")
         r.onAllNodesWithText("Ekle")[1].performScrollTo().performClick(); bekle("İş ekle")
-        r.onNodeWithText("Yapılacak iş", substring = true).performTextInput("Harcı yatır"); tikla("Günsüz"); cek("86_is_ekle")
+        r.onNodeWithText("Yapılacak iş", substring = true).performTextInput("Harcı yatır"); klavyeOtursun(); tikla("Günsüz"); cek("86_is_ekle")
         r.onAllNodesWithText("Ekle").onLast().performClick()
         r.waitUntil(10_000) { runBlocking { dd.gorevListe() }.singleOrNull()?.let { it.baslik == "Harcı yatır" && it.gun == 0L && it.hatirlat == "" } == true }
         r.onNodeWithText("Peşin", substring = true).performScrollTo().performClick(); bekle("Ödemeyi düzenle")
@@ -1016,7 +1026,7 @@ class EkranTesti {
         r.waitUntil(10_000) { runBlocking { dd.tahsilatListe() }.single().let { it.tutar == 250_050L && it.zaman == ms(-4) && it.aciklama == "Peşin" } }
         bekle("7.499,50 ₺")
         r.onNodeWithText("İlk", substring = true).performScrollTo().performClick(); bekle("Duruşmayı düzenle"); cek("88_durusma_duzenle")
-        r.onNodeWithText("Açıklama", substring = true).performTextReplacement("Keşif"); tikla("Kaydet")
+        r.onNodeWithText("Açıklama", substring = true).performTextReplacement("Keşif"); klavyeOtursun(); tikla("Kaydet")
         r.waitUntil(10_000) { runBlocking { dd.durusmaListe() }.single().let { it.aciklama == "Keşif" && it.zaman == ms(5) } }
         bekle("Keşif")
     }
@@ -1026,8 +1036,9 @@ class EkranTesti {
         ui { vm.sekme = 5 }; bekle("Yaklaşanlar"); cek("89_dosya_listesi")
         fun liste(ad: String) = r.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(ad, substring = true))
         liste("Sıra: "); r.onNodeWithText("Müvekkil, esas no", substring = true).performTextInput("aile"); r.waitUntil(5_000) { !gorunur("Çiğdem Ak") }
-        liste("Mehmet Demir"); cek("90_dosya_arama")
-        r.onNodeWithContentDescription("Temizle").performClick(); klavyeOtursun(); r.onNode(hasText("Kapalı") and hasClickAction()).performScrollTo().performClick(); liste("Çiğdem Ak"); r.waitUntil(5_000) { !gorunur("Mehmet Demir") }
+        // Sonuç, kaydırmadan ve klavye açıkken görünür
+        klavyeOtursun(); r.onNodeWithText("Mehmet Demir").assertIsDisplayed(); cek("90_dosya_arama")
+        r.onNodeWithContentDescription("Temizle").performClick(); r.onNode(hasImeAction(ImeAction.Search)).performImeAction(); klavyeOtursun(); r.onNode(hasText("Kapalı") and hasClickAction()).performScrollTo().performClick(); liste("Çiğdem Ak"); r.waitUntil(5_000) { !gorunur("Mehmet Demir") }
         r.onNode(hasText("Hepsi") and hasClickAction()).performScrollTo().performClick(); r.onNodeWithText("Sıra: ", substring = true).performScrollTo().performClick(); tikla("Müvekkil adı")
         r.waitUntil(5_000) { vm.dosyaSira == DosyaSira.AD }; cek("91_dosya_sirali")
         ui { vm.dosyaSirala(DosyaSira.YENI) }
@@ -1042,6 +1053,7 @@ class EkranTesti {
         tikla("Tamam"); bekle("Saat: 14.00")
         r.onNodeWithText("Gün: ", substring = true).performClick(); r.waitForIdle(); cek("68_tarih"); tikla("Tamam")
         r.onNodeWithText("Açıklama", substring = true).performTextInput("Tanık")
+        klavyeOtursun()
         r.onAllNodesWithText("Ekle").onLast().performClick()
         r.waitUntil(5_000) { runBlocking { dd.durusmaListe() }.isNotEmpty() }
         val u = runBlocking { dd.durusmaListe() }.single()

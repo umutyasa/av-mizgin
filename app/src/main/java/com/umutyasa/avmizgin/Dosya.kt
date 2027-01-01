@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -92,7 +93,12 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
     var dilekce by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(vm.sablonIstendi) { if (vm.sablonIstendi) { sablonDlg = true; vm.sablonIstendi = false } }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    // Aramaya başlanınca kutu ekranın başına gelir; yoksa sonuçlar klavyenin altında kalıyor.
+    val yer = rememberLazyListState()
+    val tumDosyalar = 3 + if (gelecek.isEmpty()) 0 else 1 + (if (hepsiGelecek) gelecek.size else minOf(5, gelecek.size)) + (if (gelecek.size > 5) 1 else 0)
+    LaunchedEffect(ara.isNotEmpty()) { if (ara.isNotEmpty()) yer.animateScrollToItem(tumDosyalar) }
+
+    LazyColumn(Modifier.fillMaxSize(), yer, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             SayfaBasligi("Dosyalarım", "Duruşma, süre, iş ve bakiye takibi")
         }
@@ -167,6 +173,8 @@ private fun DosyaListe(vm: VM, ac: (Long) -> Unit, yeni: () -> Unit) {
                 }
             }
         }
+        // Sonuç az olsa da kutu başa kayabilsin
+        if (ara.isNotEmpty()) item { Spacer(Modifier.fillParentMaxHeight(0.8f)) }
     }
     if (sablonDlg) SablonSecici(vm, YENI_DOSYA, { sablonDlg = false }) { dilekce = it; sablonDlg = false }
     dilekce?.let { a -> DilekceEkrani(vm, YENI_DOSYA, a) { dilekce = it } }
