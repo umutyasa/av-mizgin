@@ -8,12 +8,12 @@ data class Kayitlar(
     val dosya: List<Dosya> = emptyList(), val durusma: List<Durusma> = emptyList(), val tahsilat: List<Tahsilat> = emptyList(),
     val masraf: List<Masraf> = emptyList(), val belge: List<Belge> = emptyList(), val karar: List<KararKayit> = emptyList(),
     val not: List<MaddeNot> = emptyList(), val favori: List<Favori> = emptyList(), val hatirlatma: List<Hatirlatma.Kayit> = emptyList(),
-    val taslak: List<Taslak> = emptyList(), val zaman: Long = 0,
+    val taslak: List<Taslak> = emptyList(), val zaman: Long = 0, val gorev: List<Gorev> = emptyList(),
 ) {
-    val sayi: Int get() = listOf(dosya, durusma, tahsilat, masraf, belge, karar, not, favori, hatirlatma, taslak).sumOf { it.size }
+    val sayi: Int get() = listOf(dosya, durusma, tahsilat, masraf, belge, karar, not, favori, hatirlatma, taslak, gorev).sumOf { it.size }
 
     fun ozet(): String = listOf(
-        dosya to "dosya", durusma to "duruşma", tahsilat to "ödeme", masraf to "masraf", belge to "belge",
+        dosya to "dosya", durusma to "duruşma", gorev to "iş", tahsilat to "ödeme", masraf to "masraf", belge to "belge",
         karar to "karar", not to "not", favori to "favori", hatirlatma to "hatırlatma", taslak to "dilekçe taslağı",
     ).filter { it.first.isNotEmpty() }.joinToString { "${it.first.size} ${it.second}" }.ifEmpty { "kayıt yok" }
 
@@ -71,6 +71,7 @@ fun yedekPlanla(yedek: Kayitlar, telefon: Kayitlar, simdi: Long, belgeVar: (Belg
         durusma = alt(yedek.durusma, telefon.durusma, { it.kimlik }, { it.dosyaId }),
         tahsilat = alt(yedek.tahsilat, telefon.tahsilat, { it.kimlik }, { it.dosyaId }),
         masraf = alt(yedek.masraf, telefon.masraf, { it.kimlik }, { it.dosyaId }),
+        gorev = alt(yedek.gorev, telefon.gorev, { it.kimlik }, { it.dosyaId }),
         belge = yeniBelge,
         karar = yedek.karar.filter { kararlar.add(it.id) },
         not = yedek.not.filter { (it.kod to it.no) !in notlar }.distinctBy { it.kod to it.no },
@@ -81,7 +82,7 @@ fun yedekPlanla(yedek: Kayitlar, telefon: Kayitlar, simdi: Long, belgeVar: (Belg
     )
     val eksik = belge.size - yeniBelge.size
     val alinmayan = eksik + yedek.hatirlatma.count { it.ms <= simdi } +
-        (yedek.durusma.map { it.dosyaId } + yedek.tahsilat.map { it.dosyaId } + yedek.masraf.map { it.dosyaId } + yedek.belge.map { it.dosyaId }).count { it !in bilinen }
+        (yedek.durusma.map { it.dosyaId } + yedek.tahsilat.map { it.dosyaId } + yedek.masraf.map { it.dosyaId } + yedek.gorev.map { it.dosyaId } + yedek.belge.map { it.dosyaId }).count { it !in bilinen }
     return YedekPlani(
         yeni, dosyaNo,
         varOlan = yedek.sayi - yeni.sayi - alinmayan,

@@ -31,9 +31,9 @@ def db_cek():
 
 
 def dokum(c):
-    """Bütün kayıtlar; sonradan eklenen kimlik sütunu ayrıca denetlenir."""
+    """Bütün kayıtlar; sonradan eklenen sütunlar ayrıca denetlenir."""
     def sutun(t):
-        return ",".join(r[1] for r in c.execute(f"PRAGMA table_info({t})") if r[1] != "kimlik")
+        return ",".join(r[1] for r in c.execute(f"PRAGMA table_info({t})") if r[1] not in ("kimlik", "telefon", "eposta", "hatirlat"))
     return {t: sorted(map(repr, c.execute(f"SELECT {sutun(t)} FROM {t}"))) for t in TABLOLAR}
 
 
@@ -115,6 +115,8 @@ if kanun != [f"kanun-{surum}.db"]:
     sys.exit(f"kanun dosyası açılmamış: {kanun}")
 sh("pull", f"{VERI}/no_backup/{kanun[0]}", os.path.join(T, "kanun.db"))
 maddeler = sqlite3.connect(os.path.join(T, "kanun.db")).execute("SELECT COUNT(*) FROM madde").fetchone()[0]
+if c.execute("SELECT COUNT(*) FROM dosya WHERE telefon != '' OR eposta != ''").fetchone()[0] or c.execute("SELECT COUNT(*) FROM durusma WHERE hatirlat != '1'").fetchone()[0] or "gorev" not in tablolar:
+    hata.append("yeni sütun ya da iş tablosu yanlış")
 for t in KIMLIKLI:
     k = [r[0] for r in c.execute(f"SELECT kimlik FROM {t}")]
     if not k or len(set(k)) != len(k) or not all(re.fullmatch(r"e\d+(-\d+){1,2}", x) for x in k):

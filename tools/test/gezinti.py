@@ -90,7 +90,7 @@ def klavye():
     if n != [("klavyenotu",)]:
         raise Hata(f"klavye açıkken Kaydet'e basılamadı: {n}")
     acilis(); dosyayi_ac(); bas("Düzenle"); bekle("Dosyayı düzenle")
-    kutuya_yaz(2, "X")  # Mahkeme
+    kutuya_yaz(4, "X")  # Mahkeme
     if not klavye_acik():
         raise Hata("formda klavye açılmadı")
     form = yazilar()

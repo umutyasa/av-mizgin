@@ -58,18 +58,36 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
     val sonuc = o?.let { sureHesapla(baslangic, it, uzar, eTebligat) }
     val baslik = hazir?.ad ?: "Özel süre"
 
-    var hatirlatmalar by remember { mutableStateOf(Hatirlatma.liste(ctx)) }
+    val degisim = Hatirlatma.degisim.collectAsState().value
+    val hatirlatmalar = remember(degisim) { Hatirlatma.liste(ctx) }
+    val dosyalar = vm.dosyalar.collectAsState().value
+    val dosya = dosyalar.firstOrNull { it.id == vm.sureDosya }
+    var kaydetDlg by rememberSaveable { mutableStateOf(false) }
     var bildirimKapali by remember { mutableStateOf(false) }
-    val hatirlat = bildirimIzni { acik ->
-        sonuc?.let {
-            val (kuruldu, mesaj) = Hatirlatma.sureKur(ctx, it.son, baslik)
-            hatirlatmalar = Hatirlatma.liste(ctx)
-            if (kuruldu && !acik) bildirimKapali = true else Toast.makeText(ctx, mesaj, Toast.LENGTH_LONG).show()
+    /** Hatırlatma kurulabildi mi ve kullanıcıya ne denecek; izin sorusunun cevabından sonra gösterilir. */
+    var kurulan by remember { mutableStateOf(false to "") }
+    val izinSor = bildirimIzni { acik -> if (kurulan.first && !acik) bildirimKapali = true else Toast.makeText(ctx, kurulan.second, Toast.LENGTH_LONG).show() }
+    fun kaydet(d: Dosya?, ad: String, hatirlat: String) {
+        val s = sonuc ?: return
+        if (o == null) return
+        val onceler = onceOku(hatirlat)
+        if (d == null) kurulan = Hatirlatma.sureKur(ctx, s.son, ad, onceler)
+        else {
+            val dayanak = listOf("Başlangıç ${tarihYaz(baslangic).substringBefore(",")}" + if (eTebligat && o.tebligle) " (e-tebligat)" else "", "${o.n} ${BIRIM_AD[o.birim]}", o.kaynak)
+            vm.sureKaydet(Gorev(dosyaId = d.id, baslik = ad, gun = s.son.toEpochDay(), sure = true, hatirlat = hatirlat, aciklama = dayanak.filter { it.isNotBlank() }.joinToString(" · ")), "Süre ${d.muvekkil} dosyasına kaydedildi")
+            kurulan = Hatirlatma.gelecekler(s.son, onceler).let { (it != null) to (it?.let { g -> "Hatırlatma: $g" } ?: "Süre çok yakın ya da geçmiş, hatırlatma kurulamadı") }
         }
+        if (onceler.isNotEmpty()) izinSor()
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         SayfaBasligi("Süre Hesaplama", "Tatil ve adli tatil dava türüne göre hesaplanır")
+        if (dosya != null) Kutu(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), kose = 14.dp) {
+            Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("📁 ${dosya.muvekkil} dosyası için", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                IconButton({ vm.sureDosya = null }) { Icon(Icons.Rounded.Close, "Dosyadan ayır", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
 
         AltBaslik("⏳ Hangi süre?", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp))
         Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp), kenar = Altin, kenarKalinligi = 1.5.dp, tikla = { listeAcik = !listeAcik }) {
@@ -124,12 +142,13 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
         if (o != null && sonuc != null) {
             if (sonuc.soru) AdliTatilSorusu(o.yargi, uzar) { uzar = it }
             SonucKarti(sonuc, o.yargi, belirsiz = sonuc.soru && uzar == null)
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AltinDugme(hatirlat) {
-                    Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Hatırlat")
-                }
+            AltinDugme({ kaydetDlg = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Kaydet ve hatırlat", fontWeight = FontWeight.SemiBold)
+            }
+            FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ takvimeEkle(ctx, "Son gün: $baslik" + (dosya?.let { " (${it.muvekkil})" } ?: ""), sonuc.son, "", o.kaynak) }) { Text("Takvime ekle") }
                 if (hazir != null) OutlinedButton(onClick = { vm.maddeAc(hazir.kod, hazir.no) }) { Text("Maddeyi aç") }
             }
         } else {
@@ -141,12 +160,34 @@ fun SureEkrani(vm: VM, ilkTeblig: LocalDate = LocalDate.now()) {
             Modifier.padding(16.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        KuruluHatirlatmalar(hatirlatmalar, { bildirimKapali = true }) { Hatirlatma.iptal(ctx, it); hatirlatmalar = Hatirlatma.liste(ctx) }
+        KuruluHatirlatmalar(hatirlatmalar, { bildirimKapali = true }) { Hatirlatma.iptal(ctx, it) }
         Spacer(Modifier.height(24.dp))
     }
 
+    if (kaydetDlg && sonuc != null) SureKaydetPenceresi(dosyalar, dosya, baslik, sonuc.son, { kaydetDlg = false }) { d, ad, h -> kaydetDlg = false; kaydet(d, ad, h) }
     if (bildirimKapali) BildirimKapaliDialog { bildirimKapali = false }
     if (takvim) TarihDialog(baslangic, { takvim = false }) { gun = it.toEpochDay(); takvim = false }
+}
+
+/** Sürenin adı, bağlanacağı dosya ve hatırlatma günleri. Dosya seçilmezse yalnız hatırlatma kurulur. */
+@Composable
+private fun SureKaydetPenceresi(dosyalar: List<Dosya>, ilkDosya: Dosya?, ilkAd: String, son: LocalDate, kapat: () -> Unit, tamam: (Dosya?, String, String) -> Unit) {
+    var ad by rememberSaveable { mutableStateOf(ilkAd) }
+    var dosyaId by rememberSaveable { mutableStateOf(ilkDosya?.id) }
+    var hatirlat by rememberSaveable { mutableStateOf("3,1") }
+    var secim by rememberSaveable { mutableStateOf(false) }
+    val dosya = dosyalar.firstOrNull { it.id == dosyaId }
+    YaziPenceresi("Süreyi kaydet", kapat, "Kaydet", { tamam(dosya, ad.trim(), hatirlat) }, ad.isNotBlank() && (dosya != null || hatirlat.isNotEmpty()), ad != ilkAd) {
+        Text("Son gün ${tarihYaz(son)}", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(ad, { ad = it }, Modifier.fillMaxWidth(), label = { Text("Süre") }, singleLine = true)
+        if (dosyalar.any { !it.kapali }) {
+            OutlinedButton({ secim = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(dosya?.let { "Dosya: ${it.muvekkil}" } ?: "Dosya seç") }
+            if (dosya != null) TextButton({ dosyaId = null }) { Text("Dosyaya bağlama") }
+        }
+        if (dosya == null) Text("Dosya seçilmezse yalnız hatırlatma kurulur.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HatirlatmaSec(hatirlat) { hatirlat = it }
+    }
+    if (secim) DosyaSecPenceresi(dosyalar, { secim = false }) { dosyaId = it.id; secim = false }
 }
 
 /** Hazır süreler; arama kutusu ad, kanun ve madde numarasına bakar. */
@@ -253,17 +294,17 @@ private fun KuruluHatirlatmalar(liste: List<Hatirlatma.Kayit>, izinUyar: () -> U
         Kutu(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), kose = 14.dp) {
             Row(Modifier.padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                    Text((if (k.eskiHesap) "⚠️ " else "") + (if (k.durusma) "Duruşma: " else "Son gün: ") + k.ad, fontWeight = FontWeight.Medium)
+                    Text((if (k.eskiHesap) "⚠️ " else "") + (if (k.durusma) "Duruşma: " else if (" yapılacak: " in k.metin) "İş: " else "Son gün: ") + k.ad, fontWeight = FontWeight.Medium)
                     val an = Instant.ofEpochMilli(k.ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
                     Text("${k.tarih} · Bildirim ${tarihKisa(an)}, 09.00", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (k.durusma) Spacer(Modifier.width(12.dp))
+                if (k.kayittan) Spacer(Modifier.width(12.dp))
                 else IconButton({ sil(k) }) { Icon(Icons.Rounded.Close, "Hatırlatmayı sil", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
-    if (liste.any { it.durusma }) Text(
-        "Duruşma hatırlatmaları dosyadaki duruşmaya bağlıdır; duruşma silinince ya da dosya kapatılınca kalkar.",
+    if (liste.any { it.kayittan }) Text(
+        "Dosyadaki duruşma, süre ve işlerin hatırlatmaları kayda bağlıdır; kayıt silinince ya da dosya kapatılınca kalkar.",
         Modifier.padding(horizontal = 16.dp, vertical = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     TextButton(

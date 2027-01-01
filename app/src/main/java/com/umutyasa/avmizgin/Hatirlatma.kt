@@ -37,11 +37,12 @@ import java.util.Locale
 
 /**
  * Süre ve duruşma hatırlatmaları. Kayıtlar telefonda tutulur.
- * Duruşma hatırlatmaları dosya kayıtlarından üretilir ([esitle]); süre hatırlatmalarını kullanıcı kurar ([sureKur]).
+ * Dosyadaki duruşma, süre ve işlerin hatırlatmaları kayıtlardan üretilir ([esitle]); dosyaya bağlanmayan süreninkini kullanıcı kurar ([sureKur]).
  */
 object Hatirlatma {
     const val KANAL = "sure"
     const val DURUSMA = "durusma:"
+    const val GOREV = "gorev:"
     const val SURE = "sure:"
     /** Bildirimden açılan uygulamaya giden kayıt anahtarı. */
     const val ANAHTAR = "hatirlatma"
@@ -53,6 +54,9 @@ object Hatirlatma {
     data class Kayit(val ms: Long, val kod: Int, val metin: String, val tarih: String, val anahtar: String, val gun: Long) {
         val ad: String get() = metin.substringAfter(": ")
         val durusma: Boolean get() = anahtar.startsWith(DURUSMA) || (anahtar.isEmpty() && " duruşma: " in metin)
+        val gorev: Boolean get() = anahtar.startsWith(GOREV)
+        /** Dosyadaki kayda bağlı: kayıtla birlikte değişir ve silinir, yedeğe ayrıca girmez. */
+        val kayittan: Boolean get() = durusma || gorev
         val eskiHesap: Boolean get() = anahtar.isEmpty() && !durusma
     }
 
@@ -78,8 +82,8 @@ object Hatirlatma {
     /** Kurulu hatırlatmalar, en yakını önce. */
     fun liste(ctx: Context): List<Kayit> = oku(ctx).filter { it.anahtar != DENEME }.sortedBy { it.ms }
 
-    /** Kullanıcının kurduğu süre hatırlatmaları; duruşma hatırlatmaları kayıtlardan üretildiği için yedeğe girmez. */
-    fun sureler(ctx: Context): List<Kayit> = liste(ctx).filter { !it.durusma }
+    /** Dosyaya bağlı olmayan süre hatırlatmaları; ötekiler kayıtlardan üretildiği için yedeğe girmez. */
+    fun sureler(ctx: Context): List<Kayit> = liste(ctx).filter { !it.kayittan }
 
     /** Yedekten gelen süre hatırlatmalarını kurar. */
     fun sureEkle(ctx: Context, l: List<Kayit>) = l.forEach { ekle(ctx, it) }
@@ -90,14 +94,14 @@ object Hatirlatma {
         return nm.areNotificationsEnabled() && nm.getNotificationChannel(KANAL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    /** Bir gün önce 09.00; o saat geçtiyse olayın günü 09.00; o da geçtiyse null. */
-    private fun an(gun: LocalDate): LocalDateTime? {
-        val simdi = LocalDateTime.now()
-        return listOf(gun.minusDays(1), gun).map { it.atTime(9, 0) }.firstOrNull { it.isAfter(simdi) }
-    }
-
     private fun ms(t: LocalDateTime) = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    private fun gunSozu(olay: LocalDate, an: LocalDate) = if (olay == an) "Bugün" else "Yarın"
+    /** Aynı olayın her hatırlatması ayrı numara taşır. */
+    private fun kod(anahtar: String, once: Int) = "$anahtar#$once".hashCode()
+    /** "3 Ocak, 9 Ocak ve 10 Ocak, 09.00" */
+    private fun gunler(l: List<Pair<Int, LocalDateTime>>): String {
+        val g = l.map { tarihKisa(it.second.toLocalDate()) }
+        return (if (g.size > 1) g.dropLast(1).joinToString() + " ve " + g.last() else g.first()) + ", 09.00"
+    }
 
     private fun bekleyen(ctx: Context, k: Kayit): PendingIntent {
         val i = Intent(ctx, HatirlatAlici::class.java)
@@ -119,36 +123,47 @@ object Hatirlatma {
         yaz(ctx, oku(ctx).filter { it.kod != k.kod })
     }
 
-    /** Süre hatırlatması kurar; ne zaman geleceğini ya da neden kurulamadığını döner. */
-    fun sureKur(ctx: Context, son: LocalDate, baslik: String): Pair<Boolean, String> {
-        val t = an(son) ?: return false to "Süre çok yakın ya da geçmiş, hatırlatma kurulamadı"
+    /** Dosyaya bağlı olmayan süreye hatırlatma kurar; ne zaman geleceğini ya da neden kurulamadığını döner. */
+    fun sureKur(ctx: Context, son: LocalDate, baslik: String, onceler: List<Int> = listOf(1)): Pair<Boolean, String> {
+        val l = hatirlatmaAnlari(son, onceler, LocalDateTime.now())
+        if (l.isEmpty()) return false to "Süre çok yakın ya da geçmiş, hatırlatma kurulamadı"
         val anahtar = "$SURE${son.toEpochDay()}:$baslik"
-        ekle(ctx, Kayit(ms(t), anahtar.hashCode(), "${gunSozu(son, t.toLocalDate())} son gün: $baslik", tarihYaz(son), anahtar, son.toEpochDay()))
-        return true to "Hatırlatma kuruldu: ${tarihKisa(t.toLocalDate())}, 09.00"
+        // Bir gün öncekinin numarası eski sürümlerinkiyle aynıdır: aynı süre yeniden kurulunca iki kez gelmesin.
+        for ((n, t) in l) ekle(ctx, Kayit(ms(t), if (n == 1) anahtar.hashCode() else kod(anahtar, n), "${gunSozu(n)} son gün: $baslik", tarihYaz(son), anahtar, son.toEpochDay()))
+        return true to "Hatırlatma kuruldu: ${gunler(l)}"
     }
 
-    /** Duruşma için bildirimin geleceği an; geçmişse null. */
-    fun durusmaAni(zaman: Long): String? =
-        an(Instant.ofEpochMilli(zaman).atZone(ZoneId.systemDefault()).toLocalDate())?.let { "${tarihKisa(it.toLocalDate())}, 09.00" }
+    /** Kayda bağlı hatırlatmaların geleceği günler; hiçbiri kurulamıyorsa null. */
+    fun gelecekler(gun: LocalDate, onceler: List<Int>): String? = hatirlatmaAnlari(gun, onceler, LocalDateTime.now()).takeIf { it.isNotEmpty() }?.let(::gunler)
+
+    /** Hatırlatılacak kayıt. @param soz bildirimde gün sözünden sonra gelen metin */
+    private class Olay(val anahtar: String, val gun: LocalDate, val onceler: List<Int>, val soz: String, val tarih: String)
 
     /**
-     * Duruşma hatırlatmalarını dosya kayıtlarıyla eşitler. Duruşma ya da dosya eklenince, silinince, kapatılınca
-     * ve yedek geri yüklenince çağrılır; böylece silinen duruşmanın bildirimi gelmez, geri yüklenenin eksik kalmaz.
+     * Hatırlatmaları dosya kayıtlarıyla eşitler. Duruşma, iş ya da dosya eklenince, değişince, silinince, kapatılınca
+     * ve yedek geri yüklenince çağrılır; böylece silinen kaydın bildirimi gelmez, geri yüklenenin eksik kalmaz.
      */
-    @Synchronized fun esitle(ctx: Context, durusmalar: List<Durusma>, dosyalar: List<Dosya>) {
+    @Synchronized fun esitle(ctx: Context, durusmalar: List<Durusma>, dosyalar: List<Dosya>, gorevler: List<Gorev> = emptyList()) {
         val gonderilen = gonderilenler(ctx)
         val acik = dosyalar.filter { !it.kapali }.associateBy { it.id }
-        val istenen = durusmalar.mapNotNull { u ->
+        val olaylar = durusmalar.mapNotNull { u ->
             val d = acik[u.dosyaId] ?: return@mapNotNull null
             val z = Instant.ofEpochMilli(u.zaman).atZone(ZoneId.systemDefault())
-            val gun = z.toLocalDate()
-            val anahtar = "$DURUSMA${u.id}"
-            if (isaret(anahtar, gun.toEpochDay()) in gonderilen) return@mapNotNull null
-            val t = an(gun) ?: return@mapNotNull null
-            val saat = String.format(Locale.ROOT, "%02d.%02d", z.hour, z.minute)
-            Kayit(ms(t), anahtar.hashCode(), "${gunSozu(gun, t.toLocalDate())} duruşma: ${d.muvekkil}", "${tarihYaz(gun)}, $saat", anahtar, gun.toEpochDay())
+            Olay("$DURUSMA${u.id}", z.toLocalDate(), onceOku(u.hatirlat), "duruşma: ${d.muvekkil}", "${tarihYaz(z.toLocalDate())}, ${saatYaz(z.toLocalTime())}")
+        } + gorevler.filter { !it.bitti && it.gun > 0 }.mapNotNull { g ->
+            val d = acik[g.dosyaId] ?: return@mapNotNull null
+            val gun = LocalDate.ofEpochDay(g.gun)
+            Olay("$GOREV${g.id}", gun, onceOku(g.hatirlat), "${if (g.sure) "son gün" else "yapılacak"}: ${g.baslik}$AD_AYRACI${d.muvekkil}", tarihYaz(gun))
         }
-        val (eski, diger) = oku(ctx).partition { it.durusma }
+        val simdi = LocalDateTime.now()
+        val istenen = olaylar.flatMap { o ->
+            val gun = o.gun.toEpochDay()
+            // İkinci karşılaştırma: sürüm 116 ve öncesi tek hatırlatmayı numarasız işaretliyordu.
+            val gosterildi = (o.onceler + 0).any { isaret(kod(o.anahtar, it).toString(), gun) in gonderilen } || isaret(o.anahtar, gun) in gonderilen
+            hatirlatmaAnlari(o.gun, o.onceler, simdi, gosterildi).filter { (n, _) -> isaret(kod(o.anahtar, n).toString(), gun) !in gonderilen }
+                .map { (n, t) -> Kayit(ms(t), kod(o.anahtar, n), "${gunSozu(n)} ${o.soz}", o.tarih, o.anahtar, gun) }
+        }
+        val (eski, diger) = oku(ctx).partition { it.kayittan }
         if (eski.toSet() == istenen.toSet()) return
         eski.filter { it !in istenen }.forEach { alarm(ctx).cancel(bekleyen(ctx, it)) }
         yaz(ctx, diger + istenen)
@@ -176,8 +191,9 @@ object Hatirlatma {
     }
 
     private fun isaret(anahtar: String, gun: Long) = "$anahtar@$gun"
+    private const val AD_AYRACI = " · "
 
-    // Gösterilen duruşma hatırlatması, uygulama yeniden açılınca ikinci kez kurulmasın.
+    // Gösterilen hatırlatma, uygulama yeniden açılınca ikinci kez kurulmasın.
     private fun gonderilenler(ctx: Context): Set<String> {
         val bugun = LocalDate.now().toEpochDay()
         return (pref(ctx).getStringSet("gonderilen", null) ?: emptySet()).filter { (it.substringAfterLast('@').toLongOrNull() ?: 0) >= bugun }.toSet()
@@ -192,10 +208,12 @@ object Hatirlatma {
             ctx, k.kod, Intent(ctx, MainActivity::class.java).putExtra(ANAHTAR, k.anahtar).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // Geç gösterilen hatırlatmada "Yarın" sözü yanlış kalmasın.
-        val tam = if (k.gun == LocalDate.now().toEpochDay()) k.metin.replaceFirst("Yarın ", "Bugün ") else k.metin
-        // Bildirim kilit ekranında da görünür: duruşmada müvekkil adı yerine genel söz yazılır.
-        val metin = if (k.durusma && adGizle(ctx)) tam.substringBefore(" duruşma: ") + " duruşmanız var" else tam
+        val kalan = k.gun - LocalDate.now().toEpochDay()
+        val tam = if (k.gun > 0 && kalan >= 0) sozuYenile(k.metin, kalan.toInt()) else k.metin
+        // Bildirim kilit ekranında da görünür: ayar açıkken müvekkil adı yazılmaz.
+        val metin = if (!adGizle(ctx)) tam else if (k.durusma) tam.substringBefore(" duruşma: ") + " duruşmanız var" else if (k.gorev) tam.substringBeforeLast(AD_AYRACI) else tam
+        // Aynı işin önceki hatırlatması ekranda duruyorsa kalkar, eski gün sayısı görünmesin.
+        if (k.kayittan) ONCE_SECENEK.forEach { (n, _) -> nm.cancel(kod(k.anahtar, n)) }
         val n = NotificationCompat.Builder(ctx, KANAL)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(metin)
@@ -203,7 +221,7 @@ object Hatirlatma {
             .setContentIntent(ac).setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH).build()
         try { nm.notify(k.kod, n) } catch (_: SecurityException) { return }
-        if (k.anahtar.startsWith(DURUSMA)) pref(ctx).edit().putStringSet("gonderilen", gonderilenler(ctx) + isaret(k.anahtar, k.gun)).apply()
+        if (k.kayittan) pref(ctx).edit().putStringSet("gonderilen", gonderilenler(ctx) + isaret(k.kod.toString(), k.gun)).apply()
         yaz(ctx, oku(ctx).filter { it.kod != k.kod })
     }
 

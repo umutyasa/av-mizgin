@@ -24,6 +24,8 @@ object Yedek {
     const val UZANTI = "avmyedek"
     private const val KAYITLAR = "kayitlar.json"
     private const val BELGE = "belge/"
+    /** Kayıt düzeni her değiştiğinde artar; eski uygulama yeni yedeği eksik okumak yerine güncelleme ister. */
+    private const val SURUM = 5
 
     // ---------- Kayıtları toplama ve metne çevirme ----------
 
@@ -34,24 +36,29 @@ object Yedek {
         val k = db.withTransaction {
             Kayitlar(
                 d.dosyaListe(), d.durusmaListe(), d.tahsilatListe(), d.masrafListe(), d.belgeListe(),
-                db.dao().kararListe(), d.notListe(), db.dao().favoriListe(), Hatirlatma.sureler(ctx), dilekceTaslaklari(d.taslakListe()), System.currentTimeMillis(),
+                db.dao().kararListe(), d.notListe(), db.dao().favoriListe(), Hatirlatma.sureler(ctx), dilekceTaslaklari(d.taslakListe()), System.currentTimeMillis(), d.gorevListe(),
             )
         }
         val no = k.dosya.mapTo(HashSet()) { it.id }
         return k.copy(
             durusma = k.durusma.filter { it.dosyaId in no }, tahsilat = k.tahsilat.filter { it.dosyaId in no },
-            masraf = k.masraf.filter { it.dosyaId in no }, belge = k.belge.filter { it.dosyaId in no },
+            masraf = k.masraf.filter { it.dosyaId in no }, belge = k.belge.filter { it.dosyaId in no }, gorev = k.gorev.filter { it.dosyaId in no },
         )
     }
 
     private fun <T> yazDizi(l: List<T>, f: JSONObject.(T) -> Unit) = JSONArray().also { a -> l.forEach { a.put(JSONObject().apply { f(it) }) } }
 
-    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", 4).put("zaman", k.zaman)
+    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", SURUM).put("zaman", k.zaman)
         .put("dosya", yazDizi(k.dosya) {
             put("id", it.id).put("kimlik", it.kimlik).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme)
                 .put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)
+                .put("telefon", it.telefon).put("eposta", it.eposta)
         })
-        .put("durusma", yazDizi(k.durusma) { put("id", it.id).put("kimlik", it.kimlik).put("dosyaId", it.dosyaId).put("zaman", it.zaman).put("aciklama", it.aciklama) })
+        .put("durusma", yazDizi(k.durusma) { put("id", it.id).put("kimlik", it.kimlik).put("dosyaId", it.dosyaId).put("zaman", it.zaman).put("aciklama", it.aciklama).put("hatirlat", it.hatirlat) })
+        .put("gorev", yazDizi(k.gorev) {
+            put("id", it.id).put("kimlik", it.kimlik).put("dosyaId", it.dosyaId).put("baslik", it.baslik).put("gun", it.gun).put("sure", it.sure)
+                .put("hatirlat", it.hatirlat).put("bitti", it.bitti).put("aciklama", it.aciklama).put("eklenme", it.eklenme)
+        })
         .put("tahsilat", yazDizi(k.tahsilat) { put("id", it.id).put("kimlik", it.kimlik).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama) })
         .put("masraf", yazDizi(k.masraf) { put("id", it.id).put("kimlik", it.kimlik).put("dosyaId", it.dosyaId).put("tutar", it.tutar).put("zaman", it.zaman).put("aciklama", it.aciklama) })
         .put("belge", yazDizi(k.belge) { put("id", it.id).put("kimlik", it.kimlik).put("dosyaId", it.dosyaId).put("ad", it.ad).put("dosyaAdi", it.dosyaAdi).put("zaman", it.zaman) })
@@ -64,21 +71,21 @@ object Yedek {
         .put("hatirlatma", yazDizi(k.hatirlatma) { put("ms", it.ms).put("kod", it.kod).put("metin", it.metin).put("tarih", it.tarih).put("anahtar", it.anahtar).put("gun", it.gun) })
         .put("taslak", yazDizi(k.taslak) { put("anahtar", it.anahtar).put("metin", it.metin).put("guncelleme", it.guncelleme) })
 
-    /** Sürüm 1, uygulamanın 51 ve öncesindeki parolasız yedeğidir; belge, karar, hatırlatma ve kimlik içermez. 2'de madde numaraları eskidir; 3'te ve öncesinde tutarlar liradır. */
+    /** Sürüm 1, uygulamanın 51 ve öncesindeki parolasız yedeğidir; belge, karar, hatırlatma ve kimlik içermez. 2'de madde numaraları eskidir; 3'te ve öncesinde tutarlar liradır; 4'te ve öncesinde iş, telefon ve hatırlatma günü yoktur. */
     fun coz(o: JSONObject): Kayitlar {
         fun <T> dizi(ad: String, f: JSONObject.() -> T): List<T> {
             val a = o.optJSONArray(ad) ?: return emptyList()
             return (0 until a.length()).map { a.getJSONObject(it).f() }
         }
         val surum = o.getInt("surum")
-        if (surum > 4) throw YedekDegil("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin")
+        if (surum > SURUM) throw YedekDegil("Bu yedek uygulamanın daha yeni bir sürümüyle alınmış. Önce uygulamayı güncelleyin")
         fun JSONObject.kurus(ad: String): Long = if (surum < 4) lirayiKurusa(getDouble(ad)) else getLong(ad)
         val k = Kayitlar(
             dosya = dizi("dosya") {
                 Dosya(getLong("id"), getString("muvekkil"), optString("karsiTaraf"), optString("mahkeme"), optString("esas"), optString("konu"),
-                    if (has("ucret")) kurus("ucret") else 0L, optBoolean("kapali"), optString("notlar"), optLong("eklenme"), optString("kimlik"))
+                    if (has("ucret")) kurus("ucret") else 0L, optBoolean("kapali"), optString("notlar"), optLong("eklenme"), optString("kimlik"), optString("telefon"), optString("eposta"))
             },
-            durusma = dizi("durusma") { Durusma(getLong("id"), getLong("dosyaId"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
+            durusma = dizi("durusma") { Durusma(getLong("id"), getLong("dosyaId"), getLong("zaman"), optString("aciklama"), optString("kimlik"), optString("hatirlat", "1")) },
             tahsilat = dizi("tahsilat") { Tahsilat(getLong("id"), getLong("dosyaId"), kurus("tutar"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
             masraf = dizi("masraf") { Masraf(getLong("id"), getLong("dosyaId"), kurus("tutar"), getLong("zaman"), optString("aciklama"), optString("kimlik")) },
             belge = dizi("belge") { Belge(getLong("id"), getLong("dosyaId"), getString("ad"), getString("dosyaAdi"), getLong("zaman"), getString("kimlik")) },
@@ -91,6 +98,10 @@ object Yedek {
             hatirlatma = dizi("hatirlatma") { Hatirlatma.Kayit(getLong("ms"), getInt("kod"), getString("metin"), optString("tarih"), optString("anahtar"), optLong("gun")) },
             taslak = dizi("taslak") { Taslak(getString("anahtar"), getString("metin"), optLong("guncelleme")) },
             zaman = o.optLong("zaman"),
+            gorev = dizi("gorev") {
+                Gorev(getLong("id"), getLong("dosyaId"), getString("baslik"), optLong("gun"), optBoolean("sure"), optString("hatirlat"), optBoolean("bitti"),
+                    optString("aciklama"), optLong("eklenme"), getString("kimlik"))
+            },
         )
         val n = if (surum < 3) k.yeniNumarayla() else k
         return if (surum == 1) n.eskiKimlikle() else n
@@ -227,6 +238,7 @@ object Yedek {
                 y.durusma.forEach { d.durusmaEkle(it.copy(id = 0, dosyaId = no.getValue(it.dosyaId))) }
                 y.tahsilat.forEach { d.tahsilatEkle(it.copy(id = 0, dosyaId = no.getValue(it.dosyaId))) }
                 y.masraf.forEach { d.masrafEkle(it.copy(id = 0, dosyaId = no.getValue(it.dosyaId))) }
+                y.gorev.forEach { d.gorevKaydet(it.copy(id = 0, dosyaId = no.getValue(it.dosyaId))) }
                 belge.forEach { d.belgeEkle(it.copy(id = 0, dosyaId = no.getValue(it.dosyaId))) }
                 y.karar.forEach { db.dao().kararKaydet(it) }
                 y.not.forEach { d.notKaydet(it) }

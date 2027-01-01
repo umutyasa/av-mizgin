@@ -60,6 +60,7 @@ class EkranTesti {
             dd.tahsilatlar().first().forEach { dd.tahsilatSil(it.id) }
             dd.masraflar().first().forEach { dd.masrafSil(it.id) }
             dd.belgeler().first().forEach { dd.belgeSil(it.id) }
+            dd.gorevListe().forEach { dd.gorevSil(it.id) }
             dd.notlar().first().forEach { dd.notSil(it.kod, it.no) }
         }
         r.runOnUiThread { vm = ViewModelProvider(r.activity)[VM::class.java] }
@@ -87,8 +88,10 @@ class EkranTesti {
         LocalDate.now().plusDays(gunSonra).atTime(saat, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private fun ornekDosya(): Long = runBlocking {
-        val id = dd.dosyaKaydet(Dosya(muvekkil = "Ayşe Yılmaz", karsiTaraf = "Örnek Ltd. Şti.", mahkeme = "Ankara 5. İcra Müdürlüğü", esas = "2026/1234", konu = "İşçilik alacağı", ucret = 4_500_050, notlar = "Islah için süre verildi"))
+        val id = dd.dosyaKaydet(Dosya(muvekkil = "Ayşe Yılmaz", karsiTaraf = "Örnek Ltd. Şti.", mahkeme = "Ankara 5. İcra Müdürlüğü", esas = "2026/1234", konu = "İşçilik alacağı", ucret = 4_500_050, notlar = "Islah için süre verildi", telefon = "0532 000 00 00", eposta = "ayse@ornek.com"))
         dd.durusmaEkle(Durusma(dosyaId = id, zaman = ms(12), aciklama = "Tanık dinleme"))
+        dd.gorevKaydet(Gorev(dosyaId = id, baslik = "İstinaf başvurusu", gun = LocalDate.now().plusDays(9).toEpochDay(), sure = true, hatirlat = "3,1", aciklama = "Başlangıç 4 Ocak 2027 · 2 hafta · HMK m.345"))
+        dd.gorevKaydet(Gorev(dosyaId = id, baslik = "Bilirkişi ücretini yatır"))
         dd.tahsilatEkle(Tahsilat(dosyaId = id, tutar = 1_250_075, zaman = ms(-20), aciklama = "1. taksit"))
         dd.masrafEkle(Masraf(dosyaId = id, tutar = 185_000, zaman = ms(-15), aciklama = "Harç"))
         val f = File(belgeKlasor(ctx), "ornek.txt").apply { writeText("örnek") }
@@ -163,7 +166,7 @@ class EkranTesti {
         ekran("12_faiz") { tikla("Faiz hesabı"); bekle("Basit faiz hesabı") }
         ekran("13_dosyalar") { ui { vm.sekme = 5 }; bekle("Dosyalarım") }
         ekran("14_dosya") { r.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Ayşe Yılmaz", substring = true)); tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE") }
-        ekran("15_dosya_alt") { r.onNodeWithText("📅 Duruşmalar").performScrollTo() }
+        ekran("15_dosya_alt") { r.onNodeWithText("🧾 Masraflar").performScrollTo() }
         ekran("16_dilekce_turu") { r.onNodeWithText("📄 Dilekçe hazırla").performScrollTo().performClick(); bekle("Dilekçe türü") }
         ekran("17_dilekce") { tikla("Ödeme emrine itiraz (icra)"); bekle("ANKARA 5. İCRA MÜDÜRLÜĞÜ'NE") }
         ekran("18_dosya_formu") { geri(); r.onNodeWithContentDescription("Düzenle").performScrollTo().performClick(); bekle("Dosyayı düzenle") }
@@ -377,7 +380,7 @@ class EkranTesti {
     @Test fun kuruslu_odeme_silme_onayi_ve_geri_alma() {
         val id = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Kuruş Testi", ucret = 500_000)) }
         ui { vm.sekme = 5 }; bekle("Kuruş Testi"); tikla("Kuruş Testi"); bekle("KALAN BAKİYE")
-        r.onAllNodesWithText("Ekle")[0].performScrollTo().performClick(); bekle("Ödeme ekle")
+        r.onAllNodesWithText("Ekle")[2].performScrollTo().performClick(); bekle("Ödeme ekle")
         r.onNodeWithText("Tutar (₺)").performTextInput("1500,50"); bekle("= 1.500,50 ₺"); cek("35_odeme")
         r.onAllNodesWithText("Ekle").onLast().performClick()
         r.waitUntil(5_000) { runBlocking { dd.tahsilatlar().first() }.singleOrNull()?.tutar == 150_050L }
@@ -499,13 +502,14 @@ class EkranTesti {
         assertEquals("${vm.bildirim}", VM.YedekAdim.YerSec, vm.yedek)
         f.writeBytes(ByteArray(300_000)) // var olan uzun dosyanın üzerine yazılınca sonu kalmamalı
         ui { vm.yedekKaydet(Uri.fromFile(f)) }; yedekBitsin()
-        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma, 1 dilekçe taslağı"))
+        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Yedek kaydedildi: 2 dosya, 1 duruşma, 2 iş, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma, 1 dilekçe taslağı"))
         return f
     }
     private fun onay(): Yedek.Acilan { yedekBitsin(); return (vm.yedek as? VM.YedekAdim.Onay)?.acilan ?: throw AssertionError("onay beklenirdi: ${vm.yedek} ${vm.bildirim}") }
     private fun kayitlariSil() = runBlocking {
         dd.dosyaListe().forEach { dd.dosyaSil(it.id) }; dd.durusmaListe().forEach { dd.durusmaSil(it.id) }
         dd.tahsilatListe().forEach { dd.tahsilatSil(it.id) }; dd.masrafListe().forEach { dd.masrafSil(it.id) }
+        dd.gorevListe().forEach { dd.gorevSil(it.id) }
         dd.belgeListe().forEach { dd.belgeSil(it.id); File(belgeKlasor(ctx), it.dosyaAdi).delete() }
         dd.notListe().forEach { dd.notSil(it.kod, it.no) }
         md.kararListe().forEach { md.kararSil(it.id) }; md.favoriListe().forEach { md.favoriSil(it.kod, it.no) }
@@ -519,6 +523,7 @@ class EkranTesti {
         val ad = k.dosya.associate { it.id to it.muvekkil }
         (k.dosya.map { it.copy(id = 0).toString() } + k.durusma.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
             k.tahsilat.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } + k.masraf.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
+            k.gorev.map { "${ad[it.dosyaId]} ${it.copy(id = 0, dosyaId = 0)}" } +
             k.belge.map { "${ad[it.dosyaId]} ${it.ad} ${it.kimlik} ${File(belgeKlasor(ctx), it.dosyaAdi).readText()}" } +
             k.karar.map { it.toString() } + k.not.map { it.toString() } + k.favori.map { it.toString() } + k.hatirlatma.map { it.toString() } + k.taslak.map { it.toString() }).sorted()
     }
@@ -554,7 +559,7 @@ class EkranTesti {
         assertEquals("sormadan ekledi", 0, runBlocking { dd.dosyaListe() }.size)
         ui { vm.ayarGoster = true }; bekle("Geri yüklensin mi?"); cek("52_geri_yukle_onay")
         tikla("Ekle"); yedekBitsin()
-        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Geri yüklendi: 2 dosya, 1 duruşma, 2 ödeme"))
+        assertTrue("${vm.bildirim}", vm.bildirim!!.startsWith("Geri yüklendi: 2 dosya, 1 duruşma, 2 iş, 2 ödeme"))
         assertEquals(once, gorunum())
         assertTrue("geçici belgeler silinmedi", a.belgeler.values.none { it.exists() })
         ui { vm.ayarGoster = false }
@@ -639,7 +644,7 @@ class EkranTesti {
         // Aynı telefonda ikinci kez içeri alınmaz: silinen kayıt geri dönmemeli.
         assertEquals(null, runBlocking { Yedek.otoIceriAl(ctx) })
         p.edit().remove("otoBakildi").commit()
-        assertTrue(runBlocking { Yedek.otoIceriAl(ctx) }!!.startsWith("2 dosya, 1 duruşma, 2 ödeme, 1 masraf, 1 karar, 1 not, 1 favori"))
+        assertTrue(runBlocking { Yedek.otoIceriAl(ctx) }!!.startsWith("2 dosya, 1 duruşma, 2 iş, 2 ödeme, 1 masraf, 1 karar, 1 not, 1 favori"))
         assertEquals(2, runBlocking { dd.dosyaListe() }.size)
         ui { vm.otoGelen = "2 dosya"; vm.sekme = 0 }; bekle("Kayıtlarınız geri geldi"); cek("53_google_geri_geldi")
         tikla("Tamam"); r.waitUntil(5_000) { !gorunur("Kayıtlarınız geri geldi") }
@@ -817,10 +822,67 @@ class EkranTesti {
         r.onNodeWithText("Mehmet Demir").performScrollTo().performClick(); bekle("FAZLA ÖDEME"); cek("65_fazla_odeme_detay")
     }
 
+    /** Süre ekranından dosyaya: kayıt, hatırlatmalar, düzeltme, bitirme. */
+    @Test fun sure_dosyaya_kaydedilir_duzeltilir_ve_biter() {
+        val id = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Süre Testi", mahkeme = "Ankara 3. Aile")) }
+        fun isler() = Hatirlatma.liste(ctx).filter { it.gorev }
+        ui { vm.sekme = 5 }; bekle("Süre Testi"); tikla("Süre Testi"); bekle("Süre ya da iş eklenmedi"); cek("80_bos_dosya")
+        r.onNodeWithText("Bu dosya için süre hesapla").performScrollTo().performClick(); bekle("Süre Testi dosyası için"); cek("81_sure_dosya")
+        r.onNodeWithText("Kaydet ve hatırlat").performScrollTo().performClick(); bekle("Dosya: Süre Testi"); cek("82_sure_kaydet")
+        tikla("Kaydet")
+        r.waitUntil(10_000) { runBlocking { dd.gorevListe() }.isNotEmpty() }
+        val g = runBlocking { dd.gorevListe() }.single()
+        assertTrue("$g", g.dosyaId == id && g.sure && g.hatirlat == "3,1" && g.aciklama.startsWith("Başlangıç ") && g.aciklama.endsWith("HMK m.345"))
+        r.waitUntil(10_000) { isler().size == 2 }
+        assertTrue(isler()[0].metin, isler()[0].metin == "3 gün sonra son gün: ${g.baslik} · Süre Testi" && isler()[1].metin.startsWith("Yarın son gün: "))
+        bekle("Süre Süre Testi dosyasına kaydedildi"); tikla("Dosyayı aç"); bekle("gün kaldı"); cek("83_dosyada_sure")
+        // Düzeltme: gün öncesi seçimi değişince hatırlatmalar da değişir
+        r.onNodeWithText("⏳ ${g.baslik}", substring = true).performScrollTo().performClick(); bekle("Süreyi düzenle"); cek("84_sure_duzenle")
+        tikla("3 gün önce"); tikla("1 hafta önce"); r.onAllNodesWithText("Kaydet").onLast().performClick()
+        r.waitUntil(10_000) { runBlocking { dd.gorevListe() }.single().hatirlat == "7,1" }
+        r.waitUntil(10_000) { isler().map { it.metin.substringBefore(" son gün") } == listOf("7 gün sonra", "Yarın") }
+        // Bitince hatırlatma kalkar, kayıt durur
+        r.onNodeWithContentDescription("Bitti olarak işaretle", substring = true).performScrollTo().performClick()
+        r.waitUntil(10_000) { runBlocking { dd.gorevListe() }.single().bitti && isler().isEmpty() }
+        cek("85_sure_bitti")
+        // Bildirimden dosyaya
+        ui { vm.sekmeSec(Sekme.KANUNLAR); vm.bildirimdenAc("${Hatirlatma.GOREV}${g.id}") }; bekle("Süreler ve işler")
+        assertEquals(id, vm.dosyaId)
+    }
+
+    @Test fun is_eklenir_odeme_tarihi_ve_durusma_duzeltilir() {
+        runBlocking { val x = dd.dosyaKaydet(Dosya(muvekkil = "Düzeltme Testi", ucret = 1_000_000)); dd.durusmaEkle(Durusma(dosyaId = x, zaman = ms(5), aciklama = "İlk")); dd.tahsilatEkle(Tahsilat(dosyaId = x, tutar = 100_000, zaman = ms(-4), aciklama = "Peşin")) }
+        ui { vm.sekme = 5 }; bekle("Düzeltme Testi"); r.onAllNodesWithText("Düzeltme Testi").onFirst().performScrollTo().performClick(); bekle("KALAN BAKİYE")
+        r.onAllNodesWithText("Ekle")[1].performScrollTo().performClick(); bekle("İş ekle")
+        r.onNodeWithText("Yapılacak iş", substring = true).performTextInput("Harcı yatır"); tikla("Günsüz"); cek("86_is_ekle")
+        r.onAllNodesWithText("Ekle").onLast().performClick()
+        r.waitUntil(10_000) { runBlocking { dd.gorevListe() }.singleOrNull()?.let { it.baslik == "Harcı yatır" && it.gun == 0L && it.hatirlat == "" } == true }
+        r.onNodeWithText("Peşin", substring = true).performScrollTo().performClick(); bekle("Ödemeyi düzenle")
+        r.onNodeWithText("Tutar (₺)").performTextReplacement("2500,50"); cek("87_odeme_duzenle"); tikla("Kaydet")
+        r.waitUntil(10_000) { runBlocking { dd.tahsilatListe() }.single().let { it.tutar == 250_050L && it.zaman == ms(-4) && it.aciklama == "Peşin" } }
+        bekle("7.499,50 ₺")
+        r.onNodeWithText("İlk", substring = true).performScrollTo().performClick(); bekle("Duruşmayı düzenle"); cek("88_durusma_duzenle")
+        r.onNodeWithText("Açıklama", substring = true).performTextReplacement("Keşif"); tikla("Kaydet")
+        r.waitUntil(10_000) { runBlocking { dd.durusmaListe() }.single().let { it.aciklama == "Keşif" && it.zaman == ms(5) } }
+        bekle("Keşif")
+    }
+
+    @Test fun dosya_listesi_aranir_suzulur_siralanir() {
+        ornekDosya(); runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Çiğdem Ak", kapali = true)) }
+        ui { vm.sekme = 5 }; bekle("Yaklaşanlar"); cek("89_dosya_listesi")
+        fun liste(ad: String) = r.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(ad, substring = true))
+        liste("Sıra: "); r.onNodeWithText("Müvekkil, esas no", substring = true).performTextInput("aile"); r.waitUntil(5_000) { !gorunur("Çiğdem Ak") }
+        liste("Mehmet Demir"); cek("90_dosya_arama")
+        r.onNodeWithContentDescription("Temizle").performClick(); r.onNode(hasText("Kapalı") and hasClickAction()).performScrollTo().performClick(); liste("Çiğdem Ak"); r.waitUntil(5_000) { !gorunur("Mehmet Demir") }
+        r.onNode(hasText("Hepsi") and hasClickAction()).performScrollTo().performClick(); r.onNodeWithText("Sıra: ", substring = true).performScrollTo().performClick(); tikla("Müvekkil adı")
+        r.waitUntil(5_000) { vm.dosyaSira == DosyaSira.AD }; cek("91_dosya_sirali")
+        ui { vm.dosyaSirala(DosyaSira.YENI) }
+    }
+
     @Test fun durusma_saati_kadrandan_secilir() {
         runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Saat Testi")) }
         ui { vm.sekme = 5 }; bekle("Saat Testi"); tikla("Saat Testi")
-        r.onAllNodesWithText("Ekle")[2].performScrollTo().performClick(); bekle("Duruşma ekle"); cek("66_durusma_ekle")
+        r.onAllNodesWithText("Ekle")[0].performScrollTo().performClick(); bekle("Duruşma ekle"); cek("66_durusma_ekle")
         r.onNodeWithText("Saat: 10.00").performClick(); r.waitForIdle(); cek("67_saat")
         r.onNodeWithContentDescription("14 ", substring = true).performClick(); r.waitForIdle()
         tikla("Tamam"); bekle("Saat: 14.00")
@@ -911,12 +973,12 @@ class EkranTesti {
         if (Build.VERSION.SDK_INT >= 33) cek("37_bildirim_sor")
         ui { vm.ayarGoster = true }; bekle("Telefonda bu uygulamanın bildirimleri kapalı"); r.onNodeWithText("Bildirimleri aç").performScrollTo(); cek("37_ayar_bildirim"); ui { vm.ayarGoster = false }
         ui { vm.sekme = 4 }; bekle("Süre Hesaplama")
-        r.onNodeWithText("Hatırlat").performScrollTo().performClick()
+        r.onNodeWithText("Kaydet ve hatırlat").performScrollTo().performClick(); bekle("Süreyi kaydet"); tikla("Kaydet")
         if (Build.VERSION.SDK_INT >= 33) izinPenceresi("permission_deny_button")
         bekle("Bildirimler kapalı"); cek("38_bildirim_kapali")
         if (Build.VERSION.SDK_INT < 33) return
         tikla("Sonra")
-        r.onNodeWithText("Hatırlat").performScrollTo().performClick()
+        r.onNodeWithText("Kaydet ve hatırlat").performScrollTo().performClick(); bekle("Süreyi kaydet"); tikla("Kaydet")
         izinPenceresi("permission_allow_button")
         r.waitUntil(10_000) { Hatirlatma.izinVar(ctx) }
         r.waitForIdle()

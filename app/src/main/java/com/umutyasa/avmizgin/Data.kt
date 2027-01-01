@@ -53,12 +53,28 @@ data class Dosya(
     val mahkeme: String = "", val esas: String = "", val konu: String = "", val ucret: Long = 0,
     val kapali: Boolean = false, val notlar: String = "", val eklenme: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
+    @ColumnInfo(defaultValue = "") val telefon: String = "", @ColumnInfo(defaultValue = "") val eposta: String = "",
 )
 
+/** @param hatirlat kaç gün önce haber verileceği, [onceOku] okur */
 @Entity(tableName = "durusma")
 data class Durusma(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val zaman: Long, val aciklama: String = "",
     @ColumnInfo(defaultValue = "") val kimlik: String = yeniKimlik(),
+    @ColumnInfo(defaultValue = "1") val hatirlat: String = "1",
+)
+
+/**
+ * Dosyanın yapılacak işi.
+ * @param gun son gün (epoch gün); 0 ise tarihsiz
+ * @param sure Süre ekranında hesaplanıp dosyaya kaydedilmiş süre; değilse kullanıcının yazdığı iş
+ * @param aciklama sürede hesabın dayanağı: başlangıç günü, süre, madde
+ */
+@Entity(tableName = "gorev")
+data class Gorev(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val dosyaId: Long, val baslik: String, val gun: Long = 0, val sure: Boolean = false,
+    val hatirlat: String = "1", val bitti: Boolean = false, val aciklama: String = "", val eklenme: Long = System.currentTimeMillis(),
+    val kimlik: String = yeniKimlik(),
 )
 
 @Entity(tableName = "tahsilat")
@@ -114,6 +130,11 @@ interface DosyaDao {
     @Query("DELETE FROM durusma WHERE id = :id") suspend fun durusmaSil(id: Long)
     @Query("DELETE FROM tahsilat WHERE id = :id") suspend fun tahsilatSil(id: Long)
     @Query("DELETE FROM dosya WHERE id = :id") suspend fun dosyaSil(id: Long)
+    @Query("SELECT * FROM gorev ORDER BY bitti, gun = 0, gun, eklenme") fun gorevler(): Flow<List<Gorev>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun gorevKaydet(g: Gorev): Long
+    @Query("DELETE FROM gorev WHERE id = :id") suspend fun gorevSil(id: Long)
+    @Query("DELETE FROM gorev WHERE dosyaId = :id") suspend fun dosyaGorevSil(id: Long)
+    @Query("SELECT * FROM gorev") suspend fun gorevListe(): List<Gorev>
     @Query("DELETE FROM durusma WHERE dosyaId = :id") suspend fun dosyaDurusmaSil(id: Long)
     @Query("DELETE FROM tahsilat WHERE dosyaId = :id") suspend fun dosyaTahsilatSil(id: Long)
     // Yedek için: akış değil, o anki liste.
@@ -246,10 +267,20 @@ val M8_9 = object : Migration(8, 9) {
     }
 }
 
-private const val DB_ADI = "mevzuat2.db"
-private const val DB_SURUM = 9
+/** Müvekkilin telefonu ve e-postası, duruşmanın hatırlatma günleri ve dosyanın yapılacak işleri. */
+val M9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `dosya` ADD COLUMN `telefon` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `dosya` ADD COLUMN `eposta` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `durusma` ADD COLUMN `hatirlat` TEXT NOT NULL DEFAULT '1'")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `gorev` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dosyaId` INTEGER NOT NULL, `baslik` TEXT NOT NULL, `gun` INTEGER NOT NULL, `sure` INTEGER NOT NULL, `hatirlat` TEXT NOT NULL, `bitti` INTEGER NOT NULL, `aciklama` TEXT NOT NULL, `eklenme` INTEGER NOT NULL, `kimlik` TEXT NOT NULL)")
+    }
+}
 
-@Database(entities = [Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class, Taslak::class], version = DB_SURUM, exportSchema = false)
+private const val DB_ADI = "mevzuat2.db"
+private const val DB_SURUM = 10
+
+@Database(entities = [Favori::class, KararKayit::class, Dosya::class, Durusma::class, Tahsilat::class, MaddeNot::class, Masraf::class, Belge::class, Taslak::class, Gorev::class], version = DB_SURUM, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): MaddeDao
     abstract fun dosyaDao(): DosyaDao
@@ -261,7 +292,7 @@ abstract class AppDb : RoomDatabase() {
                 degisimdenOnceKopyala(c.applicationContext)
                 // Geçiş adımı eksikse kayıtları silme, hata ver: sürüm artırılınca yeni Migration mutlaka eklenmeli.
                 Room.databaseBuilder(c.applicationContext, AppDb::class.java, DB_ADI)
-                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9).build().also { inst = it }
+                    .addMigrations(M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9, M9_10).build().also { inst = it }
             }
         }
     }

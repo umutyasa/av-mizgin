@@ -47,6 +47,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     val dosyalar = ddao.dosyalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val durusmalar = ddao.durusmalar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val tahsilatlar = ddao.tahsilatlar().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val gorevler = ddao.gorevler().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** Kanunlardaki madde numaraları; bağlantılar ve "maddeye git" bununla çalışır. */
     var dizin by mutableStateOf<Map<String, MaddeDizini>>(emptyMap())
     var hazir by mutableStateOf(false)
@@ -228,7 +229,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         taslaklar?.keys?.filter { it == "dosya|${d.kimlik}" || it.startsWith("dilekce|${d.kimlik}|") }?.forEach { taslakYaz(it, null) }
         val belge = ddao.dosyaBelgeleri(id)
         db.withTransaction {
-            ddao.dosyaBelgeSil(id); ddao.dosyaMasrafSil(id); ddao.dosyaDurusmaSil(id); ddao.dosyaTahsilatSil(id); ddao.dosyaSil(id)
+            ddao.dosyaBelgeSil(id); ddao.dosyaMasrafSil(id); ddao.dosyaDurusmaSil(id); ddao.dosyaTahsilatSil(id); ddao.dosyaGorevSil(id); ddao.dosyaSil(id)
         }
         withContext(Dispatchers.IO) { belge.forEach { java.io.File(belgeKlasor(getApplication()), it.dosyaAdi).delete() } }
     }
@@ -243,6 +244,9 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     }
 
     var sekme by mutableIntStateOf(eskiYer.sekme)
+    var dosyaSira by mutableStateOf(DosyaSira.entries.getOrElse(prefs.getInt("dosyaSira", 0)) { DosyaSira.YENI })
+        private set
+    fun dosyaSirala(s: DosyaSira) { dosyaSira = s; prefs.edit().putInt("dosyaSira", s.ordinal).apply() }
     /** Dosyalar sekmesinde açık dosya. */
     var dosyaId by mutableStateOf(eskiYer.dosya)
     var web by mutableStateOf<Pair<String, String>?>(null)
@@ -499,6 +503,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         if (acikGoster) kararKapat()
         if (i == sekme && i == Sekme.KANUNLAR) kanunKod = null
         if (i == Sekme.DOSYALAR) dosyaId = null
+        sureDosya = null
         sekme = i
     }
 
@@ -507,20 +512,31 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
 
     fun dosyaAc(id: Long) = gec(degistir = true) { { dosyaId = id } }
 
-    /** Bildirime dokunuldu: duruşma hatırlatması dosyasını, süre hatırlatması hesap ekranını, yeni sürüm ana ekrandaki kartı açar. */
+    /** Bildirime dokunuldu: dosyadaki kaydın hatırlatması dosyasını, süre hatırlatması hesap ekranını, yeni sürüm ana ekrandaki kartı açar. */
     fun bildirimdenAc(anahtar: String) {
         if (anahtar == Ozel.ANAHTAR) { ayarGoster = false; Ozel.ac(getApplication()) }
         else if (anahtar == GuncelBildirim.ANAHTAR) { ayarGoster = false; yereGit(Yer()); guncelBak(basaDon = true) }
         else if (anahtar.startsWith(Hatirlatma.SURE)) yereGit(Yer(Sekme.HESAP))
-        else if (anahtar.startsWith(Hatirlatma.DURUSMA)) viewModelScope.launch {
-            val id = anahtar.removePrefix(Hatirlatma.DURUSMA).toLongOrNull()
-            yereGit(Yer(Sekme.DOSYALAR, dosya = ddao.durusmalar().first().firstOrNull { it.id == id }?.dosyaId))
+        else if (anahtar.startsWith(Hatirlatma.DURUSMA) || anahtar.startsWith(Hatirlatma.GOREV)) viewModelScope.launch {
+            val id = anahtar.substringAfter(':').toLongOrNull()
+            val dosya = if (anahtar.startsWith(Hatirlatma.GOREV)) ddao.gorevListe().firstOrNull { it.id == id }?.dosyaId else ddao.durusmaListe().firstOrNull { it.id == id }?.dosyaId
+            yereGit(Yer(Sekme.DOSYALAR, dosya = dosya))
         }
     }
 
     /** Ana ekrandaki kısayol: Dosyalar açılınca şablon listesi de açılır. */
     var sablonIstendi by mutableStateOf(false)
     fun dilekceYaz() { sekmeSec(Sekme.DOSYALAR); sablonIstendi = true }
+
+    /** Süre ekranı bu dosya için açıldı: hesaplanan süre ona kaydedilir. Menüden açılınca boştur. */
+    var sureDosya by mutableStateOf<Long?>(null)
+    fun sureHesapla(dosya: Long) { sekmeSec(Sekme.HESAP); sureDosya = dosya }
+
+    /** Hesaplanan süreyi dosyanın işlerine ekler; "Dosyayı aç" ile dosyaya gidilir. */
+    fun sureKaydet(g: Gorev, mesaj: String) = viewModelScope.launch {
+        ddao.gorevKaydet(g)
+        if (snack.showSnackbar(mesaj, "Dosyayı aç", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nottanCik { gec { { sekme = Sekme.DOSYALAR; dosyaId = g.dosyaId } } }
+    }
 
     fun kanunAc(kod: String) = nottanGec { val l = maddeleri(kod); { kanunMaddeleri = l; kanunKod = kod; aktif = -1; sekme = Sekme.KANUNLAR } }
 
@@ -546,9 +562,9 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     init {
         durumu.setSavedStateProvider("konum") { konum() }
         Hatirlatma.yenidenKur(app)
-        // Duruşma ya da dosya her değiştiğinde hatırlatmalar kayıtlarla eşitlenir.
+        // Duruşma, iş ya da dosya her değiştiğinde hatırlatmalar kayıtlarla eşitlenir.
         viewModelScope.launch {
-            combine(ddao.durusmalar(), ddao.dosyalar()) { u, d -> u to d }.collect { (u, d) -> Hatirlatma.esitle(app, u, d) }
+            combine(ddao.durusmalar(), ddao.dosyalar(), ddao.gorevler()) { u, d, g -> Triple(u, d, g) }.collect { (u, d, g) -> Hatirlatma.esitle(app, u, d, g) }
         }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Yedek.geciciSil(app) } // yarım kalmış geri yüklemenin açılmış belgeleri
@@ -557,7 +573,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
             launch { runCatching { artikSil(app, ddao) } }
             // Google yedeğine giren kopya, kayıtlar değiştikçe yenilenir. Dilekçe yazılırken her harfte değil, ara verilince.
             merge(
-                dosyalar, durusmalar, tahsilatlar, masraflar, notlar, favoriler, kayitlar, Hatirlatma.degisim,
+                dosyalar, durusmalar, gorevler, tahsilatlar, masraflar, notlar, favoriler, kayitlar, Hatirlatma.degisim,
                 snapshotFlow { taslaklar }.filterNotNull().drop(1).debounce(5_000),
             ).collectLatest {
                 delay(500)

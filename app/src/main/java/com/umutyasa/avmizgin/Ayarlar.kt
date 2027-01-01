@@ -231,7 +231,7 @@ private fun ColumnScope.Gizlilik(vm: VM) {
         if (ekranKilidi) "Uygulama telefonunuzun parmak izi ya da ekran kilidiyle açılır." else "Önce telefonunuza ekran kilidi koyun.",
         vm.kilitAcik, ekranKilidi || vm.kilitAcik, vm::kilitAyarla,
     )
-    Anahtar("Bildirimde müvekkil adını gizle", "Duruşma hatırlatmasında ad yerine “Yarın duruşmanız var” yazar.", vm.adGizle, true, vm::adGizleAyarla)
+    Anahtar("Bildirimde müvekkil adını gizle", "Duruşmada “Yarın duruşmanız var” yazar; süre ve işte yalnız işin adı görünür.", vm.adGizle, true, vm::adGizleAyarla)
     Anahtar(
         "Google yedeği",
         when {

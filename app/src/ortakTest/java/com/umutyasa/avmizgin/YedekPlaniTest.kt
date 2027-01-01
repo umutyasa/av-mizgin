@@ -21,13 +21,13 @@ class YedekPlaniTest {
         favori = listOf(Favori("TCK", "81", "", 1)),
         hatirlatma = listOf(hatirlatma(7, simdi + 1000), hatirlatma(8, simdi - 1000)),
         taslak = listOf(Taslak("dilekce|ayse|Cevap dilekçesi|1", "yedekteki", 5)),
-        zaman = 400,
+        zaman = 400, gorev = listOf(Gorev(1, 1, "İstinaf", 20_600, sure = true, kimlik = "g1"), Gorev(2, 2, "Harç", kimlik = "g2")),
     )
     private fun planla(telefon: Kayitlar, y: Kayitlar = yedek) = yedekPlanla(y, telefon, simdi) { it.dosyaAdi != "yok.pdf" }
 
     @Test fun bos_telefona_hepsi_eklenir() {
         val p = planla(Kayitlar())
-        assertEquals("2 dosya, 2 duruşma, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma, 1 dilekçe taslağı", p.yeni.ozet())
+        assertEquals("2 dosya, 2 duruşma, 2 iş, 2 ödeme, 1 masraf, 1 belge, 1 karar, 1 not, 1 favori, 1 hatırlatma, 1 dilekçe taslağı", p.yeni.ozet())
         assertEquals(0, p.varOlan)
         assertEquals(1, p.eksikBelge)
         assertTrue(p.dosyaNo.isEmpty())
@@ -51,6 +51,7 @@ class YedekPlaniTest {
         assertEquals(mapOf(1L to 5L), p.dosyaNo)
         assertEquals(listOf("t2"), p.yeni.tahsilat.map { it.kimlik })
         assertEquals(listOf("u1", "u2"), p.yeni.durusma.map { it.kimlik })
+        assertEquals(listOf("g1", "g2"), p.yeni.gorev.map { it.kimlik })
     }
 
     @Test fun telefondaki_not_ezilmez() {
