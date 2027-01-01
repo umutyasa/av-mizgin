@@ -1,5 +1,5 @@
 {
- "surum": 20270101,
+ "surum": 20270102,
  "faiz": [
   {
    "ad": "Yasal faiz",
@@ -85,8 +85,8 @@
   },
   {
    "ad": "Geç ödeme (TTK 1530)",
-   "aciklama": "Yalnız mal ve hizmet tedarikinde geç ödeme için (TTK m.1530): 2024 %48, 2025 %53,25, 2026 %43. Diğer ticari alacaklarda avans faizi kullanılır.",
-   "son": "2026-12-31",
+   "aciklama": "Yalnız mal ve hizmet tedarikinde geç ödeme için (TTK m.1530): 2024 %48, 2025 %53,25, 2026 %43, 2027 %41. 2027'de tahsil masrafları için ayrıca en az 2.190 ₺ istenebilir. Diğer ticari alacaklarda avans faizi kullanılır.",
+   "son": "2027-12-31",
    "donem": [
     [
      "2024-01-01",
@@ -99,6 +99,10 @@
     [
      "2026-01-01",
      43.0
+    ],
+    [
+     "2027-01-01",
+     41.0
     ]
    ]
   }

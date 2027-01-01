@@ -76,6 +76,9 @@ class EkranTesti {
     private fun bekle(metin: String) = r.waitUntil(15_000) { gorunur(metin) }
     private fun tikla(metin: String) = r.onAllNodesWithText(metin).onFirst().performClick()
 
+    /** Açılan klavye ekranı kaydırırken basılan düğme yerinden kayabilir; kaymanın bitmesini bekler. */
+    private fun klavyeOtursun() { r.waitForIdle(); SystemClock.sleep(1_000); r.waitForIdle() }
+
     private fun cek(ad: String) {
         r.waitForIdle()
         SystemClock.sleep(500)
@@ -302,10 +305,12 @@ class EkranTesti {
     }
 
     @Test fun faiz_yeni_yilda_uyarir() {
-        ui { r.activity.setContent { AvTema(1) { Surface { FaizEkrani(vm, LocalDate.of(2026, 12, 1), LocalDate.of(2027, 2, 1)) } } } }
+        ui { r.activity.setContent { AvTema(1) { Surface { FaizEkrani(vm, LocalDate.of(2027, 6, 1), LocalDate.of(2027, 8, 1)) } } } }
         r.onNodeWithText("Anapara (₺)").performTextInput("100000,50")
-        bekle("= 100.000,50 ₺"); bekle("İŞLEMİŞ FAİZ"); assertFalse(gorunur("(EKSİK)"))
-        r.onNodeWithText("Geç ödeme (TTK 1530)").performScrollTo().performClick(); bekle("sonrasının oranı uygulamada yok"); bekle("İŞLEMİŞ FAİZ (EKSİK)")
+        bekle("= 100.000,50 ₺"); bekle("İŞLEMİŞ FAİZ (EKSİK)")
+        // Geç ödeme oranı yıllıktır, temmuzda da bellidir
+        r.onNodeWithText("Geç ödeme (TTK 1530)").performScrollTo().performClick(); r.waitUntil(5_000) { !gorunur("(EKSİK)") }
+        r.onNodeWithText("Yasal faiz").performScrollTo().performClick(); bekle("sonrasının oranı uygulamada yok"); bekle("İŞLEMİŞ FAİZ (EKSİK)")
         cek("33_faiz_uyari")
         r.onNodeWithText("Yeni yıllık oran (%)").performScrollTo().performTextInput("41")
         r.waitUntil(5_000) { !gorunur("(EKSİK)") }
@@ -396,6 +401,21 @@ class EkranTesti {
             Oranlar.paketeDon(); File(ctx.noBackupFilesDir, "oranlar.json").delete(); kanunYeri.delete(); File(ctx.cacheDir, "deneme-kanun.db").delete()
             pref.edit().putInt("kanunSurum", kullanilan).commit()
         }
+    }
+
+    /** Yayındaki kanun dosyasını gerçekten indirir ve kullanır. Sunucuya ulaşılamazsa atlanır. */
+    @Test fun canli_veri_indirilir() {
+        val pref = ctx.getSharedPreferences("veri", Context.MODE_PRIVATE)
+        val kullanilan = pref.getInt("kanunSurum", 0)
+        try {
+            Veri.kanunDosya(ctx).delete(); pref.edit().putInt("kanunSurum", 0).commit()
+            val s = try { runBlocking { Veri.bak(ctx, zorla = true) } } catch (e: java.io.IOException) { println("CANLI VERİ ATLANDI: $e"); assumeNoException(e); return }
+            println("CANLI VERİ: $s, kanun ${Veri.surumu(Veri.kanunDosya(ctx))}")
+            assertTrue(s.kanun && Veri.surumu(Veri.kanunDosya(ctx)) >= 20261124)
+            assertTrue(runBlocking { KanunDb.ac(ctx).kanun("TCK") }.first { it.maddeNo == "81" }.metin.contains("müebbet"))
+            // Aynı veri ikinci kez inmez
+            runBlocking { KanunDb.ac(ctx); assertFalse(Veri.bak(ctx, zorla = true).kanun) }
+        } finally { Veri.kanunDosya(ctx).delete(); pref.edit().putInt("kanunSurum", kullanilan).remove("veriBakis").commit() }
     }
 
     /** İlk yedek hemen yazılır, parolayla açılır; dosyaya ulaşılamayınca neden söylenir, ayar kapanınca iz kalmaz. */
@@ -934,7 +954,7 @@ class EkranTesti {
         r.waitUntil(5_000) { runBlocking { dd.notListe() }.singleOrNull()?.metin == "Kalıcı not" && vm.taslaklar!!.isEmpty() }
         ui { vm.maddeSec(vm.aktif - 1) }; bekle("Kalıcı not")
         // Kaydet düğmesi de notu yazar, taslak bırakmaz.
-        alan("Kalıcı not").performTextReplacement("Düzeltilmiş not"); tikla("Kaydet")
+        alan("Kalıcı not").performTextReplacement("Düzeltilmiş not"); klavyeOtursun(); r.onAllNodesWithText("Kaydet").onFirst().performScrollTo().performClick()
         r.waitUntil(5_000) { runBlocking { dd.notListe() }.single().metin == "Düzeltilmiş not" && vm.taslaklar!!.isEmpty() }
         ui { vm.maddeSec(vm.aktif + 1) }; bekle("TCK · Madde 82")
     }
@@ -1002,7 +1022,7 @@ class EkranTesti {
         fun liste(ad: String) = r.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(ad, substring = true))
         liste("Sıra: "); r.onNodeWithText("Müvekkil, esas no", substring = true).performTextInput("aile"); r.waitUntil(5_000) { !gorunur("Çiğdem Ak") }
         liste("Mehmet Demir"); cek("90_dosya_arama")
-        r.onNodeWithContentDescription("Temizle").performClick(); r.onNode(hasText("Kapalı") and hasClickAction()).performScrollTo().performClick(); liste("Çiğdem Ak"); r.waitUntil(5_000) { !gorunur("Mehmet Demir") }
+        r.onNodeWithContentDescription("Temizle").performClick(); klavyeOtursun(); r.onNode(hasText("Kapalı") and hasClickAction()).performScrollTo().performClick(); liste("Çiğdem Ak"); r.waitUntil(5_000) { !gorunur("Mehmet Demir") }
         r.onNode(hasText("Hepsi") and hasClickAction()).performScrollTo().performClick(); r.onNodeWithText("Sıra: ", substring = true).performScrollTo().performClick(); tikla("Müvekkil adı")
         r.waitUntil(5_000) { vm.dosyaSira == DosyaSira.AD }; cek("91_dosya_sirali")
         ui { vm.dosyaSirala(DosyaSira.YENI) }

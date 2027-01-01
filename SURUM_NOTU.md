@@ -2,7 +2,7 @@
 - Müvekkili dosyadan arayın, WhatsApp veya e-posta gönderin.
 - Dilekçe: avukat bilgileriniz kendiliğinden dolar, Word olarak paylaşılır, kanun maddesi ve karar tek dokunuşla eklenir.
 - Yeni hesaplar: yargı harcı ve vekâlet ücreti. Faizde ara ödemeler düşülür, sonuç dosyaya kaydedilir.
-- 2027 faiz oranları ve harçları işlendi. Önemli tutar ve süreleri yine ayrıca doğrulayın.
+- 2027 faiz oranları (geç ödeme %41 dahil) ve harçları işlendi. Önemli tutar ve süreleri yine ayrıca doğrulayın.
 - Haftalık otomatik şifreli yedek (Ayarlar > Yedekleme).
 - Açtığınız kararlar internetsiz de okunur. Site ekranında belge indirilir, adres görünür.
 - Kanun metinleri ve oranlar bundan sonra yeni sürüm beklemeden yenilenir.

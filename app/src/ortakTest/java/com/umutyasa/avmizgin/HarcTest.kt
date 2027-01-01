@@ -56,7 +56,7 @@ class HarcTest {
         val v = Oranlar.paketteki
         assertEquals(listOf("Yasal faiz", "Avans faizi", "Geç ödeme (TTK 1530)"), v.faizler.map { it.ad })
         for (f in v.faizler) { assertEquals(f.donemler.sortedBy { it.first }, f.donemler); assertTrue(f.gecerlilikSonu!! > f.donemler.last().first) }
-        assertTrue(v.harc.yil >= 2027 && v.surum >= 20270101)
+        assertTrue(v.harc.yil >= 2027 && v.surum >= 20270102)
         // Eski ya da aynı veri, paketteki verinin yerini almaz
         Oranlar.indi(v); assertTrue(Oranlar.v === v)
     }

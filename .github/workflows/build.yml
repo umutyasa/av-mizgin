@@ -4,7 +4,7 @@ name: Build APK
 # yayin dalı: testler geçerse asıl sürüm yayınlanır ve telefonlarda güncelleme kartı çıkar.
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!veri']
   workflow_dispatch:
 permissions:
   contents: write

@@ -50,17 +50,18 @@ class FaizTest {
     }
 
     @Test fun yeni_oran_girilince_hesaba_katilir() {
-        val l = faizHesapla(100_000.0, g(2026, 12, 1), g(2027, 2, 1), GEC_ODEME_FAIZI, 41.0)!!
-        assertEquals(41.0, l.last().oran!!, 0.0)
-        assertEquals(100_000.0 * 43 * 31 / 36_500 + 100_000.0 * 41 * 31 / 36_500, toplam(l), 0.01)
+        val l = faizHesapla(100_000.0, g(2027, 12, 1), g(2028, 2, 1), GEC_ODEME_FAIZI, 39.0)!!
+        assertEquals(39.0, l.last().oran!!, 0.0)
+        assertEquals(100_000.0 * 41 * 31 / 36_500 + 100_000.0 * 39 * 31 / 36_500, toplam(l), 0.01)
         // Tamamı oranı bilinmeyen dönemde olan hesap
-        assertEquals(1, faizHesapla(1.0, g(2027, 1, 10), g(2027, 2, 1), GEC_ODEME_FAIZI, 41.0)!!.size)
+        assertEquals(1, faizHesapla(1.0, g(2028, 1, 10), g(2028, 2, 1), GEC_ODEME_FAIZI, 39.0)!!.size)
     }
 
     @Test fun yeni_yilin_oranlari() {
         // 2026'nın son 31 günü %31, 2027'nin ilk 31 günü %29,40
         assertEquals(100_000.0 * 31 * 31 / 36_500 + 100_000.0 * 29.4 * 31 / 36_500, toplam(faizHesapla(100_000.0, g(2026, 12, 1), g(2027, 2, 1), YASAL_FAIZ)), 0.01)
         assertEquals(listOf(39.75, 37.75), faizHesapla(1.0, g(2026, 12, 1), g(2027, 2, 1), AVANS_FAIZI)!!.map { it.oran })
+        assertEquals(listOf(43.0, 41.0), faizHesapla(1.0, g(2026, 12, 1), g(2027, 2, 1), GEC_ODEME_FAIZI)!!.map { it.oran })
     }
 
     @Test fun ozel_oran_ve_ters_tarih() {

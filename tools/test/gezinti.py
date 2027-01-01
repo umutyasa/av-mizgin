@@ -55,7 +55,7 @@ def ekranlar():
         raise Hata("maddeden aramaya dönünce klavye kendiliğinden açıldı")
     bas("Hesap"); bekle("Süre Hesaplama"); bas("Faiz"); bekle("Basit faiz")
     bas("İçtihat"); bekle("Künye", "künye")
-    bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("KALAN BAKİYE")
+    bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("📅 Duruşmalar")
     if not gizli():
         raise Hata("Dosyalar ekranı gizlenmemiş")
     geri(); bas("Kanunlar"); time.sleep(2)
@@ -64,7 +64,7 @@ def ekranlar():
 
 
 def dosyayi_ac():
-    bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("KALAN BAKİYE")
+    bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("📅 Duruşmalar")
 
 
 def taslak():
@@ -98,7 +98,7 @@ def klavye():
     m = veritabani("SELECT eposta FROM dosya WHERE id = 1")
     if "X" not in m[0][0]:
         raise Hata(f"klavye açıkken form kaydedilemedi: {m}\nönce {form}\nsonra {sonra}")
-    acilis(); dosyayi_ac(); bas("Düzenle"); kutuya_yaz(0, "Q"); geri(); geri(); bas("Kaydetme"); bekle("KALAN BAKİYE")
+    acilis(); dosyayi_ac(); bas("Düzenle"); kutuya_yaz(0, "Q"); geri(); geri(); bas("Kaydetme"); bekle("📅 Duruşmalar")
 
 
 def konum():
@@ -117,7 +117,7 @@ def konum():
     if onceki[0] not in simdi and simdi[0] not in onceki:
         raise Hata(f"maddenin başka yeri açıldı:\n{onceki}\n{simdi}")
     geri(); bekle("tmk 166")  # Ara menüsü, yazılan aramayla
-    bas("Kanunlar"); dosyayi_ac(); oldur(); bekle("KALAN BAKİYE", sn=60)
+    bas("Kanunlar"); dosyayi_ac(); oldur(); bekle("📅 Duruşmalar", sn=60)
     geri(); bekle("Dosyalarım")
 
 

@@ -9,6 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.io.IOException
+import java.io.FileNotFoundException
 import java.io.File
 import java.net.URL
 import java.security.MessageDigest
@@ -37,7 +40,11 @@ internal fun depoOku(yol: String): String {
     val c = URL("https://api.github.com/repos/$REPO/$yol").openConnection()
     c.connectTimeout = 15000
     c.readTimeout = 30000
-    return c.getInputStream().bufferedReader().use { it.readText() }
+    // Hız sınırı (403) "yayın yok" (404) sanılmasın
+    val kod = (c as HttpURLConnection).responseCode
+    if (kod == 404) throw FileNotFoundException(yol)
+    if (kod != 200) throw IOException("GitHub yanıtı $kod")
+    return c.inputStream.bufferedReader().use { it.readText() }
 }
 
 private fun asilSurum(): Surum? {
