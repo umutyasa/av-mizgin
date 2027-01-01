@@ -139,7 +139,7 @@ def ayarlar():
 
 
 def yedek():
-    acilis(); ayarlar(); bas("Yedek al"); bekle("Yedek parolası")
+    acilis(); ayarlar(); kaydir(); dokun(kaydirarak_bul("Yedek al")[4]); bekle("Yedek parolası")
     kutuya_yaz(0, "Parola1234"); kutuya_yaz(1, "Parola1234"); klavye_kapat()
     bas("Devam")
     # Telefonun kendi dosya seçicisi

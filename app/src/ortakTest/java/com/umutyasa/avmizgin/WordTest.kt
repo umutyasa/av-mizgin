@@ -48,4 +48,15 @@ class WordTest {
         assertEquals("Yargıtay 3. Hukuk Dairesi'nin kararı", kararKunyesi(k.copy(daire = "3. Hukuk Dairesi", esas = "", karar = "", tarih = "")))
         assertEquals("TBK m.49 (Genel olarak):\n“Kusurlu ve hukuka aykırı bir fiille zarar veren öder.”\n", maddeAlintisi(Madde(1, "TBK", "", "49", "Genel olarak", "Kusurlu ve hukuka aykırı¹² bir fiille zarar veren öder.")))
     }
+
+    @Test fun eklenen_kaynak_yaziya_bitismez() {
+        val s = "SAYIN HÂKİMLİĞİ'NE\n\nAÇIKLAMALAR :\n1. ……\n2. ……"
+        val (a, i) = araya(s, ilkEkYeri(s), "HMK m.127")
+        assertEquals("SAYIN HÂKİMLİĞİ'NE\n\nAÇIKLAMALAR :\n1. HMK m.127 ……\n2. ……", a)
+        assertEquals("SAYIN HÂKİMLİĞİ'NE\n\nAÇIKLAMALAR :\n1. HMK m.127 TBK m.49 ……\n2. ……", araya(a, i, "TBK m.49").first)
+        assertEquals("gereği HMK m.127.", araya("gereği.", 6, "HMK m.127").first)
+        assertEquals("(HMK m.127)", araya("()", 1, "HMK m.127").first)
+        assertEquals("son satır", 9, ilkEkYeri("başka bir"))
+        assertEquals("HMK m.127" to 9, araya("", 0, "HMK m.127"))
+    }
 }

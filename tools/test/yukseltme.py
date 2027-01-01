@@ -15,7 +15,9 @@ def bekle_yuklensin(surum):
     """Kanunların kullanıma hazır olmasını bekler, kaç saniye sürdüğünü döner."""
     bas = time.time()
     while time.time() - bas < 300:
-        if f'name="surum" value="{surum}"' in sh("shell", "cat", f"{VERI}/shared_prefs/veri.xml", kontrol=False):
+        veri = sh("shell", "cat", f"{VERI}/shared_prefs/veri.xml", kontrol=False)
+        # Eski sürümler sayı, yeniler "uygulama-kanun" sürümünü yazar
+        if f'name="surum" value="{surum}"' in veri or f'name="baslikSurumu">{surum}-' in veri:
             return time.time() - bas
         time.sleep(0.3)
     sys.exit("Kanun verisi yüklenmedi:\n" + sh("logcat", "-d", "-b", "crash"))

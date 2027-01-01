@@ -29,6 +29,19 @@ fun kararKunyesi(k: KararKayit): String {
     return "Yargıtay $d$ek " + (if (k.tarih.isBlank()) "" else "${k.tarih} tarihli, ") + (if (sayi.isEmpty()) "kararı" else "$sayi sayılı kararı")
 }
 
+/** Metne hiç dokunulmadan eklenen kaynağın yeri: açıklamaların ilk satırının başı; öyle bir satır yoksa metnin sonu. */
+fun ilkEkYeri(metin: String): Int = Regex("AÇIKLAMALAR\\s*:\\s*\\n1\\. ").find(metin)?.let { it.range.last + 1 } ?: metin.length
+
+/** [ek]i [yer]e koyar, bitişik yazı kalmasın diye gereken boşlukları ekler. @return yeni metin ve imlecin yeri */
+fun araya(metin: String, yer: Int, ek: String): Pair<String, Int> {
+    val once = metin.substring(0, yer)
+    val sonra = metin.substring(yer)
+    val bas = if (once.isEmpty() || once.last().isWhitespace() || once.last() in "(“\"") "" else " "
+    // Tek nokta cümle sonudur, art arda noktalar doldurulacak boşluktur.
+    val son = if (ek.endsWith("\n") || sonra.isEmpty() || sonra[0].isWhitespace() || sonra[0] in ",;:)”\"" || sonra[0] == '.' && !sonra.startsWith("..")) "" else " "
+    return once + bas + ek + son + sonra to (once + bas + ek + son).length
+}
+
 @Composable
 fun KaynakEklePenceresi(vm: VM, kapat: () -> Unit, ekle: (String) -> Unit) {
     var karar by rememberSaveable { mutableStateOf(false) }

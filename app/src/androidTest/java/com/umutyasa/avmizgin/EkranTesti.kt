@@ -341,7 +341,7 @@ class EkranTesti {
             assertTrue(gorunur("VEKİLİ : Av. Zeynep Örnek\n(Ankara Barosu, Sicil No: 1234, Çankaya/Ankara)")); cek("58_dilekce_profil")
             r.onNodeWithText("📌 Madde ya da karar ekle").performClick(); bekle("Dilekçeye ekle")
             r.onNodeWithText("Madde no").performTextInput("127"); bekle("Madde 127"); cek("58_madde_ekle"); tikla("Yalnız numarası")
-            r.waitUntil(5_000) { vm.taslaklar?.get(anahtar)?.metin?.contains("HMK m.127") == true }
+            r.waitUntil(5_000) { vm.taslaklar?.get(anahtar)?.metin?.contains("1. HMK m.127 …") == true }
             r.onNodeWithText("📌 Madde ya da karar ekle").performClick(); bekle("Dilekçeye ekle"); tikla("Kayıtlı karar"); bekle("2024/77 E."); cek("58_karar_ekle")
             r.onNodeWithText("2024/77 E.", substring = true).performClick()
             r.waitUntil(5_000) { vm.taslaklar?.get(anahtar)?.metin?.contains("Yargıtay 12. Hukuk Dairesi'nin 05.02.2025 tarihli, 2024/77 E., 2025/88 K. sayılı kararı") == true }
@@ -782,7 +782,7 @@ class EkranTesti {
 
     @Test fun yedek_ve_gizlilik_ekrani() {
         ui { vm.ayarGoster = true }; bekle("Yedekleme")
-        tikla("Yedek al"); bekle("Yedek parolası")
+        r.onNodeWithText("Yedek al").performScrollTo().performClick(); bekle("Yedek parolası")
         r.onNodeWithText("Devam").assertIsNotEnabled()
         r.onNodeWithText("Parola").performTextInput("kısa")
         r.onNodeWithText("Devam").assertIsNotEnabled()

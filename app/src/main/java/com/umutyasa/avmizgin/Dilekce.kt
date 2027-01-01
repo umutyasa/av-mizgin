@@ -297,7 +297,7 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
     val taslak = taslaklar[anahtar]
     val metin = taslak?.metin ?: bos
     // İmlecin yeri ve klavyenin yarım sözcüğü burada durur; metnin kendisi taslaktadır.
-    var alan by remember(anahtar) { mutableStateOf(TextFieldValue(metin)) }
+    var alan by remember(anahtar) { mutableStateOf(TextFieldValue(metin, TextRange(ilkEkYeri(metin)))) }
     val gosterilen = if (alan.text == metin) alan else TextFieldValue(metin, TextRange(minOf(alan.selection.end, metin.length)))
     fun yaz(x: TextFieldValue) { alan = x; if (x.text != metin) vm.taslakYaz(anahtar, if (x.text == bos) null else x.text) }
     var bastan by remember { mutableStateOf(false) }
@@ -341,8 +341,8 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
     }
     if (ekle) KaynakEklePenceresi(vm, { ekle = false }) { x ->
         ekle = false
-        val yer = gosterilen.selection.end
-        yaz(TextFieldValue(metin.substring(0, yer) + x + metin.substring(yer), TextRange(yer + x.length)))
+        val (yeni, imlec) = araya(metin, gosterilen.selection.max, x)
+        yaz(TextFieldValue(yeni, TextRange(imlec)))
     }
     if (bastan) OnayPenceresi("Baştan başlansın mı?", "Yazdıklarınız silinir, şablon dosyanın bugünkü bilgileriyle yeniden doldurulur.", "Baştan başla", { bastan = false }) { vm.taslakYaz(anahtar, null) }
 }
