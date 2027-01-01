@@ -1,0 +1,425 @@
+{
+ "surum": 20270101,
+ "faiz": [
+  {
+   "ad": "Yasal faiz",
+   "aciklama": "3095 sayılı Kanun m.1: 2006'dan 31.5.2024'e kadar %9, 1.6.2024'ten 30.7.2026'ya kadar %24, 31.7.2026'dan 31.12.2026'ya kadar %31, 1.1.2027'den itibaren %29,40. Dönem geçişlerinde oran kendiliğinden bölünür.",
+   "son": "2027-06-30",
+   "donem": [
+    [
+     "2006-01-01",
+     9.0
+    ],
+    [
+     "2024-06-01",
+     24.0
+    ],
+    [
+     "2026-07-31",
+     31.0
+    ],
+    [
+     "2027-01-01",
+     29.4
+    ]
+   ]
+  },
+  {
+   "ad": "Avans faizi",
+   "aciklama": "Ticari işlerde temerrüt faizi (3095 sayılı Kanun m.2/2): Merkez Bankası'nın avans oranı. 2024: %44,25 ve ikinci yarı %51,75; 2025: %49,25 ve ikinci yarı %44,25; 2026: %39,75; 2027: %37,75.",
+   "son": "2027-06-30",
+   "donem": [
+    [
+     "2018-01-01",
+     9.75
+    ],
+    [
+     "2018-07-01",
+     19.5
+    ],
+    [
+     "2020-01-01",
+     13.75
+    ],
+    [
+     "2021-01-01",
+     16.75
+    ],
+    [
+     "2022-01-01",
+     15.75
+    ],
+    [
+     "2023-01-01",
+     10.75
+    ],
+    [
+     "2023-07-01",
+     16.75
+    ],
+    [
+     "2024-01-01",
+     44.25
+    ],
+    [
+     "2024-07-01",
+     51.75
+    ],
+    [
+     "2025-01-01",
+     49.25
+    ],
+    [
+     "2025-07-01",
+     44.25
+    ],
+    [
+     "2026-01-01",
+     39.75
+    ],
+    [
+     "2027-01-01",
+     37.75
+    ]
+   ]
+  },
+  {
+   "ad": "Geç ödeme (TTK 1530)",
+   "aciklama": "Yalnız mal ve hizmet tedarikinde geç ödeme için (TTK m.1530): 2024 %48, 2025 %53,25, 2026 %43. Diğer ticari alacaklarda avans faizi kullanılır.",
+   "son": "2026-12-31",
+   "donem": [
+    [
+     "2024-01-01",
+     48.0
+    ],
+    [
+     "2025-01-01",
+     53.25
+    ],
+    [
+     "2026-01-01",
+     43.0
+    ]
+   ]
+  }
+ ],
+ "sinir": {
+  "ilkYil": 2024,
+  "kaynak": "2027 tutarları: yeniden değerleme oranı %27,83 (VUK Genel Tebliği 599, RG 24.11.2026/33440).",
+  "liste": [
+   {
+    "kod": "HMK",
+    "maddeler": [
+     "200",
+     "201"
+    ],
+    "konu": "Senetle ispat sınırı",
+    "kural": "Hukuki işlemin yapıldığı yılın tutarı uygulanır (HMK ek 1).",
+    "tutar": [
+     23450,
+     33000,
+     41000,
+     52000
+    ]
+   },
+   {
+    "kod": "HMK",
+    "maddeler": [
+     "341"
+    ],
+    "konu": "İstinaf sınırı",
+    "kural": "Davanın açıldığı yılın tutarı uygulanır (HMK ek 1).",
+    "tutar": [
+     28250,
+     40000,
+     50000,
+     63000
+    ]
+   },
+   {
+    "kod": "HMK",
+    "maddeler": [
+     "362"
+    ],
+    "konu": "Temyiz sınırı",
+    "kural": "Davanın açıldığı yılın tutarı uygulanır (HMK ek 1).",
+    "tutar": [
+     378290,
+     544000,
+     682000,
+     871000
+    ]
+   },
+   {
+    "kod": "HMK",
+    "maddeler": [
+     "369"
+    ],
+    "konu": "Temyizde duruşma sınırı",
+    "kural": "Davanın açıldığı yılın tutarı uygulanır (HMK ek 1).",
+    "tutar": [
+     567520,
+     816000,
+     1023000,
+     1307000
+    ]
+   },
+   {
+    "kod": "IIK",
+    "maddeler": [
+     "363"
+    ],
+    "konu": "İstinaf sınırı",
+    "kural": "Şikâyetin yapıldığı veya davanın açıldığı yılın tutarı uygulanır (İİK ek 1).",
+    "tutar": [
+     66090,
+     95000,
+     119000,
+     152000
+    ]
+   },
+   {
+    "kod": "IIK",
+    "maddeler": [
+     "364"
+    ],
+    "konu": "Temyiz sınırı",
+    "kural": "Şikâyetin yapıldığı veya davanın açıldığı yılın tutarı uygulanır (İİK ek 1).",
+    "tutar": [
+     378290,
+     544000,
+     682000,
+     871000
+    ]
+   },
+   {
+    "kod": "IYUK",
+    "maddeler": [
+     "17"
+    ],
+    "konu": "Duruşma sınırı",
+    "kural": "Davanın açıldığı yılın tutarı uygulanır (İYUK ek 1).",
+    "tutar": [
+     270000,
+     388000,
+     486000,
+     621000
+    ]
+   },
+   {
+    "kod": "IYUK",
+    "maddeler": [
+     "45"
+    ],
+    "konu": "İstinaf sınırı",
+    "kural": "Davanın açıldığı yılın tutarı uygulanır (İYUK ek 1).",
+    "tutar": [
+     31000,
+     44000,
+     55000,
+     70000
+    ]
+   },
+   {
+    "kod": "IYUK",
+    "maddeler": [
+     "46"
+    ],
+    "konu": "Temyiz sınırı",
+    "kural": "Davanın açıldığı yılın tutarı uygulanır (İYUK ek 1).",
+    "tutar": [
+     920000,
+     1324000,
+     1661000,
+     2123000
+    ]
+   },
+   {
+    "kod": "TUKETICI",
+    "maddeler": [
+     "68"
+    ],
+    "konu": "Tüketici hakem heyeti sınırı",
+    "kural": "Başvurunun yapıldığı yılın tutarı uygulanır (TKHK 68/4).",
+    "tutar": [
+     104000,
+     149000,
+     186000,
+     237000
+    ]
+   }
+  ]
+ },
+ "harc": {
+  "yil": 2027,
+  "kaynak": "492 sayılı Harçlar Kanunu (1) sayılı tarife; Harçlar Kanunu Genel Tebliği (Seri No: 100), RG 31.12.2026/33477, 5. mükerrer.",
+  "oran": {
+   "nispi": 68.31,
+   "pesin": 25,
+   "pesinOlum": 5,
+   "icraPesin": 0.5,
+   "tahsilOnce": 4.55,
+   "tahsilHaciz": 9.1,
+   "tahsilSatis": 11.38,
+   "tahsilMaas": 4.55,
+   "cezaevi": 2
+  },
+  "tutar": {
+   "basvurmaSulh": 42840,
+   "basvurmaAsliye": 93570,
+   "maktu": 93570,
+   "istinaf": 255910,
+   "temyiz": 461270,
+   "kesif": 663180,
+   "tedbir": 154160,
+   "icraBasvurma": 93570,
+   "vekaletSureti": 13290,
+   "aymBireysel": 770060
+  }
+ },
+ "ucret": {
+  "ad": "2026-2027 Avukatlık Asgari Ücret Tarifesi",
+  "kaynak": "RG 3.11.2026/33419; yeni tarife yayımlanana kadar geçerlidir.",
+  "dilim": [
+   [
+    80000000,
+    16
+   ],
+   [
+    80000000,
+    15
+   ],
+   [
+    160000000,
+    14
+   ],
+   [
+    160000000,
+    13
+   ],
+   [
+    240000000,
+    11
+   ],
+   [
+    320000000,
+    8
+   ],
+   [
+    400000000,
+    5
+   ],
+   [
+    480000000,
+    3
+   ],
+   [
+    560000000,
+    2
+   ],
+   [
+    0,
+    1
+   ]
+  ],
+  "icraMaktu": 1250000,
+  "merci": [
+   [
+    "Asliye mahkemeleri",
+    6200000
+   ],
+   [
+    "Sulh hukuk mahkemeleri",
+    4000000
+   ],
+   [
+    "Tüketici mahkemeleri",
+    3000000
+   ],
+   [
+    "Fikrî ve sınai haklar mahkemeleri",
+    7000000
+   ],
+   [
+    "İcra mahkemesi, takip işleri",
+    1500000
+   ],
+   [
+    "İcra mahkemesi, dava ve duruşmalı işler",
+    2300000
+   ],
+   [
+    "İdare ve vergi mahkemeleri, duruşmasız",
+    4000000
+   ],
+   [
+    "İdare ve vergi mahkemeleri, duruşmalı",
+    5200000
+   ],
+   [
+    "Sulh ceza ve infaz hâkimlikleri",
+    2300000
+   ],
+   [
+    "Ceza soruşturması",
+    1500000
+   ],
+   [
+    "Ağır ceza mahkemeleri",
+    8600000
+   ],
+   [
+    "Çocuk mahkemeleri",
+    6200000
+   ],
+   [
+    "Çocuk ağır ceza mahkemeleri",
+    8600000
+   ],
+   [
+    "İcra mahkemesi, ceza işleri",
+    2000000
+   ],
+   [
+    "Tahliye takibi",
+    2600000
+   ],
+   [
+    "Bölge mahkemesi, ilk derece",
+    4500000
+   ],
+   [
+    "Bölge mahkemesi, tek duruşmalı istinaf",
+    2800000
+   ],
+   [
+    "Bölge mahkemesi, çok duruşmalı ya da keşifli istinaf",
+    5500000
+   ],
+   [
+    "Yargıtay, ilk derece",
+    8500000
+   ],
+   [
+    "Danıştay, ilk derece duruşmasız",
+    5000000
+   ],
+   [
+    "Danıştay, ilk derece duruşmalı",
+    8000000
+   ],
+   [
+    "Yargıtay, Danıştay, Sayıştay temyiz duruşması",
+    5000000
+   ],
+   [
+    "Anayasa Mahkemesi bireysel başvuru, duruşmasız",
+    5500000
+   ],
+   [
+    "Anayasa Mahkemesi bireysel başvuru, duruşmalı",
+    10000000
+   ]
+  ]
+ }
+}

@@ -70,7 +70,7 @@ fun DosyaForm(vm: VM, d: Dosya, kapat: () -> Unit, kaydet: (Dosya) -> Unit) {
         }
         FORM_SIRASI.forEach { i ->
             val degis = { x: String -> yaz(a.toMutableList().also { it[i] = x }) }
-            if (i == UCRET) TutarAlani(FORM[i], a[i], degis)
+            if (i == UCRET) TutarGirisi(FORM[i], a[i], degis)
             else Alan(FORM[i], a[i], single = i != NOT, tur = when (i) { TELEFON -> KeyboardType.Phone; EPOSTA -> KeyboardType.Email; else -> KeyboardType.Text }, degis = degis)
         }
     }
@@ -80,16 +80,6 @@ fun DosyaForm(vm: VM, d: Dosya, kapat: () -> Unit, kaydet: (Dosya) -> Unit) {
 @Composable
 private fun Alan(etiket: String, deger: String, single: Boolean = true, tur: KeyboardType = KeyboardType.Text, degis: (String) -> Unit) {
     OutlinedTextField(deger, degis, Modifier.fillMaxWidth(), label = { Text(etiket) }, singleLine = single, keyboardOptions = KeyboardOptions(keyboardType = tur))
-}
-
-@Composable
-private fun TutarAlani(etiket: String, deger: String, degis: (String) -> Unit) {
-    OutlinedTextField(
-        deger, { degis(tutarFiltre(it)) }, Modifier.fillMaxWidth(), label = { Text(etiket) }, singleLine = true,
-        isError = deger.isNotBlank() && tutarAl(deger) == null,
-        supportingText = { TutarIpucu(deger) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    )
 }
 
 // ---------- Hatırlatma günleri ----------
@@ -166,7 +156,7 @@ fun GorevPenceresi(dosya: Dosya, g: Gorev?, kapat: () -> Unit, tamam: (Gorev) ->
 
 /** @param tutar düzeltilen kaydın tutarı; yeniyse null */
 @Composable
-fun OdemePenceresi(baslik: String, tutar: Long?, aciklama: String, zaman: Long, kapat: () -> Unit, tamam: (tutar: Long, aciklama: String, zaman: Long) -> Unit) {
+fun OdemePenceresi(baslik: String, tutar: Long?, aciklama: String, zaman: Long, kapat: () -> Unit, aciklamaVar: Boolean = true, tamam: (tutar: Long, aciklama: String, zaman: Long) -> Unit) {
     val ilkTutar = tutar?.let(::tutarDuzenle) ?: ""
     var t by rememberSaveable { mutableStateOf(ilkTutar) }
     var acik by rememberSaveable { mutableStateOf(aciklama) }
@@ -175,8 +165,8 @@ fun OdemePenceresi(baslik: String, tutar: Long?, aciklama: String, zaman: Long, 
         baslik, kapat, if (tutar == null) "Ekle" else "Kaydet",
         { tutarAl(t)?.let { tamam(it, acik.trim(), gununAni(LocalDate.ofEpochDay(gun), zaman)) } }, (tutarAl(t) ?: 0L) > 0, t != ilkTutar || acik != aciklama,
     ) {
-        TutarAlani("Tutar (₺)", t) { t = it }
-        Alan("Açıklama (örn. 2. taksit)", acik) { acik = it }
+        TutarGirisi("Tutar (₺)", t) { t = it }
+        if (aciklamaVar) Alan("Açıklama (örn. 2. taksit)", acik) { acik = it }
         TarihSec("Gün", LocalDate.ofEpochDay(gun)) { gun = it.toEpochDay() }
     }
 }

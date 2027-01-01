@@ -36,7 +36,7 @@ object Yedek {
         val k = db.withTransaction {
             Kayitlar(
                 d.dosyaListe(), d.durusmaListe(), d.tahsilatListe(), d.masrafListe(), d.belgeListe(),
-                db.dao().kararListe(), d.notListe(), db.dao().favoriListe(), Hatirlatma.sureler(ctx), dilekceTaslaklari(d.taslakListe()), System.currentTimeMillis(), d.gorevListe(),
+                db.dao().kararListe(), d.notListe(), db.dao().favoriListe(), Hatirlatma.sureler(ctx), dilekceTaslaklari(d.taslakListe()), System.currentTimeMillis(), d.gorevListe(), Profil.metni(ctx),
             )
         }
         val no = k.dosya.mapTo(HashSet()) { it.id }
@@ -48,7 +48,7 @@ object Yedek {
 
     private fun <T> yazDizi(l: List<T>, f: JSONObject.(T) -> Unit) = JSONArray().also { a -> l.forEach { a.put(JSONObject().apply { f(it) }) } }
 
-    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", SURUM).put("zaman", k.zaman)
+    fun json(k: Kayitlar): JSONObject = JSONObject().put("uygulama", "Av.Mizgin").put("surum", SURUM).put("zaman", k.zaman).put("profil", k.profil)
         .put("dosya", yazDizi(k.dosya) {
             put("id", it.id).put("kimlik", it.kimlik).put("muvekkil", it.muvekkil).put("karsiTaraf", it.karsiTaraf).put("mahkeme", it.mahkeme)
                 .put("esas", it.esas).put("konu", it.konu).put("ucret", it.ucret).put("kapali", it.kapali).put("notlar", it.notlar).put("eklenme", it.eklenme)
@@ -102,6 +102,7 @@ object Yedek {
                 Gorev(getLong("id"), getLong("dosyaId"), getString("baslik"), optLong("gun"), optBoolean("sure"), optString("hatirlat"), optBoolean("bitti"),
                     optString("aciklama"), optLong("eklenme"), getString("kimlik"))
             },
+            profil = o.optString("profil"),
         )
         val n = if (surum < 3) k.yeniNumarayla() else k
         return if (surum == 1) n.eskiKimlikle() else n
@@ -250,6 +251,7 @@ object Yedek {
             throw e
         }
         Hatirlatma.sureEkle(ctx, y.hatirlatma)
+        if (y.profil.isNotEmpty()) Profil.kaydet(ctx, y.profil)
         geciciSil(ctx)
     }
 

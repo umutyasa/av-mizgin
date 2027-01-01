@@ -9,6 +9,8 @@ data class Kayitlar(
     val masraf: List<Masraf> = emptyList(), val belge: List<Belge> = emptyList(), val karar: List<KararKayit> = emptyList(),
     val not: List<MaddeNot> = emptyList(), val favori: List<Favori> = emptyList(), val hatirlatma: List<Hatirlatma.Kayit> = emptyList(),
     val taslak: List<Taslak> = emptyList(), val zaman: Long = 0, val gorev: List<Gorev> = emptyList(),
+    /** [Profil.yaz] çıktısı; sayılmaz. */
+    val profil: String = "",
 ) {
     val sayi: Int get() = listOf(dosya, durusma, tahsilat, masraf, belge, karar, not, favori, hatirlatma, taslak, gorev).sumOf { it.size }
 
@@ -79,6 +81,7 @@ fun yedekPlanla(yedek: Kayitlar, telefon: Kayitlar, simdi: Long, belgeVar: (Belg
         hatirlatma = yedek.hatirlatma.filter { it.ms > simdi && hatirlatmalar.add(it.kod) },
         taslak = yedek.taslak.filter { taslaklar.add(it.anahtar) },
         zaman = yedek.zaman,
+        profil = if (telefon.profil.isEmpty()) yedek.profil else "",
     )
     val eksik = belge.size - yeniBelge.size
     val alinmayan = eksik + yedek.hatirlatma.count { it.ms <= simdi } +

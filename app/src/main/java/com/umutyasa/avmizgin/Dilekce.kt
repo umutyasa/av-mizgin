@@ -13,11 +13,14 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -207,11 +210,11 @@ fun icraYeri(mahkeme: String): String {
     return t.substring(0, ek.range.first).trim()
 }
 
-fun doldur(s: Sablon, d: Dosya, sifat: Int): String {
+fun doldur(s: Sablon, d: Dosya, sifat: Int, p: Profil = Profil()): String {
     fun v(x: String) = x.ifBlank { "…………………" }
     val ms = if (sifat == 0) "DAVACI" else "DAVALI"
     val ks = if (sifat == 0) "DAVALI" else "DAVACI"
-    return s.govde.trim()
+    return profilKoy(s.govde.trim(), p)
         .replace("{MUVEKKIL}", v(d.muvekkil)).replace("{KARSI}", v(d.karsiTaraf))
         .replace("{MAHKEME}", v(d.mahkeme).uppercase(Locale("tr", "TR")))
         .replace("{ICRA}", v(icraYeri(d.mahkeme)).uppercase(Locale("tr", "TR")))
@@ -290,10 +293,17 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
     val ctx = LocalContext.current
     val s = sablonu(anahtar)
     val sifat = sifati(anahtar)
-    val bos = remember(anahtar, d) { doldur(s, d, sifat) }
+    val bos = remember(anahtar, d, vm.profil) { doldur(s, d, sifat, vm.profil) }
     val taslak = taslaklar[anahtar]
     val metin = taslak?.metin ?: bos
+    // İmlecin yeri ve klavyenin yarım sözcüğü burada durur; metnin kendisi taslaktadır.
+    var alan by remember(anahtar) { mutableStateOf(TextFieldValue(metin)) }
+    val gosterilen = if (alan.text == metin) alan else TextFieldValue(metin, TextRange(minOf(alan.selection.end, metin.length)))
+    fun yaz(x: TextFieldValue) { alan = x; if (x.text != metin) vm.taslakYaz(anahtar, if (x.text == bos) null else x.text) }
     var bastan by remember { mutableStateOf(false) }
+    var ekle by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val ciktiAdi = listOf(s.ad, d.muvekkil).filter { it.isNotBlank() }.joinToString(" - ")
     fun kapat() {
         if (taslak != null) Toast.makeText(ctx, "Taslak saklandı", Toast.LENGTH_SHORT).show()
         git(null)
@@ -303,7 +313,10 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
         Column(Modifier.fillMaxSize().altaSigdir()) {
             UstBar(s.ad, s.dayanak, geri = { kapat() }) {
                 IconButton({ metinKopyala(ctx, metin) }) { Icon(Icons.Rounded.ContentCopy, "Kopyala") }
-                IconButton({ metinPaylas(ctx, metin, s.ad) }) { Icon(Icons.Rounded.Share, "Paylaş") }
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.Rounded.Share, "Paylaş") }
+                    CiktiMenusu(menu, { menu = false }, ciktiAdi, { metin }, dilekce = true, dosyaya = if (d.id == 0L) null else ({ vm.belgeYaz(d, s.ad, metin, dilekce = true) }))
+                }
             }
             if (s.sifatSec) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Müvekkil:", fontSize = 13.sp)
@@ -318,12 +331,18 @@ fun DilekceEkrani(vm: VM, d: Dosya, anahtar: String, git: (String?) -> Unit) {
                 Text("Yazdıklarınız kendiliğinden saklanıyor.", Modifier.weight(1f), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton({ bastan = true }) { Text("Baştan başla", fontSize = 13.sp) }
             }
+            OutlinedButton({ ekle = true }, Modifier.padding(horizontal = 16.dp)) { Text("📌 Madde ya da karar ekle") }
             OutlinedTextField(
-                metin, { vm.taslakYaz(anahtar, if (it == bos) null else it) },
+                gosterilen, { yaz(it) },
                 Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
                 textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 15.sp, lineHeight = 22.sp),
             )
         }
+    }
+    if (ekle) KaynakEklePenceresi(vm, { ekle = false }) { x ->
+        ekle = false
+        val yer = gosterilen.selection.end
+        yaz(TextFieldValue(metin.substring(0, yer) + x + metin.substring(yer), TextRange(yer + x.length)))
     }
     if (bastan) OnayPenceresi("Baştan başlansın mı?", "Yazdıklarınız silinir, şablon dosyanın bugünkü bilgileriyle yeniden doldurulur.", "Baştan başla", { bastan = false }) { vm.taslakYaz(anahtar, null) }
 }

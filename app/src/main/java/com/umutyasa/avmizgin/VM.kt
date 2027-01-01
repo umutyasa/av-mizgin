@@ -184,6 +184,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
     fun geriYukleUygula(a: Yedek.Acilan) = yedekIsi("Kayıtlar ekleniyor…", "Geri yüklenemedi, hiçbir şey değişmedi") {
         Yedek.uygula(getApplication(), a)
         taslakOku()
+        profil = Profil.coz(Profil.metni(getApplication()))
         bildirim = "Geri yüklendi: ${a.plan.yeni.ozet()}"
         null
     }
@@ -530,6 +531,24 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
 
     /** Süre ekranı bu dosya için açıldı: hesaplanan süre ona kaydedilir. Menüden açılınca boştur. */
     var sureDosya by mutableStateOf<Long?>(null)
+    var profil by mutableStateOf(Profil.coz(Profil.metni(app)))
+        private set
+    fun profilKaydet(p: Profil) { profil = p; Profil.kaydet(getApplication(), p.yaz()); viewModelScope.launch { runCatching { Yedek.otoYaz(getApplication()) } } }
+
+    /** Metni Word belgesi olarak dosyanın belgelerine ekler. */
+    fun belgeYaz(d: Dosya, ad: String, metin: String, dilekce: Boolean) = viewModelScope.launch {
+        val simdi = System.currentTimeMillis()
+        val dn = "${simdi}_word.docx"
+        try { withContext(Dispatchers.IO) { java.io.File(belgeKlasor(getApplication()), dn).writeBytes(wordBelgesi(metin, dilekce)) } }
+        catch (e: IOException) { Hata.yaz(getApplication(), "Belge yazılırken", e); snack.showSnackbar("Belge eklenemedi. Telefonda yer kalmamış olabilir."); return@launch }
+        ddao.belgeEkle(Belge(dosyaId = d.id, ad = "$ad.docx", dosyaAdi = dn, zaman = simdi))
+        if (sekme == Sekme.DOSYALAR && dosyaId == d.id) snack.showSnackbar("Belgelere eklendi")
+        else if (snack.showSnackbar("${d.muvekkil} dosyasına eklendi", "Dosyayı aç", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) nottanCik { gec { { sekme = Sekme.DOSYALAR; dosyaId = d.id } } }
+    }
+
+    /** Dilekçeye eklenecek madde; yoksa null. */
+    suspend fun maddeBul(kod: String, no: String): Madde? = dizin[kod]?.ara(no)?.takeIf { it >= 0 }?.let { maddeleri(kod).getOrNull(it) }
+
     fun sureHesapla(dosya: Long) { sekmeSec(Sekme.HESAP); sureDosya = dosya }
 
     /** Hesaplanan süreyi dosyanın işlerine ekler; "Dosyayı aç" ile dosyaya gidilir. */
@@ -569,6 +588,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Yedek.geciciSil(app) } // yarım kalmış geri yüklemenin açılmış belgeleri
             otoGelen = runCatching { Yedek.otoIceriAl(app) }.getOrNull()
+            profil = Profil.coz(Profil.metni(app))
             taslakOku()
             launch { runCatching { artikSil(app, ddao) } }
             // Google yedeğine giren kopya, kayıtlar değiştikçe yenilenir. Dilekçe yazılırken her harfte değil, ara verilince.

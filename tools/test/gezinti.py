@@ -53,7 +53,7 @@ def ekranlar():
     time.sleep(2)
     if klavye_acik():
         raise Hata("maddeden aramaya dönünce klavye kendiliğinden açıldı")
-    bas("Hesap"); bekle("Süre Hesaplama"); bas("Faiz hesabı"); bekle("Basit faiz")
+    bas("Hesap"); bekle("Süre Hesaplama"); bas("Faiz"); bekle("Basit faiz")
     bas("İçtihat"); bekle("Künye", "künye")
     bas("Dosyalar"); bas("Ayşe Yılmaz"); bekle("KALAN BAKİYE")
     if not gizli():

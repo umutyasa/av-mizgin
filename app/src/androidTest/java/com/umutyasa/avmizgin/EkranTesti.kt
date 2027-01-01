@@ -163,7 +163,10 @@ class EkranTesti {
         }
         ekran("11_sure") { ui { vm.kararKapat(); vm.sekme = 4 }; bekle("Süre Hesaplama") }
         ekran("11_sure_listesi") { tikla("Değiştir"); bekle("Kambiyo ödeme emrine itiraz ve şikâyet") }
-        ekran("12_faiz") { tikla("Faiz hesabı"); bekle("Basit faiz hesabı") }
+        ekran("12_faiz") { tikla("Faiz"); bekle("Basit faiz hesabı") }
+        ekran("12_harc") { tikla("Harç"); bekle("Yargı harçları"); r.onNodeWithText("Dava değeri (₺)").performTextInput("500000"); bekle("8.538,75 ₺") }
+        ekran("12_icra") { r.onNodeWithText("İcra takibi").performScrollTo().performClick(); r.onNodeWithText("Takip tutarı (₺)").performTextInput("100000"); bekle("Tahsilde alınan harçlar") }
+        ekran("12_vekalet") { tikla("Vekâlet"); bekle("Asgari vekâlet ücreti"); r.onNodeWithText("Dava ya da takip değeri (₺)").performTextInput("1000000"); bekle("158.000 ₺") }
         ekran("13_dosyalar") { ui { vm.sekme = 5 }; bekle("Dosyalarım") }
         ekran("14_dosya") { r.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Ayşe Yılmaz", substring = true)); tikla("Ayşe Yılmaz"); bekle("KALAN BAKİYE") }
         ekran("15_dosya_alt") { r.onNodeWithText("🧾 Masraflar").performScrollTo() }
@@ -299,13 +302,51 @@ class EkranTesti {
     }
 
     @Test fun faiz_yeni_yilda_uyarir() {
-        ui { r.activity.setContent { AvTema(1) { Surface { FaizEkrani(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 2, 1)) } } } }
+        ui { r.activity.setContent { AvTema(1) { Surface { FaizEkrani(vm, LocalDate.of(2026, 12, 1), LocalDate.of(2027, 2, 1)) } } } }
         r.onNodeWithText("Anapara (₺)").performTextInput("100000,50")
-        bekle("= 100.000,50 ₺"); bekle("sonrasının oranı uygulamada yok"); bekle("İŞLEMİŞ FAİZ (EKSİK)")
+        bekle("= 100.000,50 ₺"); bekle("İŞLEMİŞ FAİZ"); assertFalse(gorunur("(EKSİK)"))
+        r.onNodeWithText("Geç ödeme (TTK 1530)").performScrollTo().performClick(); bekle("sonrasının oranı uygulamada yok"); bekle("İŞLEMİŞ FAİZ (EKSİK)")
         cek("33_faiz_uyari")
-        r.onNodeWithText("Yeni yıllık oran (%)").performScrollTo().performTextInput("29,4")
+        r.onNodeWithText("Yeni yıllık oran (%)").performScrollTo().performTextInput("41")
         r.waitUntil(5_000) { !gorunur("(EKSİK)") }
         cek("34_faiz_tamam")
+    }
+
+    /** Ara ödeme faizden düşülür; döküm Word belgesi olarak dosyaya eklenir ve açılabilir bir belgedir. */
+    @Test fun faiz_ara_odeme_ve_dosyaya_ekleme() {
+        val id = runBlocking { dd.dosyaKaydet(Dosya(muvekkil = "Faiz Testi")) }
+        ui { vm.sekme = 4 }; bekle("Süre Hesaplama"); tikla("Faiz"); bekle("Basit faiz hesabı")
+        r.onNodeWithText("Anapara (₺)").performTextInput("100000"); bekle("İŞLEMİŞ FAİZ")
+        r.onNodeWithText("Ekle").performScrollTo().performClick(); bekle("Ödeme ekle")
+        r.onNodeWithText("Tutar (₺)").performTextInput("50000"); r.onAllNodesWithText("Ekle").onLast().performClick()
+        bekle("Kalan borç:"); r.onNodeWithText("Anaparadan düş").performScrollTo().performClick(); bekle("anapara 50.000 ₺"); cek("34_faiz_odemeli")
+        r.onNodeWithText("Dosyaya ekle").performScrollTo().performClick(); bekle("Hangi dosya?"); cek("34_dosya_sec"); tikla("Faiz Testi")
+        r.waitUntil(10_000) { runBlocking { dd.belgeListe() }.isNotEmpty() }
+        val b = runBlocking { dd.belgeListe() }.single()
+        assertTrue("$b", b.dosyaId == id && b.ad.startsWith("Faiz hesabı") && b.ad.endsWith(".docx"))
+        val f = File(belgeKlasor(ctx), b.dosyaAdi)
+        java.util.zip.ZipFile(f).use { z -> assertTrue(z.getInputStream(z.getEntry("word/document.xml")).readBytes().toString(Charsets.UTF_8).contains("100.000 ₺")) }
+        bekle("Faiz Testi dosyasına eklendi"); tikla("Dosyayı aç"); bekle(b.ad)
+        runBlocking { dd.belgeSil(b.id) }; f.delete()
+    }
+
+    /** Avukat bilgisi şablona yazılır; madde ve karar imlecin yerine eklenir. */
+    @Test fun dilekceye_profil_madde_ve_karar_eklenir() {
+        val onceki = vm.profil
+        runBlocking { md.kararKaydet(KararKayit("k77", "12. Hukuk Dairesi", "2024/77", "2025/88", "05.02.2025", "Ankara", "BOZMA", "İtiraz", "metin", 1)) }
+        try {
+            ui { vm.profilKaydet(Profil("Zeynep Örnek", "Ankara Barosu", "1234", "Çankaya/Ankara")) }
+            ui { vm.dilekceYaz() }; bekle("Dilekçe türü"); tikla("Cevap dilekçesi"); bekle("DAVALI")
+            val anahtar = dilekceAnahtari(YENI_DOSYA, "Cevap dilekçesi")
+            assertTrue(gorunur("VEKİLİ : Av. Zeynep Örnek\n(Ankara Barosu, Sicil No: 1234, Çankaya/Ankara)")); cek("58_dilekce_profil")
+            r.onNodeWithText("📌 Madde ya da karar ekle").performClick(); bekle("Dilekçeye ekle")
+            r.onNodeWithText("Madde no").performTextInput("127"); bekle("Madde 127"); cek("58_madde_ekle"); tikla("Yalnız numarası")
+            r.waitUntil(5_000) { vm.taslaklar?.get(anahtar)?.metin?.contains("HMK m.127") == true }
+            r.onNodeWithText("📌 Madde ya da karar ekle").performClick(); bekle("Dilekçeye ekle"); tikla("Kayıtlı karar"); bekle("2024/77 E."); cek("58_karar_ekle")
+            r.onNodeWithText("2024/77 E.", substring = true).performClick()
+            r.waitUntil(5_000) { vm.taslaklar?.get(anahtar)?.metin?.contains("Yargıtay 12. Hukuk Dairesi'nin 05.02.2025 tarihli, 2024/77 E., 2025/88 K. sayılı kararı") == true }
+            r.onNodeWithContentDescription("Paylaş").performClick(); bekle("Word dosyası olarak paylaş"); cek("58_paylas_menusu"); geriTusu()
+        } finally { ui { vm.profilKaydet(onceki) }; runBlocking { md.kararSil("k77") } }
     }
 
     // ---------- Davranışlar ----------

@@ -57,6 +57,7 @@ fun AyarEkrani(vm: VM) {
                     Slider(vm.punto.toFloat(), { vm.punto = it.toInt() }, valueRange = 13f..28f, onValueChangeFinished = { vm.kaydetPunto() })
                 }
                 Kart("🏠 Ana ekran") { Anahtar("Günün sözü ve hukuk bilgisi", "Ana ekranda her gün değişen küçük kart.", vm.gunlukAcik, true) { vm.gunlukAyarla(it) } }
+                Kart("⚖️ Avukat bilgileri") { ProfilAyari(vm) }
                 Kart("💾 Yedekleme") { Yedekleme(vm) }
                 Kart("🔔 Yeni sürüm") { YeniSurum(vm) }
                 Kart("🔒 Gizlilik") { Gizlilik(vm) }
@@ -139,7 +140,7 @@ private fun ColumnScope.Yedekleme(vm: VM) {
     }
 
     Text(
-        "Dosyalar, belgeler, duruşmalar, ödemeler, masraflar, kaydedilen kararlar, notlar, favoriler ve süre hatırlatmaları tek bir parolalı dosyaya yazılır. Geri yüklerken telefondaki kayıtlara dokunulmaz, yalnız eksik olanlar eklenir.",
+        "Dosyalar, belgeler, duruşmalar, süreler ve işler, ödemeler, masraflar, avukat bilgileri, kaydedilen kararlar, notlar, favoriler ve süre hatırlatmaları tek bir parolalı dosyaya yazılır. Geri yüklerken telefondaki kayıtlara dokunulmaz, yalnız eksik olanlar eklenir.",
         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(8.dp))
