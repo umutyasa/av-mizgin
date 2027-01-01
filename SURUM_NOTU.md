@@ -1,3 +1,4 @@
+- Yedi yeni kanun: Karayolları Trafik, Harçlar, Kabahatler, 6183 (kamu alacakları), 6284 (şiddetin önlenmesi), 3095 (faiz) ve MÖHUK. Hepsi aramada.
 - Dosyalar: süre ve işler dosyaya bağlanır, birden çok hatırlatma kurulur, telefon takvimine eklenir. Kayıtlar düzeltilebilir; dosyalarda arama ve sıralama var.
 - Müvekkili dosyadan arayın, WhatsApp veya e-posta gönderin.
 - Dilekçe: avukat bilgileriniz kendiliğinden dolar, Word olarak paylaşılır, kanun maddesi ve karar tek dokunuşla eklenir.
