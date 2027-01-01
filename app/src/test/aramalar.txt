@@ -144,6 +144,52 @@ işyerinde kreş|ISK 88
 sigortalı işe giriş bildirgesi|SGK 8
 hisse devri anonim|TTK 490;TTK 491
 birleşme şirket|TTK 136;TTK 137
+# 2 Ocak 2027'de eklenen yedi kanun
+ktk 85|TRAFIK 85
+6183 58|AATUHK 58
+harçlar kanunu 28|HARCLAR 28
+3095 2|FAIZ 2
+kabahatler kanunu 27|KABAHATLER 27
+möhuk 54|MOHUK 54
+6284 5|AILE 5
+aatuhk mükerrer 35|AATUHK Mükerrer 35
+492 ek 1|HARCLAR Ek 1
+trafik 48|TRAFIK 48
+harçlar 16|HARCLAR 16
+yasal faiz|FAIZ 1
+koruma kararı|AILE 5;AILE 4;AILE 3
+uzaklaştırma kararına itiraz|AILE 9
+idari para cezasına itiraz|KABAHATLER 27
+ödeme emrine itiraz vergi|AATUHK 58
+gecikme zammı|AATUHK 51
+tenfiz|MOHUK 50;MOHUK 54
+peşin harç|HARCLAR 28
+araç sahibinin sorumluluğu|TRAFIK 85
+eşim beni dövüyor uzaklaştırma kararı nasıl alırım|AILE 5;AILE 8;AILE 4
+kocam şiddet uyguluyor ne yapabilirim|AILE 5;AILE 4;AILE 3;AILE 8;TCK 232
+uzaklaştırma kararına uymadı ne olur|AILE 13
+trafik cezasına nasıl itiraz ederim|KABAHATLER 27;TRAFIK 114;TRAFIK 115;TRAFIK 116
+alkollü araç kullandım ehliyetime el koydular|TRAFIK 48
+sigorta şirketi kaza tazminatını ödemiyor|TRAFIK 97;TRAFIK 99;TTK 1427
+trafik kazasında araç sahibi de sorumlu mu|TRAFIK 85
+trafik kazası tazminatı için zamanaşımı kaç yıl|TRAFIK 109
+yurt dışında boşandım türkiyede geçerli mi|MOHUK 58;MOHUK 50;MOHUK 54;MOHUK 14
+yabancı eşimle boşanmak istiyorum|MOHUK 14
+vergi dairesi ödeme emri gönderdi ne yapmalıyım|AATUHK 58;AATUHK 55
+vergi borcumu taksitle ödemek istiyorum|AATUHK 48
+şirketin vergi borcundan ortak sorumlu mu|AATUHK 35;AATUHK Mükerrer 35;VUK 10
+şirket müdürü kamu borcundan sorumlu mu|AATUHK Mükerrer 35;VUK 10
+vergi borcu kaç yılda zamanaşımına uğrar|AATUHK 102;VUK 114
+davadan vazgeçersem harç iade edilir mi|HARCLAR 22;HARCLAR 31
+dava açarken harcı eksik yatırdım|HARCLAR 30;HARCLAR 32
+işçi dava açarken harç öder mi|HARCLAR 123;HARCLAR 33
+komşum gürültü yapıyor ceza kesilir mi|KABAHATLER 36;TCK 183;TCK 123
+polise kimlik göstermedim ceza|KABAHATLER 40
+duvara afiş astım ceza|KABAHATLER 42
+yere çöp atmanın cezası|KABAHATLER 41
+bıçak taşımanın cezası nedir|KABAHATLER 43/C
+faiz oranı sözleşmede yoksa ne uygulanır|FAIZ 1;TBK 88;TBK 120
+
 # cümle: gündelik dille yazılanlar; en çok beşi kaçabilir
 komşunun ağacının dalları bahçeme uzanıyor|TMK 740
 köpek ısırdı|TBK 67;TBK 68

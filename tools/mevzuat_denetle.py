@@ -10,11 +10,12 @@ UST = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 hata = []
 # Kanunun numaralı son maddesi; araya giren harfli maddelerle birlikte sıra kesintisiz olmalı.
 SON = {"TBK": 649, "TCK": 345, "ANAYASA": 177, "TMK": 1030, "HMK": 452, "CMK": 335, "ISK": 122, "IIK": 370, "TTK": 1535, "TUKETICI": 88, "KVKK": 33,
-       "IYUK": 65, "KMK": 76, "AVUKATLIK": 201, "VUK": 417, "SGK": 109, "IMK": 39, "ARABULUCULUK": 38, "INFAZ": 124, "TEBLIGAT": 64}
+       "IYUK": 65, "KMK": 76, "AVUKATLIK": 201, "VUK": 417, "SGK": 109, "IMK": 39, "ARABULUCULUK": 38, "INFAZ": 124, "TEBLIGAT": 64,
+       "FAIZ": 7, "KABAHATLER": 45, "AATUHK": 118, "TRAFIK": 138, "HARCLAR": 141, "AILE": 25, "MOHUK": 66}
 # Resmî metinde de noktasız biten maddeler
 NOKTASIZ = {"TMK 717", "HMK 230", "AVUKATLIK 79", "VUK 321"}
-# PDF ile gözle karşılaştırıldı: ilkinde araya gövde boyunda basılmış dipnot giriyor, ikincisinde sondaki eski "(1)" küçük punto
-GOZLE = {"ARABULUCULUK 17/B", "TEBLIGAT 21"}
+# PDF ile gözle karşılaştırıldı: araya gövde boyunda basılmış dipnot giriyor, eski "(1)" küçük punto ya da liste iki sayfaya bölünmüş
+GOZLE = {"ARABULUCULUK 17/B", "TEBLIGAT 21", "AATUHK 55", "TRAFIK Ek 19", "TRAFIK 1 Sayılı Liste"}
 
 for k in data:
     kod, sira = k["kod"], 0
@@ -25,7 +26,7 @@ for k in data:
         if not metin:
             hata.append(f"{ad}: metin boş")
             continue
-        if ad not in NOKTASIZ and not re.search(r'[.;:)\]”"\'’…!?]$', metin.rstrip(UST + " \u202f\n")) and "Cetvel" not in ad:
+        if ad not in NOKTASIZ and not re.search(r'[.;:)\]”"\'’…!?]$', metin.rstrip(UST + " \u202f\n")) and "Cetvel" not in ad and "Liste" not in ad:
             hata.append(f"{ad}: sonu noktasız: …{metin[-60:]}")
         if re.search(r"\bMADDE\b|(?<!\()\bMadde \d+\s*[-–]", metin):
             hata.append(f"{ad}: içine başka madde karışmış")

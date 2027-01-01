@@ -51,9 +51,10 @@ private val ADIYLA = listOf(
     Belirli("Ceza Muhakemesi Kanunu", "CMK"), Belirli("Türk Medenî Kanunu", "TMK"), Belirli("Türk Medeni Kanunu", "TMK"), Belirli("Türk Borçlar Kanunu", "TBK"),
     Belirli("Hukuk Muhakemeleri Kanunu", "HMK"), Belirli("İdari Yargılama Usulü Kanunu", "IYUK"), Belirli("İdarî Yargılama Usulü Kanunu", "IYUK"),
     Belirli("İcra ve İflas Kanunu", "IIK"), Belirli("İcra ve İflâs Kanunu", "IIK"), Belirli("Vergi Usul Kanunu", "VUK"), Belirli("Tebligat Kanunu", "TEBLIGAT"),
-    Belirli("Kat Mülkiyeti Kanunu", "KMK"),
+    Belirli("Kat Mülkiyeti Kanunu", "KMK"), Belirli("Harçlar Kanunu", "HARCLAR"), Belirli("Kabahatler Kanunu", "KABAHATLER"), Belirli("Karayolları Trafik Kanunu", "TRAFIK"),
+    Belirli("Amme Alacaklarının Tahsil Usulü Hakkında Kanun", "AATUHK"), Belirli("Amme Alacaklarının Tahsil Usulü Hakkında Kanunu", "AATUHK"),
 )
-private val ANAYASADAN_ONCE = setOf("IIK", "TEBLIGAT", "VUK", "KMK", "AVUKATLIK") // 1961 Anayasasını anlatıyor olabilirler
+private val ANAYASADAN_ONCE = setOf("IIK", "TEBLIGAT", "VUK", "KMK", "AVUKATLIK", "AATUHK", "HARCLAR") // 1961 Anayasasını anlatıyor olabilirler
 private val BELIRTEC = setOf("anılan", "mezkûr", "mezkur", "konusu", "geçen", "ilgili", "eski", "yeni", "mülga", "o", "şu", "diğer", "başka", "özel", "bir", "hangi", "sayılı", "hakkında", "dair", "ilişkin")
 private val NUMARASIYLA: Map<String, String> by lazy { GRUPLAR.flatMap { it.kanunlar }.associate { it.no to it.kod } }
 

@@ -273,9 +273,23 @@ akil: akil akli
 saglik: saglik
 doktor: doktor hekim
 uzaklastir: uzaklastir-
+ehliyet: ehliyet
+ehliyetsiz: ehliyetsiz
+park: park
+siddet: siddet siddetli
+ihlal: ihlal ihlali uyma-
+tani: tanin- tanima tenfiz
+sulh: sulh anlas-
+cop: cop izmarit
+bicak: bicak caki satir
+radar: radar
+taksitli: taksitlendir-
+dilenci: dilenci dilen-
+afis: afis
+plaka: plaka
 rusvet: rusvet
 iftira: iftira
-silah: silah bicak
+silah: silah
 memur: memur polis zabita jandarma
 sigortaci: kasko
 mahkum: mahkum hukumlu cezaevi hapishane
@@ -347,6 +361,15 @@ emekli (?:maas|aylig|aylik)[a-z]* => emekli ucret emeklimaasi
 (?:olum|dul|yetim) (?:maas|aylig|aylik)[a-z]* => olumayligi
 issizlik (?:maas|odeneg)[a-z]* => issizlik
 sigortasiz[a-z]*|sgk ?siz => sigortasiz sigorta
+koruma karar[a-z]*|uzaklastirma(?: karar[a-z]*)? => uzaklastir koruma
+(?:siddet|dayak) (?:uygul|gor|yi|at)[a-z]* => siddet
+(?:kapi(?:m|ma|mi)|ev(?:im|ime|e)|yanim(?:a)?) (?:geldi|geliyor|dayan)[a-z]* => ihlal
+(?:eve|yanima|evime) (?:gelme|yaklasma)[a-z]* => uzaklastir
+ehliyet(?:i|im|in)? yok[a-z]*|ehliyet(?:i|im|in)? ol(?:ma|ama)[a-z]* => ehliyetsiz
+hesa[bp][a-z]* (?:bloke|blokaj|haciz)[a-z]*(?: ko[a-z]*)? => hesap haciz
+(?:almanya|fransa|hollanda|avusturya|belcika|ingiltere|amerika|isvicre)(?:da|ya|dan|de|ye|den)[a-z]* => yurtdisi
+yabanci (?:es|koca|kari|uyruklu es)[a-z]* => yabanci es
+harc(?:i|in|ini|a|lar|lari|larin|tan)?(?![a-z]) => harc masraf
 trafik kaza[a-z]*|araba carp[a-z]*|arac carp[a-z]* => trafik kaza
 hakem heyet[a-z]* => hakem heyet
 tuketici mahkeme[a-z]* => tuketici mahkeme
@@ -1224,4 +1247,41 @@ işyeri devir işçi = ISK 6, TBK 428
 alacak devir = TBK 183, TBK 184
 kira sözleşme devir, kira devir = TBK 323
 tenkis süre, tenkis zamanaşımı = TMK 571, TMK 560
+eşim şiddet uyguluyor, kocam dövüyor, eşim dövüyor koruma, eş şiddet uzaklaştırma, evden uzaklaştırma, eşim tehdit ediyor uzaklaştırma, aile içi şiddet, şiddet gören kadın = AILE 5, AILE 4, AILE 8
+uzaklaştırma kararı nasıl alınır, koruma kararı nereden alınır, uzaklaştırma başvuru = AILE 8, AILE 5, AILE 4
+uzaklaştırma kararına uymama, uzaklaştırma ihlal = AILE 13
+uzaklaştırma itiraz, uzaklaştırma kararını kaldırma = AILE 9, AILE 8
+trafik ceza itiraz, park ceza itiraz, trafik cezasına nereye itiraz, para cezasına itiraz, idari ceza itiraz = KABAHATLER 27, KABAHATLER 28, KABAHATLER 29
+trafik ceza ödeme süre, trafik cezası indirim = TRAFIK 115, KABAHATLER 17
+trafik ceza tebliğ, plakaya ceza = TRAFIK 116, TRAFIK 114
+alkollü araç ehliyet, alkol ehliyet el koyma, alkolmetre = TRAFIK 48, TCK 179
+ehliyetsiz araç kullanma ceza, ehliyetsiz araç kullanma, ehliyetsiz = TRAFIK 36
+hız ceza, hız yapma ceza, radar ceza = TRAFIK 51
+kaza araç sahibi sorumlu, araç sahibi kaza tazminat, başkasına verilen araç kaza = TRAFIK 85, TRAFIK 86
+kaza sigorta ödemiyor, trafik sigorta tazminat, kaza sigorta dava = TRAFIK 97, TRAFIK 99, TRAFIK 91
+trafik kaza zamanaşımı, kaza tazminat zamanaşımı, kaza dava süre, kaza yıl tazminat = TRAFIK 109, TBK 72
+trafik kaza mahkeme, kaza dava hangi mahkeme = TRAFIK 110
+kaza yapınca ne yapmalı, kazaya karışan sürücü = TRAFIK 81
+araç satış noter, araç devir noter = TRAFIK 20
+yabancı ülkede boşanma, yurt dışında boşanma, yurt dışında boşanma tanıma, tanıma tenfiz dava, yurtdışı mahkeme karar, yabancı mahkeme karar = MOHUK 58, MOHUK 50, MOHUK 54
+yabancı eş boşanma, yabancı eş boşanma hangi hukuk = MOHUK 14
+yabancıyla evlenme, yabancı eş evlenme = MOHUK 13
+yabancı miras, yurtdışı miras = MOHUK 20
+vergi ödeme emri, vergi borcu icra = AATUHK 55, AATUHK 58, AATUHK 62
+vergi dairesi haciz, vergi borcu banka hesap haciz, vergi borcu maaş haciz = AATUHK 79, AATUHK 62, AATUHK 71
+vergi borcu taksit, vergi borcu erteleme, vergi borcu ödeyemiyorum = AATUHK 48
+şirket vergi borcu ortak, limited ortak vergi borcu, şirket vergi borcu müdür = AATUHK 35, AATUHK Mükerrer 35, VUK 10
+vergi borcu zamanaşımı = AATUHK 102, VUK 114
+dava masrafı eksik yatırma, harç eksik, harç yatırmama = HARCLAR 30, HARCLAR 32, HMK 120
+davadan vazgeçme harç, feragat harç, dava kabul harç, sulh harç = HARCLAR 22, HARCLAR 31
+işçi dava harç, işçi harç muaf = HARCLAR 123, HARCLAR 33
+yere çöp atma, çöp atma ceza, sokağa çöp = KABAHATLER 41
+bıçak taşıma ceza, bıçak taşıma, bıçak yakalanma ceza, bıçak ceza = KABAHATLER 43/C, KABAHATLER 43
+sokakta sarhoş ceza, sarhoş rahatsız etme = KABAHATLER 35
+polise kimlik göstermeme, kimlik göstermeme ceza = KABAHATLER 40
+duvara yazı ceza, duvara afiş = KABAHATLER 42
+dilenci ceza, dilenme = KABAHATLER 33, TCK 229
+üçüncü kişinin elindeki mal haciz = IIK 99, IIK 89
+bina yıkılması sorumluluk, yıkılan bina tazminat = TBK 69
+yasal faiz ne kadar, kanuni faiz oran, sözleşmede faiz yazmıyor = FAIZ 1, FAIZ 2
 """

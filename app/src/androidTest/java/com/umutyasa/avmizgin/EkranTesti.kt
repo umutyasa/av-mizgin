@@ -363,7 +363,7 @@ class EkranTesti {
         val kanunYeri = Veri.kanunDosya(ctx)
         val pref = ctx.getSharedPreferences("veri", Context.MODE_PRIVATE)
         val kullanilan = pref.getInt("kanunSurum", 0)
-        assertTrue("paketteki kanun sürümü yazılmamış", kullanilan >= 20261124)
+        assertTrue("paketteki kanun sürümü yazılmamış", kullanilan >= 20270102)
         try {
             val o = org.json.JSONObject(Oranlar::class.java.getResourceAsStream("/oranlar.json")!!.readBytes().toString(Charsets.UTF_8))
             fun veri() = o.toString().toByteArray()
@@ -384,6 +384,8 @@ class EkranTesti {
             fun gz(): ByteArray = java.io.ByteArrayOutputStream().also { b -> java.util.zip.GZIPOutputStream(b).use { g -> db.inputStream().use { it.copyTo(g) } } }.toByteArray()
             fun degistir(s: String) = android.database.sqlite.SQLiteDatabase.openDatabase(db.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(s) }
             degistir("UPDATE ozellik SET deger = 20991231 WHERE ad = 'surum'"); degistir("UPDATE madde SET metin = 'Değişen metin.' WHERE kanunKodu = 'TCK' AND maddeNo = '81'")
+            // Uygulamanın tanımadığı bir kanun da gelebilir
+            degistir("INSERT INTO madde (id, kanunKodu, kanunAdi, maddeNo, baslik, metin, ust, dipnot) VALUES (999999, 'YENI', 'Yeni Kanun', '1', 'b', 'm', '', '')")
             val iyi = gz()
             val kesik = iyi.copyOf(iyi.size / 2)
             assertFalse("yarım", Veri.uygula(ctx, "kanun-20991231.db.gz", kesik, ozeti(kesik)))
@@ -394,6 +396,7 @@ class EkranTesti {
             val k = KanunDb.ac(ctx)
             assertEquals("Değişen metin.", k.kanun("TCK").first { it.maddeNo == "81" }.metin)
             assertEquals(20991231, pref.getInt("kanunSurum", 0)); assertTrue(METIN_BILGI.getValue("TCK").tarih.isNotEmpty())
+            assertFalse("YENI" in k.numaralar()); assertTrue(k.hepsi().none { it.kanunKodu == "YENI" })
             // Dosya bozulursa paketteki metne dönülür
             kanunYeri.writeText("bozuk")
             assertTrue(KanunDb.ac(ctx).kanun("TCK").first { it.maddeNo == "81" }.metin.contains("müebbet")); assertFalse(kanunYeri.exists())
@@ -411,7 +414,7 @@ class EkranTesti {
             Veri.kanunDosya(ctx).delete(); pref.edit().putInt("kanunSurum", 0).commit()
             val s = try { runBlocking { Veri.bak(ctx, zorla = true) } } catch (e: java.io.IOException) { println("CANLI VERİ ATLANDI: $e"); assumeNoException(e); return }
             println("CANLI VERİ: $s, kanun ${Veri.surumu(Veri.kanunDosya(ctx))}")
-            assertTrue(s.kanun && Veri.surumu(Veri.kanunDosya(ctx)) >= 20261124)
+            assertTrue(s.kanun && Veri.surumu(Veri.kanunDosya(ctx)) >= 20270102)
             assertTrue(runBlocking { KanunDb.ac(ctx).kanun("TCK") }.first { it.maddeNo == "81" }.metin.contains("müebbet"))
             // Aynı veri ikinci kez inmez
             runBlocking { KanunDb.ac(ctx); assertFalse(Veri.bak(ctx, zorla = true).kanun) }

@@ -20,6 +20,10 @@ KANUNLAR = [
     ("VUK", "1.4.213", "213 sayılı Vergi Usul Kanunu"), ("SGK", "1.5.5510", "5510 sayılı Sosyal Sigortalar ve Genel Sağlık Sigortası Kanunu"),
     ("IMK", "1.5.7036", "7036 sayılı İş Mahkemeleri Kanunu"), ("ARABULUCULUK", "1.5.6325", "6325 sayılı Hukuk Uyuşmazlıklarında Arabuluculuk Kanunu"),
     ("INFAZ", "1.5.5275", "5275 sayılı Ceza ve Güvenlik Tedbirlerinin İnfazı Hakkında Kanun"), ("TEBLIGAT", "1.3.7201", "7201 sayılı Tebligat Kanunu"),
+    ("FAIZ", "1.5.3095", "3095 sayılı Kanuni Faiz ve Temerrüt Faizine İlişkin Kanun"), ("KABAHATLER", "1.5.5326", "5326 sayılı Kabahatler Kanunu"),
+    ("AATUHK", "1.3.6183", "6183 sayılı Amme Alacaklarının Tahsil Usulü Hakkında Kanun"), ("TRAFIK", "1.5.2918", "2918 sayılı Karayolları Trafik Kanunu"),
+    ("HARCLAR", "1.5.492", "492 sayılı Harçlar Kanunu"), ("AILE", "1.5.6284", "6284 sayılı Ailenin Korunması ve Kadına Karşı Şiddetin Önlenmesine Dair Kanun"),
+    ("MOHUK", "1.5.5718", "5718 sayılı Milletlerarası Özel Hukuk ve Usul Hukuku Hakkında Kanun"),
 ]
 
 # Metnin içindeki iki çizelge. Hücreleri satırlardan ayırmak güvenilir olmadığı için gözle okunup yazıldı; sözcükleri PDF ile karşılaştırılır.
@@ -27,10 +31,11 @@ CIZELGE = json.load(open(os.path.join(K, "mevzuat_cizelge.json"), encoding="utf-
 
 ON = r"(?:(?:Ek|EK|Geçici|GEÇİCİ|Mükerrer|MÜKERRER)\s+)"
 MADDE = re.compile(rf"^\s*({ON}*)(?:Madde|MADDE)\s+((?=l?\d)[\dl]+(?:\s*/\s*[A-Za-zÇĞİÖŞÜçğıöşü])?)(?![\w/])\s*[-–—.]?\s*[-–—.]?\s*")
-NUMARASIZ = re.compile(rf"^\s*({ON}+)(?:Madde|MADDE)\s*[-–—]\s*")
+NUMARASIZ = re.compile(rf"^\s*({ON}+)(?:Madde|MADDE|madde)\s*[-–—]\s*")
 ARALIK = re.compile(r"\s*(?:ila\s+)?(\d+)\s*[-–—]\s*(?=\()")          # "Madde 53 – 55 – (Mülga"
-SON = re.compile(r"SAYILI KANUNA EK VE DEĞİŞİKLİK|SAYILI TÜKETİCİNİN KORUNMASI HAKKINDA$|^\(I\) SAYILI CETVEL|DEĞİŞİKLİKLER CETVELİ$")
-EKBASLIK = re.compile(r"^\(?\d+\s*[-–)]\s*(?:\d{1,2}/\d{1,2}/\d{4}\s+[Tt]arih(?:li)?\s+ve\s+)?(\d{3,4})\s+[Ss]ayılı\s+Kanunun")
+# Harçlar Kanunu'nun tarifeleri alınmaz: PDF'te geçen yılın tutarları yazılıdır, güncelleri uygulamanın harç hesabındadır.
+SON = re.compile(r"SAYILI KANUNA EK VE DEĞİŞİKLİK|SAYILI TÜKETİCİNİN KORUNMASI HAKKINDA$|^\(I\) SAYILI CETVEL|^\(1\) SAYILI TARİFE|DEĞİŞİKLİKLER CETVELİ$")
+EKBASLIK = re.compile(r"^\(?\d+\s*[-–)]\s*(?:\d{1,2}[/.]\d{1,2}[/.]\d{4}\s+[Tt]arih(?:li)?\s+ve\s+)?(\d{3,4})\s+[Ss]ayılı\s+(?:Kanunun|KHK)")
 ISARET = re.compile("\x01(\\d+)\x02")
 UST = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 
@@ -130,6 +135,10 @@ def bol(d, son, gecerli):
     coklu = [r for r in ara(d, 0) if len(r) > 1]
     if tek and (tek[0] <= son or not coklu or tek[0] - son <= 3):
         return tek
+    if not tek and not coklu and len(d) % 2 == 0:  # resmî metinde sırası karışmış işaretler: "201921"
+        r = [int(d[i:i + 2]) for i in range(0, len(d), 2)]
+        if len(set(r)) == len(r) and all(v in gecerli and abs(v - son) <= 12 for v in r):
+            return sorted(r)
     return min(coklu, key=lambda r: (r[0] != son + 1, len(r)), default=tek)
 
 
@@ -151,10 +160,10 @@ def paragraflar(kod, pdf, uyari):
         fark = [(w, n) for w, n in (b - a).items() if w not in c.get("ekli", [])]
         if fark:
             uyari(f"{kod} {c['no']}: çizelgede olup PDF'te bulunmayan sözcükler {fark[:12]}")
-    son = next((i for i, s in enumerate(L) if s.tur == "g" and i > len(L) / 2 and SON.search(birlesik(s.p))), len(L))
+    son = next((i for i, s in enumerate(L) if (s.tur == "g" and i > len(L) / 2 or kod == "HARCLAR" and s.tur in "gd" and "SAYILI TARİFE" in birlesik(s.p)) and SON.search(birlesik(s.p))), len(L))
     sonsayfa = L[son].sayfa if son < len(L) else 10 ** 6
     notlar, cur = {}, None
-    for s in L:
+    for s in L[:son] if kod == "HARCLAR" else L:  # ilk tarifeyle aynı sayfadaki dipnotlar tarifenindir
         if s.tur != "d" or s.sayfa > sonsayfa:
             continue
         q = next(p for p in s.p if p.metin.strip())
@@ -233,7 +242,7 @@ SIRA_BASLIK = re.compile(r"^\S+\s+(KISIM|BÖLÜM|KİTAP|AYIRIM|BAP|FASIL|Kısım
 
 
 def temiz_baslik(t):
-    t = BASLIK_NO.sub("", sade(t).strip()).strip()
+    t = re.sub(r":\s*\(\d\)$", "", BASLIK_NO.sub("", sade(t).strip()).strip())  # "Ödeme emri: (1)": eski dipnot işareti
     return re.sub(r"\s*:$", "", t).strip()
 
 
@@ -275,7 +284,7 @@ def kanun(kod, pdf, uyari):
     M, cur, on, ek, ekad, bekleyen = [], None, [], None, None, []
     for p in ps:
         t = sade(p.t)
-        if p.kalin > .9 and "İŞLENEMEYEN" in t:
+        if p.kalin > .9 and re.search("İŞLENEM[Eİ]YEN", t):
             if cur:
                 bekleyen += [x for q in basliklari_ayir(cur["p"]) for x in ISARET.findall(q.t)]
             ek, cur = "?", None
@@ -287,14 +296,21 @@ def kanun(kod, pdf, uyari):
                 ek, ekad, cur = m[1], t, None
                 bekleyen += ISARET.findall(p.t)
                 continue
-        cz = re.match(r"^(\d) Sayılı (.*?)\s*(?:Cetvel)$", t) if kod == "VUK" else None
+            if not cur and re.match(r"1\s*[-–]\s", t):  # "Geçici Madde" sözü yazılmamış tek madde (492'de 4008)
+                cur = {"no": f"{ek}:Geçici 1", "bas": [], "p": [p._replace(t=re.sub(r"^1\s*[-–]\s*", "", p.t), kalin=0, italik=0)], "ek": ekad, "is": bekleyen + ISARET.findall(p.t)}
+                bekleyen = []
+                M.append(cur)
+                continue
+        cz = re.match(r"^(\d) Sayılı (.*?)\s*(?:Cetvel)$", t) if kod == "VUK" else re.match(r"^\((\d)\) Sayılı Liste()$", t) if kod == "TRAFIK" else None
         m = MADDE.match(t) or NUMARASIZ.match(t)
         if m and p.ilk or cz:
             bas = basliklari_ayir(cur["p"]) if cur else [x for x in on if baslik_mi(x)]
             once = [] if cur or M or ek else [x for x in on if not baslik_mi(x) or x is on[0]]
             on = []
             if cz:
-                cur = {"no": f"{cz[1]} Sayılı Cetvel", "bas": [], "p": [], "ad": (cz[2] + " Cetvel").strip() if cz[2] else "", "ek": None, "is": ISARET.findall(p.t)}
+                cur = {"no": f"{cz[1]} Sayılı {'Cetvel' if kod == 'VUK' else 'Liste'}", "bas": [], "p": [], "ad": (cz[2] + " Cetvel").strip() if cz[2] else "", "ek": None, "is": ISARET.findall(p.t)}
+                if kod == "TRAFIK" and sade(M[-1]["p"][-1].t).startswith("(Ek:"):  # listenin adının üstünde yazan "(Ek: …)" listenindir
+                    cur["p"].append(M[-1]["p"].pop())
                 M.append(cur)
                 continue
             no, u = numara(m), m.end()
@@ -318,6 +334,8 @@ def kanun(kod, pdf, uyari):
                     cur["is"] = [x for q in once for x in ISARET.findall(q.t)] + cur["is"]
             M.append(cur)
             continue
+        if ek and not cur and ek != "?" and not baslik_mi(p):
+            uyari(f"{kod} s.{p.sayfa}: işlenemeyen hükümlerde maddesi bulunamayan metin: {t[:60]}")
         (cur["p"] if cur else on).append(p)
     if cur:
         basliklari_ayir(cur["p"])
@@ -437,7 +455,7 @@ def bilgi(kod, pdf, maddeler):
     for m in maddeler:
         for d in re.finditer(r"(\d{1,2})/(\d{1,2})/(\d{4})\s*(?:[-–—]\s*(\d{4})\s*/\s*\d|tarihli ve (\d{4}) sayılı Kanun)", m["metin"] + "\n" + m.get("dipnot", "")):
             en = max(en, (int(d[3]), int(d[2]), int(d[1]), d[4] or d[5]))
-    return {"pdf": tarih[1], "son": f"{en[2]:02d}.{en[1]:02d}.{en[0]}", "sonKanun": en[3]}
+    return {"pdf": tarih[1], "son": f"{en[2]:02d}.{en[1]:02d}.{en[0]}" if en[0] else "", "sonKanun": en[3]}  # hiç değişmemişse boş
 
 
 if __name__ == "__main__":

@@ -50,6 +50,13 @@ private val KANUN_ADLARI: List<Pair<Regex, String>> = listOf(
     "IMK" to "is mahkemeleri kanunu|is mah k|imk|7036",
     "ISK" to "is kanunu|is k|is>|4857",
     "SGK" to "sosyal sigortalar ve genel saglik sigortasi kanunu|sosyal sigortalar kanunu|ssgssk|sgk>|sosyal sigortalar>|5510",
+    "FAIZ" to "kanuni faiz ve temerrut faizine iliskin kanun|kanuni faiz kanunu|faiz kanunu|3095",
+    "KABAHATLER" to "kabahatler kanunu|kabahatler k|kabahatler>|5326",
+    "AATUHK" to "amme alacaklarinin tahsil usulu hakkinda kanun|amme alacaklari kanunu|aatuhk|6183",
+    "TRAFIK" to "karayollari trafik kanunu|trafik kanunu|ktk|trafik>|2918",
+    "HARCLAR" to "harclar kanunu|harclar k|harclar>|492",
+    "AILE" to "ailenin korunmasi ve kadina karsi siddetin onlenmesine dair kanun|ailenin korunmasi kanunu|ailenin korunmasina dair kanun|6284",
+    "MOHUK" to "milletlerarasi ozel hukuk ve usul hukuku hakkinda kanun|milletlerarasi ozel hukuk kanunu|mohuk|5718",
 ).flatMap { (kod, adlar) -> adlar.split('|').map { it to kod } }.sortedWith(compareBy({ it.first.first().isDigit() }, { -it.first.length })).map { (ad, kod) ->
     // Kesme işaretiyle ya da bitişik gelen ek de kanun adına dâhildir: "tck'nın 81", "borçlar kanununun 49".
     val ek = if (ad.last().isDigit()) "" else "(?:['’][a-z]{1,4}|nun|nin|un|in|nda|na)?"

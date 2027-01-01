@@ -70,7 +70,8 @@ fun MetinBilgisi(k: Kanun, mod: Modifier = Modifier) {
     ) {
         Column(Modifier.weight(1f)) {
             Text("Resmî metin: ${b.tarih}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("Son değişiklik: ${b.son} tarihli ${b.kanun} sayılı Kanun", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (b.son.isEmpty()) "Metinde işlenmiş değişiklik yok" else "Son değişiklik: ${b.son} tarihli ${b.kanun} sayılı Kanun", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (k.not.isNotEmpty()) Text(k.not, Modifier.padding(top = 3.dp), fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
         Icon(Icons.Rounded.OpenInNew, "Resmî metni aç", Modifier.size(18.dp), tint = AltinYazi)

@@ -11,20 +11,23 @@ fun isaretsiz(t: String): String = if (t.none(::isaretMi)) t else t.filterNot(::
 
 private val ONEKLI = Regex("(Ek Geçici|Geçici|Ek|Mükerrer)( .+)?")
 
+/** Numarasıyla değil adıyla anılan ekler: "1 Sayılı Cetvel" (VUK), "1 Sayılı Liste" (KTK). */
+private fun ekMi(no: String) = no.endsWith("Cetvel") || no.endsWith("Liste")
+
 /** "Geçici 3" -> "Geçici Madde 3"; "5711:Geçici 3", 5711 sayılı değişiklik kanununun kendi geçici maddesidir. */
 fun maddeEtiket(no: String): String {
     if (':' in no) return no.substringBefore(':') + " s.K. " + maddeEtiket(no.substringAfter(':'))
     ONEKLI.matchEntire(no)?.let { return it.groupValues[1] + " Madde" + it.groupValues[2] }
-    return if (no.first().isDigit() && !no.endsWith("Cetvel")) "Madde $no" else no
+    return if (no.first().isDigit() && !ekMi(no)) "Madde $no" else no
 }
 
 /** Madde listesindeki kutucuğa sığan kısa numara. */
 fun maddeKisa(no: String): String = no.substringBefore(" (").replace(':', ' ')
     .replace("Ek Geçici", "EG-").replace("Geçici", "G-").replace("Ek ", "Ek-").replace("Mükerrer ", "M-").replace("- ", "-").removeSuffix("-")
-    .replace(" Sayılı Cetvel", ". Cetvel").replace("Başlangıç", "Baş.")
+    .replace(" Sayılı Cetvel", ". Cetvel").replace(" Sayılı Liste", ". Liste").replace("Başlangıç", "Baş.")
 
 /** Kanun kısaltmasının yanına yazılan biçim: "TCK m.81", "HMK Geçici 3". */
-fun maddeAnilis(no: String): String = if (no.first().isDigit() && ':' !in no && !no.endsWith("Cetvel")) "m.$no" else no.replace(":", " s.K. ")
+fun maddeAnilis(no: String): String = if (no.first().isDigit() && ':' !in no && !ekMi(no)) "m.$no" else no.replace(":", " s.K. ")
 
 /**
  * Maddenin ilgili kararları için Yargıtay'a yazılacak söz. Kanun adı ve madde ayrı ayrı tırnaklanır: kararda ikisi de birebir geçmelidir
@@ -33,7 +36,7 @@ fun maddeAnilis(no: String): String = if (no.first().isDigit() && ':' !in no && 
 fun ictihatSorgusu(kanun: String, no: String): String {
     val ad = "\"" + (if (kanun.endsWith("Anayasası")) "Anayasa" else kanun) + "\""
     return when {
-        ':' in no || no.endsWith("Cetvel") || no == "Başlangıç" || no.endsWith(")") -> ad
+        ':' in no || ekMi(no) || no == "Başlangıç" || no.endsWith(")") -> ad
         else -> "$ad \"${no.substringBefore('-').replaceFirstChar { it.lowercase(java.util.Locale("tr", "TR")) }}" + (if (no.last().isDigit()) "." else "") + " maddesi\""
     }
 }

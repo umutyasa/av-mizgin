@@ -62,6 +62,6 @@ class AtifTest {
         }
         // Kanunu belli olduğu hâlde maddesi bulunamayanlar: metinde adı verilmeyen başka bir kanunu anlatıyorlar
         val yok = tum.filter { it.second.hedef == null && it.second.kod != "?" }.map { (m, a) -> "${m.kanunKodu} ${m.maddeNo} -> ${a.kod} ${a.no}" }.distinct()
-        assertEquals(listOf("SGK 80 -> SGK 152", "SGK Ek 22 -> SGK ek 68", "INFAZ 108 -> INFAZ 188").sorted(), yok.sorted())
+        assertEquals(listOf("SGK 80 -> SGK 152", "SGK Ek 22 -> SGK ek 68", "INFAZ 108 -> INFAZ 188", "HARCLAR 59 -> HARCLAR ek 2", "KABAHATLER 20 -> KABAHATLER 89", "TRAFIK 7 -> TRAFIK 47/a").sorted(), yok.sorted())
     }
 }

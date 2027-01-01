@@ -339,13 +339,16 @@ class KanunDb private constructor(private val db: SQLiteDatabase) {
             l
         }
 
-    suspend fun hepsi(): List<Madde> = withContext(Dispatchers.IO) { oku("") }
+    /** Sonradan inen metinde bu uygulama sürümünün tanımadığı kanun olabilir; onlar hiç gösterilmez. */
+    private val bilinen = "kanunKodu IN (" + GRUPLAR.flatMap { it.kanunlar }.joinToString { "'${it.kod}'" } + ")"
+
+    suspend fun hepsi(): List<Madde> = withContext(Dispatchers.IO) { oku("WHERE $bilinen") }
     suspend fun kanun(kod: String): List<Madde> = withContext(Dispatchers.IO) { oku("WHERE kanunKodu = ?", kod) }
 
     /** Kanun kodu -> madde numaraları, sırasıyla. */
     suspend fun numaralar(): Map<String, List<String>> = withContext(Dispatchers.IO) {
         val m = LinkedHashMap<String, ArrayList<String>>()
-        db.rawQuery("SELECT kanunKodu, maddeNo FROM madde ORDER BY id", null).use { c -> while (c.moveToNext()) m.getOrPut(c.getString(0)) { ArrayList() } += c.getString(1) }
+        db.rawQuery("SELECT kanunKodu, maddeNo FROM madde WHERE $bilinen ORDER BY id", null).use { c -> while (c.moveToNext()) m.getOrPut(c.getString(0)) { ArrayList() } += c.getString(1) }
         m
     }
 
