@@ -859,8 +859,9 @@ class EkranTesti {
         runBlocking { val m = dd.dosyaListe().first { it.muvekkil == "Mehmet Demir" }; dd.tahsilatEkle(Tahsilat(dosyaId = m.id, tutar = 1_000_000, zaman = ms(-1))) }
         ui { vm.sekme = 5 }
         // 45.000,50 + 1.850 - 12.500,75; Mehmet'in fazla ödediği 10.000 düşülmez
-        bekle("34.349,75 ₺"); bekle("Fazla ödeme toplamı 10.000 ₺"); bekle("10.000 ₺ fazla"); cek("64_fazla_odeme")
-        r.onNodeWithText("Mehmet Demir").performScrollTo().performClick(); bekle("FAZLA ÖDEME"); cek("65_fazla_odeme_detay")
+        bekle("34.349,75 ₺"); bekle("Fazla ödeme toplamı 10.000 ₺")
+        r.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("10.000 ₺ fazla", substring = true)); cek("64_fazla_odeme")
+        r.onNodeWithText("Mehmet Demir").performClick(); bekle("FAZLA ÖDEME"); cek("65_fazla_odeme_detay")
     }
 
     /** Süre ekranından dosyaya: kayıt, hatırlatmalar, düzeltme, bitirme. */

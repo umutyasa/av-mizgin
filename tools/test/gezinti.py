@@ -90,12 +90,12 @@ def klavye():
     if n != [("klavyenotu",)]:
         raise Hata(f"klavye açıkken Kaydet'e basılamadı: {n}")
     acilis(); dosyayi_ac(); bas("Düzenle"); bekle("Dosyayı düzenle")
-    kutuya_yaz(4, "X")  # Mahkeme
+    kutuya_yaz(2, "X")  # E-posta
     if not klavye_acik():
         raise Hata("formda klavye açılmadı")
     form = yazilar()
     bas("Kaydet"); time.sleep(1.5); sonra = yazilar()
-    m = veritabani("SELECT mahkeme FROM dosya WHERE id = 1")
+    m = veritabani("SELECT eposta FROM dosya WHERE id = 1")
     if "X" not in m[0][0]:
         raise Hata(f"klavye açıkken form kaydedilemedi: {m}\nönce {form}\nsonra {sonra}")
     acilis(); dosyayi_ac(); bas("Düzenle"); kutuya_yaz(0, "Q"); geri(); geri(); bas("Kaydetme"); bekle("KALAN BAKİYE")
