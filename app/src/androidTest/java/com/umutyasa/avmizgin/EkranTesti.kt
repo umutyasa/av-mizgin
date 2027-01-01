@@ -412,7 +412,9 @@ class EkranTesti {
         val kullanilan = pref.getInt("kanunSurum", 0)
         try {
             Veri.kanunDosya(ctx).delete(); pref.edit().putInt("kanunSurum", 0).commit()
-            val s = try { runBlocking { Veri.bak(ctx, zorla = true) } } catch (e: java.io.IOException) { println("CANLI VERİ ATLANDI: $e"); assumeNoException(e); return }
+            val s = try { runBlocking { Veri.bak(ctx, zorla = true) } } catch (e: java.io.IOException) {
+                println("CANLI VERİ ATLANDI: $e"); assertFalse("yayındaki dosya kabul edilmedi: $e", "doğrulanamadı" in "$e"); assumeNoException(e); return
+            }
             println("CANLI VERİ: $s, kanun ${Veri.surumu(Veri.kanunDosya(ctx))}")
             assertTrue(s.kanun && Veri.surumu(Veri.kanunDosya(ctx)) >= 20270102)
             assertTrue(runBlocking { KanunDb.ac(ctx).kanun("TCK") }.first { it.maddeNo == "81" }.metin.contains("müebbet"))
