@@ -31,6 +31,9 @@ object Oranlar {
     /** İnternetten gelen veri ancak paketteki veriden yeniyse kullanılır. */
     fun indi(yeni: OranVerisi) { if (yeni.surum > paketteki.surum) inen = yeni }
 
+    /** Testler inen veriyi geri alır. */
+    internal fun paketeDon() { inen = null }
+
     private fun <T> JSONArray.liste(f: (Int) -> T): List<T> = (0 until length()).map(f)
     private fun JSONArray.cift(i: Int): JSONArray = getJSONArray(i)
 

@@ -1,0 +1,33 @@
+name: Veri yayını
+# Kanun metinlerini ve yıllık oranları uygulama güncellenmeden telefonlara gönderir (Veri.kt).
+# "veri" dalına gönderilince çalışır. Yalnız sürümü yayındakinden yeni olan dosya yüklenir, eskisi silinir.
+on:
+  push:
+    branches: [veri]
+permissions:
+  contents: write
+jobs:
+  veri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      # Aynı denetimler: metin denetimi ve tarifeleri, oranları, sınırları sınayan testler
+      - run: python3 tools/mevzuat_denetle.py && python3 tools/mevzuat_db.py
+      - run: gradle testDenemeDebugUnitTest --no-daemon
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          O=oranlar-$(python3 -c "import json;print(json.load(open('app/src/main/resources/oranlar.json'))['surum'])").json
+          K=kanun-$(python3 -c "import json;print(json.load(open('tools/mevzuat_bilgi.json'))['surum'])").db.gz
+          cp app/src/main/resources/oranlar.json "$O"; gzip -9 -n -c app/src/main/assets/kanun.db > "$K"
+          gh release view veri >/dev/null 2>&1 || gh release create veri --prerelease --target "$GITHUB_SHA" --title "Veri" --notes "Kanun metinleri ve oranlar. Uygulama kendisi indirir."
+          VAR=$(gh release view veri --json assets --jq '.assets[].name')
+          for f in "$O" "$K"; do
+            echo "$VAR" | grep -qx "$f" && { echo "$f zaten yayında"; continue; }
+            gh release upload veri "$f"
+            # Yenisi yüklendikten sonra aynı türün eskileri silinir; telefonlar arada dosyasız kalmaz.
+            echo "$VAR" | grep "^${f%%-*}-" | while read e; do gh release delete-asset veri "$e" --yes; done
+          done

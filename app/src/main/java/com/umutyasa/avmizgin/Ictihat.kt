@@ -1,5 +1,7 @@
 package com.umutyasa.avmizgin
 
+import java.io.File
+import android.content.Context
 import android.text.Html
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -152,6 +154,34 @@ suspend fun yargitayGetir(k: Karar): KararDetay = withContext(Dispatchers.IO) {
         .replace(Regex("\n{3,}"), "\n\n").trim()
     KararDetay(k.id, k.daire, k.esas, k.karar, k.tarih, k.mahkeme, k.sonuc, k.tur, metin)
 }
+
+/**
+ * Açılan karar telefonda bir süre saklanır: yeniden açmak internet istemez, servis kapalıyken de okunur.
+ * Karar metni değişmediği için saklanan kopya önce gelir. En çok [EN_COK] karar durur; en eski açılan silinir.
+ */
+object KararOnbellek {
+    private const val EN_COK = 150
+    private fun klasor(ctx: Context) = File(ctx.cacheDir, "karar").apply { mkdirs() }
+    private fun dosya(ctx: Context, id: String) = File(klasor(ctx), id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".txt")
+
+    suspend fun oku(ctx: Context, k: Karar): KararDetay? = withContext(Dispatchers.IO) {
+        val f = dosya(ctx, k.id)
+        val m = try { if (f.exists()) f.readText() else "" } catch (_: IOException) { "" }
+        if (m.isBlank()) null else { f.setLastModified(System.currentTimeMillis()); KararDetay(k.id, k.daire, k.esas, k.karar, k.tarih, k.mahkeme, k.sonuc, k.tur, m) }
+    }
+
+    suspend fun yaz(ctx: Context, d: KararDetay) = withContext(Dispatchers.IO) {
+        if (d.metin.isBlank()) return@withContext
+        try {
+            val yarim = File(klasor(ctx), "yarim")
+            yarim.writeText(d.metin); yarim.renameTo(dosya(ctx, d.id))
+            klasor(ctx).listFiles()?.sortedByDescending { it.lastModified() }?.drop(EN_COK)?.forEach { it.delete() }
+        } catch (_: IOException) { } // yer yoksa karar yine ekranda
+    }
+}
+
+@Composable
+private fun ResmiSite(vm: VM) = TextButton({ vm.web = "Yargıtay Karar Arama" to "https://karararama.yargitay.gov.tr/" }) { Text("Resmî sitede aç") }
 
 fun KararKayit.detay() = KararDetay(id, daire, esas, karar, tarih, mahkeme, sonuc, tur, metin)
 
@@ -320,8 +350,14 @@ fun IctihatEkrani(vm: VM) {
             vm.kSonuc.isEmpty() && vm.kYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             vm.kSonuc.isEmpty() && vm.kHata != null -> BosDurum(
                 R.drawable.b_bulut, vm.kHata ?: "",
-                if (vm.kHata?.startsWith("En az") == true) "" else "İnternet bağlantınızı kontrol edip tekrar deneyin.",
-            )
+                if (vm.kHata?.startsWith("En az") == true) "" else "İnternet bağlantınızı kontrol edip tekrar deneyin. Bağlantınız varsa Yargıtay'ın arama servisi kapalı olabilir.",
+            ) {
+                if (vm.kHata?.startsWith("En az") != true) {
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton({ vm.kararAra(vm.kAranan) }) { Text("Tekrar dene") }
+                    ResmiSite(vm)
+                }
+            }
             vm.kSonuc.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 GenisAra(vm, "Bu ifadelerin birebir geçtiği karar yok.")
                 BosDurum(R.drawable.b_buyutec, "Sonuç bulunamadı", "Farklı bir kelime veya filtre deneyin.")
@@ -476,7 +512,7 @@ fun KararEkrani(vm: VM) {
             }
             when {
                 vm.acikYukleniyor -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                d == null -> BosDurum(R.drawable.b_bulut, vm.acikHata ?: "Karar açılamadı", "İnternet bağlantınızı kontrol edip tekrar deneyin.")
+                d == null -> BosDurum(R.drawable.b_bulut, vm.acikHata ?: "Karar açılamadı", "İnternet bağlantınızı kontrol edip tekrar deneyin ya da kararı resmî sitede arayın.") { ResmiSite(vm) }
                 else -> KararMetni(d, vm.punto, vm.acikVurgu)
             }
         }

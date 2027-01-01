@@ -349,6 +349,93 @@ class EkranTesti {
         } finally { ui { vm.profilKaydet(onceki) }; runBlocking { md.kararSil("k77") } }
     }
 
+    // ---------- Ayrı gelen veri ----------
+
+    private fun ozeti(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    /** Yeni oran ve kanun metni uygulama güncellenmeden gelir; özeti tutmayan, eksik ya da bozuk dosya eski veriye dokunmaz. */
+    @Test fun veri_ayri_yenilenir_bozugu_alinmaz() = runBlocking {
+        val kanunYeri = Veri.kanunDosya(ctx)
+        val pref = ctx.getSharedPreferences("veri", Context.MODE_PRIVATE)
+        val kullanilan = pref.getInt("kanunSurum", 0)
+        assertTrue("paketteki kanun sürümü yazılmamış", kullanilan >= 20261124)
+        try {
+            val o = org.json.JSONObject(Oranlar::class.java.getResourceAsStream("/oranlar.json")!!.readBytes().toString(Charsets.UTF_8))
+            fun veri() = o.toString().toByteArray()
+            o.put("surum", 20991231); o.getJSONObject("harc").getJSONObject("tutar").put("maktu", 99_900)
+            assertFalse("özetsiz", Veri.uygula(ctx, "oranlar-20991231.json", veri(), null))
+            assertFalse("özeti yanlış", Veri.uygula(ctx, "oranlar-20991231.json", veri(), ozeti("x".toByteArray())))
+            assertFalse("adı uymuyor", Veri.uygula(ctx, "oranlar-20991230.json", veri(), ozeti(veri())))
+            val kesif = o.getJSONObject("harc").getJSONObject("tutar").remove("istinaf")
+            assertFalse("eksik alan", Veri.uygula(ctx, "oranlar-20991231.json", veri(), ozeti(veri())))
+            o.getJSONObject("harc").getJSONObject("tutar").put("istinaf", kesif)
+            assertEquals(93_570L, Oranlar.v.harc.tutar("maktu"))
+            assertTrue(Veri.uygula(ctx, "oranlar-20991231.json", veri(), ozeti(veri())))
+            assertEquals(99_900L, Oranlar.v.harc.tutar("maktu"))
+            Oranlar.paketeDon(); Veri.yukle(ctx); assertEquals("yeniden açılınca", 99_900L, Oranlar.v.harc.tutar("maktu"))
+
+            val db = File(ctx.cacheDir, "deneme-kanun.db")
+            File(ctx.noBackupFilesDir, "kanun-${BuildConfig.VERSION_CODE}.db").copyTo(db, overwrite = true)
+            fun gz(): ByteArray = java.io.ByteArrayOutputStream().also { b -> java.util.zip.GZIPOutputStream(b).use { g -> db.inputStream().use { it.copyTo(g) } } }.toByteArray()
+            fun degistir(s: String) = android.database.sqlite.SQLiteDatabase.openDatabase(db.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(s) }
+            degistir("UPDATE ozellik SET deger = 20991231 WHERE ad = 'surum'"); degistir("UPDATE madde SET metin = 'Değişen metin.' WHERE kanunKodu = 'TCK' AND maddeNo = '81'")
+            val iyi = gz()
+            val kesik = iyi.copyOf(iyi.size / 2)
+            assertFalse("yarım", Veri.uygula(ctx, "kanun-20991231.db.gz", kesik, ozeti(kesik)))
+            degistir("CREATE TABLE yedek AS SELECT * FROM madde WHERE kanunKodu = 'KVKK'"); degistir("DELETE FROM madde WHERE kanunKodu = 'KVKK'")
+            gz().let { assertFalse("eksik kanun", Veri.uygula(ctx, "kanun-20991231.db.gz", it, ozeti(it))) }
+            assertFalse(kanunYeri.exists())
+            assertTrue(Veri.uygula(ctx, "kanun-20991231.db.gz", iyi, ozeti(iyi)))
+            val k = KanunDb.ac(ctx)
+            assertEquals("Değişen metin.", k.kanun("TCK").first { it.maddeNo == "81" }.metin)
+            assertEquals(20991231, pref.getInt("kanunSurum", 0)); assertTrue(METIN_BILGI.getValue("TCK").tarih.isNotEmpty())
+            // Dosya bozulursa paketteki metne dönülür
+            kanunYeri.writeText("bozuk")
+            assertTrue(KanunDb.ac(ctx).kanun("TCK").first { it.maddeNo == "81" }.metin.contains("müebbet")); assertFalse(kanunYeri.exists())
+        } finally {
+            Oranlar.paketeDon(); File(ctx.noBackupFilesDir, "oranlar.json").delete(); kanunYeri.delete(); File(ctx.cacheDir, "deneme-kanun.db").delete()
+            pref.edit().putInt("kanunSurum", kullanilan).commit()
+        }
+    }
+
+    /** İlk yedek hemen yazılır, parolayla açılır; dosyaya ulaşılamayınca neden söylenir, ayar kapanınca iz kalmaz. */
+    @Test fun haftalik_otomatik_yedek() {
+        tamOrnek()
+        val kl = File(ctx.cacheDir, "otodeneme").apply { mkdirs() }
+        val f = File(kl, "oto.avmyedek")
+        fun bitsin() = r.waitUntil(90_000) { vm.yedek !is VM.YedekAdim.Calisiyor }
+        try {
+            ui { vm.otoYedekParola(parola); vm.otoYedekYer(Uri.fromFile(f)) }; bitsin()
+            assertEquals("Otomatik yedek açıldı, ilk yedek yazıldı", vm.bildirim)
+            assertTrue(vm.otoYedek.acik && vm.otoYedek.son > 0 && vm.otoYedek.hata == null && f.length() > 500)
+            assertFalse("parola açık yazılmış", ctx.getSharedPreferences("otoyedek", Context.MODE_PRIVATE).all.values.any { parola in it.toString() })
+            val js = ctx.getSystemService(android.app.job.JobScheduler::class.java)
+            assertTrue("günlük iş kurulmadı", js.getPendingJob(OtoYedek.IS) != null)
+            assertFalse("haftası dolmadan yazdı", runBlocking { OtoYedek.calistir(ctx) })
+            f.delete(); ui { vm.otoYedekSimdi() }; bitsin(); assertTrue("${vm.otoYedek}", vm.otoYedek.hata == null && f.exists())
+            ui { vm.ayarGoster = true }; bekle("Avukat bilgileri"); r.onNodeWithText("Şimdi yedekle").performScrollTo(); cek("60_oto_yedek")
+            ui { vm.ayarGoster = false }
+            // Yedek başka telefonda parolasıyla açılır
+            val acilan = runBlocking { Yedek.ac(ctx, Uri.fromFile(f), parola) }; assertEquals(0, acilan.plan.yeni.sayi); Yedek.geciciSil(ctx)
+            kl.deleteRecursively(); ui { vm.otoYedekSimdi() }; bitsin()
+            assertTrue("${vm.otoYedek}", vm.otoYedek.hata != null && vm.otoYedek.acik)
+            assertTrue(vm.otoYedek.sorunlu(vm.otoYedek.son + 15 * 86_400_000L) && !vm.otoYedek.sorunlu(vm.otoYedek.son + 86_400_000L))
+            ui { vm.otoYedekKapat() }
+            assertTrue(!vm.otoYedek.acik && js.getPendingJob(OtoYedek.IS) == null && ctx.getSharedPreferences("otoyedek", Context.MODE_PRIVATE).all.isEmpty())
+        } finally { ui { vm.otoYedekKapat() }; kl.deleteRecursively() }
+    }
+
+    /** Bir kez açılan karar internetsiz ve servis kapalıyken de açılır; saklanan karar sayısı sınırlıdır. */
+    @Test fun acilan_karar_saklanir() {
+        val k = ornekKarar.copy(id = "onbellek-1")
+        runBlocking { KararOnbellek.yaz(ctx, KararDetay(k.id, k.daire, k.esas, k.karar, k.tarih, k.mahkeme, k.sonuc, k.tur, "Saklanan karar metni")) }
+        ui { vm.kararAc(k) }; bekle("Saklanan karar metni"); geri()
+        runBlocking { repeat(155) { KararOnbellek.yaz(ctx, KararDetay("toplu-$it", "", "", "", "", "", "", "", "metin $it")) } }
+        assertTrue(File(ctx.cacheDir, "karar").listFiles()!!.size <= 150)
+        assertEquals(null, runBlocking { KararOnbellek.oku(ctx, k.copy(id = "hic-acilmadi")) })
+        File(ctx.cacheDir, "karar").deleteRecursively()
+    }
+
     // ---------- Davranışlar ----------
 
     @Test fun sonraki_madde_bastan_acilir() {

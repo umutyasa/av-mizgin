@@ -65,7 +65,11 @@ fun AyarEkrani(vm: VM) {
                 Kart("ℹ️ Hakkında") {
                     Text("${if (BuildConfig.DENEME) "Av.Mizgin Deneme" else "Av.Mizgin"} · sürüm ${BuildConfig.VERSION_CODE}", fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
-                    Text("Kanun metinleri mevzuat.gov.tr adresinden 28.11.2026 tarihinde alınmış güncel (konsolide) sürümlerdir. Yargıtay kararları resmî karar arama servisinden canlı çekilir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Kanun metinleri mevzuat.gov.tr'den alınan güncel (konsolide) metinlerdir; her kanunun tarihi kendi sayfasında yazar. Yargıtay kararları resmî karar arama servisinden canlı çekilir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Kanun metinleri, faiz oranları ve tarifeler yeni sürüm beklemeden kendiliğinden yenilenir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ vm.veriBak(zorla = true) }, contentPadding = PaddingValues(0.dp)) { Text("Kanun ve oranları denetle") }
+                    vm.veriDurumu?.let { Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
                     Spacer(Modifier.height(4.dp))
                     Text("Bu uygulama hukuki danışmanlık değildir. Süre hesaplamaları yardımcı araçtır; önemli işlemlerde resmî kaynaklardan doğrulayın.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -153,6 +157,7 @@ private fun ColumnScope.Yedekleme(vm: VM) {
         OutlinedButton({ oku.launch(arrayOf("*/*")) }) { Text("Geri yükle") }
     }
     vm.bildirim?.let { Spacer(Modifier.height(8.dp)); Text(it, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+    OtomatikYedek(vm)
 
     if (parolaBelirle) ParolaBelirleDialog({ parolaBelirle = false }) { parolaBelirle = false; vm.yedekAl(it) }
     when (adim) {
@@ -160,6 +165,30 @@ private fun ColumnScope.Yedekleme(vm: VM) {
         is VM.YedekAdim.Onay -> GeriYukleDialog(adim.acilan.plan, vm::yedekVazgec) { vm.geriYukleUygula(adim.acilan) }
         else -> {}
     }
+}
+
+private val YEDEK_ANI = DateTimeFormatter.ofPattern("d MMMM yyyy, HH.mm", java.util.Locale("tr", "TR"))
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OtomatikYedek(vm: VM) {
+    val yerSec = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { vm.otoYedekYer(it) }
+    var parola by remember { mutableStateOf(false) }
+    val d = vm.otoYedek
+    Spacer(Modifier.height(10.dp))
+    HorizontalDivider()
+    Anahtar(
+        "Haftalık otomatik yedek",
+        if (!d.acik) "Parolanızı ve yedeğin yazılacağı yeri bir kez seçersiniz; Drive da olabilir. Yedek her hafta aynı dosyanın üzerine yazılır."
+        else "${d.yer}\nSon yedek: ${if (d.son > 0) Instant.ofEpochMilli(d.son).atZone(ZoneId.systemDefault()).format(YEDEK_ANI) else "yok"}",
+        d.acik, vm.yedek !is VM.YedekAdim.Calisiyor,
+    ) { if (it) parola = true else vm.otoYedekKapat() }
+    d.hata?.let { Text("⚠️ $it", fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+    if (d.acik) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton({ vm.otoYedekSimdi() }) { Text("Şimdi yedekle") }
+        if (d.hata != null) TextButton({ parola = true }) { Text("Yeniden yer seç") }
+    }
+    if (parola) ParolaBelirleDialog({ parola = false }) { parola = false; vm.otoYedekParola(it); yerSec.launch("av-mizgin-otomatik.${Yedek.UZANTI}") }
 }
 
 private const val EN_AZ_PAROLA = 8

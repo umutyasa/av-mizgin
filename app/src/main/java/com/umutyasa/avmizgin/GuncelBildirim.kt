@@ -104,7 +104,7 @@ class GuncelIsi : JobService() {
         Log.i("AvMizgin", "GUNCEL bakılıyor")
         isi = CoroutineScope(Dispatchers.IO).launch {
             var sonuc = "tamam"
-            val tekrar = try { GuncelBildirim.bak(applicationContext); false }
+            val tekrar = try { GuncelBildirim.bak(applicationContext); Veri.yukle(applicationContext); Veri.bak(applicationContext); false }
             catch (e: CancellationException) { throw e }
             catch (e: IOException) { sonuc = "ulaşılamadı: $e"; true }
             catch (e: Exception) { Hata.yaz(applicationContext, "Yeni sürüme bakılırken", e); false }

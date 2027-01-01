@@ -68,4 +68,12 @@ class YapilacakTest {
         assertEquals("4915112345678", uluslararasi("0049 151 12345678"))
         assertEquals(null, uluslararasi("444 1 234"))
     }
+
+    @Test fun baska_siteye_giden_baglanti_ayirt_edilir() {
+        assertEquals(true, ayniKurum("karararama.danistay.gov.tr", "www.danistay.gov.tr"))
+        assertEquals(true, ayniKurum("kararlarbilgibankasi.anayasa.gov.tr", "KararlarBilgiBankasi.anayasa.gov.tr"))
+        assertEquals(false, ayniKurum("www.mevzuat.gov.tr", "karararama.danistay.gov.tr"))
+        assertEquals(false, ayniKurum("danistay.gov.tr.kotu.com", "karararama.danistay.gov.tr"))
+        assertEquals(false, ayniKurum(null, "karararama.danistay.gov.tr"))
+    }
 }

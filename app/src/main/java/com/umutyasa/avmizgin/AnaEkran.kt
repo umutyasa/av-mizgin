@@ -45,6 +45,9 @@ fun AnaEkran(vm: VM) {
         }
         if (vm.guncel != null) item { GuncellemeKarti(vm) }
         if (vm.bildirimSor) item { BildirimSorKarti(vm) }
+        if (vm.otoYedek.sorunlu(System.currentTimeMillis())) item {
+            UyariKarti("Otomatik yedek alınamıyor", vm.otoYedek.hata ?: "", Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Ayarları aç") { vm.ayarGoster = true }
+        }
         Ozel.bekleyen?.let { i -> item { val ctx = LocalContext.current; OzelKarti(i) { Ozel.ac(ctx) } } }
         vm.hata?.let { item { UyariKarti("Kanunlar açılamadı", it, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), "Tekrar dene") { vm.veriYukle() } } }
         vm.otoGelen?.let { ozet ->

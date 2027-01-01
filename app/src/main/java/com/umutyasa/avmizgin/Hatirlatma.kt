@@ -249,6 +249,7 @@ class BootAlici : BroadcastReceiver() {
         Hatirlatma.yenidenKur(ctx)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) GuncelBildirim.kaldir(ctx)
         GuncelBildirim.kur(ctx)
+        OtoYedek.kur(ctx)
         // Güncellemeden sonra uygulama açılmasa da ileti kurulur.
         val sonuc = goAsync()
         CoroutineScope(Dispatchers.Main).launch { try { Ozel.basla(ctx); Ozel.bildir(ctx) } finally { sonuc.finish() } }

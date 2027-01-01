@@ -4,11 +4,11 @@
 Gerekli: pdftohtml (poppler-utils). PDF'ler Word çıktısıdır: yazı boyu, kalınlık ve satır başı girintisi yapıyı verir.
   gövde 18 punto, dipnot 15-17 punto, metindeki dipnot işareti 12, dipnotun başındaki numara 10 punto
 Üretilen kayıt: no, baslik, ust (üst başlık), metin (fıkralar satır satır, dipnot işaretleri ¹²³), dipnot."""
-import collections, html, json, os, re, subprocess, sys, tempfile
+import collections, datetime, html, json, os, re, subprocess, sys, tempfile
 
 K = os.path.dirname(os.path.abspath(__file__))
 HEDEF = os.path.join(K, "mevzuat.json")
-BILGI = os.path.join(K, "..", "app/src/main/java/com/umutyasa/avmizgin/MetinBilgi.kt")
+BILGI = os.path.join(K, "mevzuat_bilgi.json")  # metinlerin tarihi; "surum" telefondaki kanun dosyasının yeniliğini belirler
 KANUNLAR = [
     ("TBK", "1.5.6098", "6098 sayılı Türk Borçlar Kanunu"), ("TCK", "1.5.5237", "5237 sayılı Türk Ceza Kanunu"),
     ("ANAYASA", "1.5.2709", "2709 sayılı Türkiye Cumhuriyeti Anayasası"), ("TMK", "1.5.4721", "4721 sayılı Türk Medeni Kanunu"),
@@ -441,24 +441,16 @@ def bilgi(kod, pdf, maddeler):
 
 
 if __name__ == "__main__":
-    uyarilar, data, satir = [], [], []
+    uyarilar, data, bilgiler = [], [], {}
     for kod, dosya, ad in KANUNLAR:
         pdf = os.path.join(sys.argv[1], dosya + ".pdf")
         m = kanun(kod, pdf, uyarilar.append)
         b = bilgi(kod, pdf, m)
         data.append({"kod": kod, "ad": ad, "maddeler": m})
-        satir.append(f'    "{kod}" to MetinBilgi("{b["pdf"][8:]}.{b["pdf"][5:7]}.{b["pdf"][:4]}", "{b["son"]}", "{b["sonKanun"]}"),')
+        bilgiler[kod] = {"tarih": f'{b["pdf"][8:]}.{b["pdf"][5:7]}.{b["pdf"][:4]}', "son": b["son"], "kanun": b["sonKanun"]}
         print(f"{kod:13} {len(m):5} kayıt, son değişiklik {b['son']} ({b['sonKanun']}), PDF {b['pdf']}")
     print(sum(len(k["maddeler"]) for k in data), "kayıt")
     if uyarilar:
         sys.exit("\n".join(["Yazılmadı. Önce bunlara bakın:"] + uyarilar))
     json.dump(data, open(HEDEF, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-    open(BILGI, "w", encoding="utf-8").write("""package com.umutyasa.avmizgin
-
-// tools/mevzuat_uret.py yazar, elle değiştirilmez.
-
-/** @param tarih mevzuat.gov.tr'deki PDF'in tarihi  @param son metne işlenen son değişikliğin kabul tarihi  @param kanun o değişikliğin kanun numarası */
-data class MetinBilgi(val tarih: String, val son: String, val kanun: String)
-
-val METIN_BILGI: Map<String, MetinBilgi> = mapOf(
-""" + "\n".join(satir) + "\n)\n")
+    json.dump({"surum": int(datetime.date.today().strftime("%Y%m%d")), "kanun": bilgiler}, open(BILGI, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

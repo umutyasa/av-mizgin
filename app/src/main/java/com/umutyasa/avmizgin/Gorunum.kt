@@ -275,7 +275,7 @@ fun AltBaslik(ad: String, mod: Modifier = Modifier) = Text(ad, mod, fontWeight =
 
 /** İçerik yokken ya da yüklenemeyince: resim, başlık, ne yapılacağı. */
 @Composable
-fun BosDurum(resim: Int, baslik: String, alt: String) {
+fun BosDurum(resim: Int, baslik: String, alt: String, ek: @Composable () -> Unit = {}) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         val hale = AltinYazi.copy(alpha = 0.22f)
         Box(Modifier.size(150.dp).background(Brush.radialGradient(listOf(hale, Color.Transparent))), contentAlignment = Alignment.Center) {
@@ -285,6 +285,7 @@ fun BosDurum(resim: Int, baslik: String, alt: String) {
         Text(baslik, fontWeight = FontWeight.Bold, fontSize = 18.sp, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(alt, fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ek()
     }
 }
 

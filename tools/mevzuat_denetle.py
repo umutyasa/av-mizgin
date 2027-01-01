@@ -48,7 +48,7 @@ for k in data:
         hata.append(f"{kod}: son madde {sira}, {SON.get(kod)} olmalı")
 
 listede = set(re.findall(r'Kanun\("([A-Z]+)"', open(os.path.join(KOTLIN, "Kanunlar.kt"), encoding="utf-8").read()))
-bilgide = set(re.findall(r'"([A-Z]+)" to MetinBilgi', open(os.path.join(KOTLIN, "MetinBilgi.kt"), encoding="utf-8").read()))
+bilgide = set(json.load(open(os.path.join(K, "mevzuat_bilgi.json"), encoding="utf-8"))["kanun"])
 veride = {k["kod"] for k in data}
 if not listede == bilgide == veride:
     hata.append(f"kanun listeleri tutmuyor: uygulama {listede ^ veride}, metin bilgisi {bilgide ^ veride}")

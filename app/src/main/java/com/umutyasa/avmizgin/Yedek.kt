@@ -111,12 +111,13 @@ object Yedek {
     // ---------- Yedek alma ----------
 
     /** Hazırlanan yedek, kullanıcı yer seçene kadar burada bekler; dosya seçici açıkken uygulama kapansa da kaybolmaz. */
-    private fun hazirDosya(ctx: Context) = File(File(ctx.cacheDir, "yedek").apply { mkdirs() }, "hazir.$UZANTI")
+    private fun hazirDosya(ctx: Context, ad: String) = File(File(ctx.cacheDir, "yedek").apply { mkdirs() }, "$ad.$UZANTI")
 
     /** Bütün kayıtları ve belgeleri parolalı tek dosyaya yazar, sonra yazdığını baştan sona açıp sınar. İçeriğin özetini döner. */
-    suspend fun hazirla(ctx: Context, parola: String): String = withContext(Dispatchers.IO) {
+    /** @param ad hazırlanan dosyanın adı; haftalık yedek, yer seçilmesini bekleyen elle alınmış yedeğin üzerine yazmaz */
+    suspend fun hazirla(ctx: Context, parola: String, ad: String = "hazir"): String = withContext(Dispatchers.IO) {
         val k = topla(ctx)
-        val yarim = File(hazirDosya(ctx).path + ".yarim")
+        val yarim = File(hazirDosya(ctx, ad).path + ".yarim")
         try {
             var yazilan = 0
             ZipOutputStream(SifreliYaz(yarim.outputStream().buffered(), parola)).use { z ->
@@ -133,8 +134,8 @@ object Yedek {
                 }
             }
             var okunan = 0
-            arsivOku(yarim.inputStream(), parola) { ad, _ -> if (ad.startsWith(BELGE)) okunan++ }
-            if (okunan != yazilan || !yarim.renameTo(hazirDosya(ctx))) throw IOException("yedek yazılamadı")
+            arsivOku(yarim.inputStream(), parola) { girdi, _ -> if (girdi.startsWith(BELGE)) okunan++ }
+            if (okunan != yazilan || !yarim.renameTo(hazirDosya(ctx, ad))) throw IOException("yedek yazılamadı")
             k.ozet() + if (yazilan < k.belge.size) ". ${k.belge.size - yazilan} belgenin dosyası telefonda bulunamadı" else ""
         } catch (e: Throwable) {
             yarim.delete()
@@ -143,8 +144,8 @@ object Yedek {
     }
 
     /** Hazır yedeği seçilen yere kopyalar ve geri okuyup karşılaştırır. */
-    suspend fun kaydet(ctx: Context, uri: Uri) = withContext(Dispatchers.IO) {
-        val f = hazirDosya(ctx)
+    suspend fun kaydet(ctx: Context, uri: Uri, ad: String = "hazir") = withContext(Dispatchers.IO) {
+        val f = hazirDosya(ctx, ad)
         val r = ctx.contentResolver
         if (!f.exists()) throw IOException("hazırlanan yedek bulunamadı, yeniden deneyin")
         // "wt": seçilen dosya varsa eski sonu kalmasın. Her depolama uygulaması bunu tanımıyor.
@@ -155,7 +156,7 @@ object Yedek {
         f.delete()
     }
 
-    fun hazirSil(ctx: Context) { hazirDosya(ctx).delete() }
+    fun hazirSil(ctx: Context, ad: String = "hazir") { hazirDosya(ctx, ad).delete() }
 
     private fun ozet(i: InputStream): ByteArray {
         val h = MessageDigest.getInstance("SHA-256")

@@ -189,6 +189,43 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         null
     }
 
+    /** Haftalık yedeğin durumu; Ayarlar'da ve sorun varsa ana ekranda görünür. */
+    var otoYedek by mutableStateOf(OtoYedek.durum(app))
+        private set
+    /** Yer seçilene kadar bekleyen parola. */
+    private var otoParola: String? = null
+    fun otoYedekParola(p: String) { otoParola = p }
+    fun otoYedekYer(uri: Uri?) {
+        val p = otoParola; otoParola = null
+        if (uri == null || p == null) { if (uri != null) bildirim = "Uygulama kapandığı için parola kayboldu, yeniden deneyin"; return }
+        yedekIsi("İlk yedek yazılıyor…", "Otomatik yedek açılamadı") {
+            OtoYedek.ac(getApplication(), uri, p)
+            otoYedek = OtoYedek.durum(getApplication()); bildirim = "Otomatik yedek açıldı, ilk yedek yazıldı"; null
+        }
+    }
+    fun otoYedekKapat() { OtoYedek.kapat(getApplication()); otoYedek = OtoYedek.durum(getApplication()) }
+    fun otoYedekSimdi() = yedekIsi("Yedek yazılıyor…", "Yedek yazılamadı") {
+        val oldu = OtoYedek.calistir(getApplication(), zorla = true)
+        otoYedek = OtoYedek.durum(getApplication()); bildirim = if (oldu) "Yedek yazıldı" else null; null
+    }
+
+    /** Kanun metni ve oranların ayrı güncellemesi. [durum]: Ayarlar'da gösterilen söz. */
+    var veriDurumu by mutableStateOf<String?>(null)
+        private set
+    fun veriBak(zorla: Boolean = false) = viewModelScope.launch {
+        if (zorla) veriDurumu = "Bakılıyor…"
+        val app = getApplication<Application>()
+        try {
+            Veri.yukle(app)
+            val s = Veri.bak(app, zorla)
+            if (zorla) veriDurumu = when { s.kanun -> "Yeni kanun metinleri indi. Uygulamayı kapatıp açınca görünür."; s.oran -> "Oranlar ve tutarlar yenilendi."; else -> "Kanunlar ve oranlar güncel." }
+            else if (s.kanun) snack.showSnackbar("Yeni kanun metinleri indi, uygulama yeniden açılınca görünür")
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            if (e !is IOException) Hata.yaz(app, "Veri güncellemesi", e)
+            if (zorla) veriDurumu = "Bakılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin."
+        }
+    }
+
     fun yedekVazgec() { Yedek.geciciSil(getApplication()); yedek = null }
 
     // ---------- Gizlilik ----------
@@ -384,7 +421,7 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         acikGoster = true; acik = null; acikHata = null; acikYukleniyor = true
         acikVurgu = aramaKokleri(kAranan)
         acikIs = viewModelScope.launch {
-            try { acik = yargitayGetir(k) } catch (e: CancellationException) { throw e } catch (e: Exception) { acikHata = "Karar metni alınamadı" }
+            try { acik = KararOnbellek.oku(getApplication(), k) ?: yargitayGetir(k).also { KararOnbellek.yaz(getApplication(), it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { acikHata = "Karar metni alınamadı" }
             acikYukleniyor = false
         }
     }
@@ -603,6 +640,9 @@ class VM(app: Application, durumu: SavedStateHandle) : AndroidViewModel(app) {
         lookupYukle()
         guncelBak()
         GuncelBildirim.kur(app)
+        veriBak()
+        OtoYedek.kur(app)
+        viewModelScope.launch { delay(20_000); if (OtoYedek.durum(app).acik) { OtoYedek.calistir(app); otoYedek = OtoYedek.durum(app) } }
         viewModelScope.launch { Ozel.basla(app) }
         veriYukle()
         konumaDon()

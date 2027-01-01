@@ -324,10 +324,14 @@ private fun degisimdenOnceKopyala(c: Context) {
 }
 
 /**
- * Kanun metinleri: tools/mevzuat_db.py'nin ürettiği, uygulamayla hazır gelen ve yalnız okunan dosya.
+ * Kanun metinleri: tools/mevzuat_db.py'nin ürettiği, uygulamayla hazır gelen ve yalnız okunan dosya; yenisi internetten de inebilir ([Veri]).
  * Sıkıştırılmış paketten her sürümde bir kez telefona açılır; kişisel kayıtlara dokunmaz.
  */
 class KanunDb private constructor(private val db: SQLiteDatabase) {
+    /** Metnin ne zamanki resmî PDF'ten alındığı, kanun koduna göre. */
+    fun bilgiler(): Map<String, MetinBilgi> =
+        db.rawQuery("SELECT kod, tarih, son, kanun FROM bilgi", null).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), MetinBilgi(c.getString(1), c.getString(2), c.getString(3))) } }
+
     private fun oku(kosul: String, vararg deger: String): List<Madde> =
         db.rawQuery("SELECT id, kanunKodu, kanunAdi, maddeNo, baslik, metin, ust, dipnot FROM madde $kosul ORDER BY id", deger).use { c ->
             val l = ArrayList<Madde>()
@@ -359,8 +363,14 @@ class KanunDb private constructor(private val db: SQLiteDatabase) {
                 if (!yarim.renameTo(f)) throw IOException("kanun dosyası yazılamadı")
                 kl.listFiles { x -> x.name.startsWith("kanun-") && x.name != f.name }?.forEach { it.delete() }
             }
+            // İnternetten inen dosya ancak paketteki dosyadan yeniyse kullanılır.
+            val inen = Veri.kanunDosya(c)
+            val paket = Veri.surumu(f)
+            val yeni = Veri.surumu(inen)
+            if (inen.exists() && yeni <= paket) inen.delete()
+            Veri.kanunKullaniliyor(c, maxOf(yeni, paket))
             try {
-                KanunDb(SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS))
+                KanunDb(SQLiteDatabase.openDatabase((if (yeni > paket) inen else f).path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS)).also { METIN_BILGI = it.bilgiler() }
             } catch (e: SQLiteException) {
                 f.delete() // sonraki denemede baştan açılır
                 throw e
@@ -369,10 +379,11 @@ class KanunDb private constructor(private val db: SQLiteDatabase) {
     }
 }
 
-/** Sürüm değişince bir kez: favoride saklanan başlık bugünkü başlıkla yenilenir. */
+/** Uygulama ya da kanun metni değişince bir kez: favoride saklanan başlık bugünkü başlıkla yenilenir. */
 suspend fun favoriBasliklariniYenile(c: Context, kanun: KanunDb, dao: MaddeDao) = withContext(Dispatchers.IO) {
     val pref = c.getSharedPreferences("veri", Context.MODE_PRIVATE)
-    if (pref.getInt("surum", 0) == BuildConfig.VERSION_CODE) return@withContext
+    val surum = "${BuildConfig.VERSION_CODE}-${pref.getInt("kanunSurum", 0)}"
+    if (pref.getString("baslikSurumu", "") == surum) return@withContext
     for (f in dao.favoriListe()) kanun.baslik(f.kod, f.no)?.let { if (it != f.baslik) dao.favoriEkle(f.copy(baslik = it)) }
-    pref.edit().putInt("surum", BuildConfig.VERSION_CODE).apply()
+    pref.edit().putString("baslikSurumu", surum).apply()
 }

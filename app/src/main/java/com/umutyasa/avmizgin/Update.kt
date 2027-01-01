@@ -33,7 +33,7 @@ suspend fun yeniSurumVarMi(kurulu: Int = BuildConfig.VERSION_CODE): Surum? = wit
     s?.takeIf { it.kod > kurulu }
 }
 
-private fun oku(yol: String): String {
+internal fun depoOku(yol: String): String {
     val c = URL("https://api.github.com/repos/$REPO/$yol").openConnection()
     c.connectTimeout = 15000
     c.readTimeout = 30000
@@ -41,13 +41,13 @@ private fun oku(yol: String): String {
 }
 
 private fun asilSurum(): Surum? {
-    val j = JSONObject(oku("releases/latest"))
+    val j = JSONObject(depoOku("releases/latest"))
     val kod = j.getString("tag_name").removePrefix("v").toIntOrNull() ?: return null
     return surum(kod, j)
 }
 
 private fun denemeSurumu(): Surum? {
-    val a = JSONArray(oku("releases?per_page=30"))
+    val a = JSONArray(depoOku("releases?per_page=30"))
     return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getBoolean("prerelease") }.mapNotNull { j ->
         j.getString("tag_name").removePrefix("deneme-").toIntOrNull()?.let { surum(it, j) }
     }.maxByOrNull { it.kod }
