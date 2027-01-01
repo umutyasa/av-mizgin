@@ -1,8 +1,8 @@
-- Yeni görünüm ve yeni uygulama simgesi; koyu tema ve büyük yazı daha okunaklı.
-- Arama yenilendi: "patronum maaşımı ödemiyor" gibi cümleler ve kira artışı gibi terimler ilgili maddeyi getirir. İnternetsiz çalışır.
-- Kanun metinleri resmî PDF'lerden baştan alındı, madde ekranı yenilendi.
-- Süre ve faiz hesabı düzeltildi. Önemli süreleri yine ayrıca doğrulayın.
-- Parolalı tam yedek ve uygulama kilidi eklendi.
-- Yarım kalan dilekçe saklanır, uygulama kaldığınız yerden açılır.
-- İlgili kararlar kanun adını ve maddeyi birebir arar.
-- Yeni sürüm çıkınca telefona bildirim gelir, Ayarlar'dan kapatılabilir.
+- Dosyalar: süre ve işler dosyaya bağlanır, birden çok hatırlatma kurulur, telefon takvimine eklenir. Kayıtlar düzeltilebilir; dosyalarda arama ve sıralama var.
+- Müvekkili dosyadan arayın, WhatsApp veya e-posta gönderin.
+- Dilekçe: avukat bilgileriniz kendiliğinden dolar, Word olarak paylaşılır, kanun maddesi ve karar tek dokunuşla eklenir.
+- Yeni hesaplar: yargı harcı ve vekâlet ücreti. Faizde ara ödemeler düşülür, sonuç dosyaya kaydedilir.
+- 2027 faiz oranları ve harçları işlendi. Önemli tutar ve süreleri yine ayrıca doğrulayın.
+- Haftalık otomatik şifreli yedek (Ayarlar > Yedekleme).
+- Açtığınız kararlar internetsiz de okunur. Site ekranında belge indirilir, adres görünür.
+- Kanun metinleri ve oranlar bundan sonra yeni sürüm beklemeden yenilenir.
