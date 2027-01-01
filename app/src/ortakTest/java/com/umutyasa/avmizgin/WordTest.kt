@@ -30,7 +30,7 @@ class WordTest {
         fun hiza(yazi: String) = Regex("<w:p>(?:(?!</w:p>).)*?w:jc w:val=\"(\\w+)\"(?:(?!</w:p>).)*?$yazi").find(x)!!.groupValues[1]
         assertEquals(listOf("center", "both", "right"), listOf(hiza("ANKARA"), hiza("Ayşe"), hiza("Vekili Av")))
         assertTrue("<w:b/></w:rPr><w:t xml:space=\"preserve\">DAVALI : " in x)
-        assertFalse("imza sayılmamalı", "right" in parcalar(wordBelgesi("BAŞLIK\n\nmetin\n\nson satır", false)).getValue("word/document.xml"))
+        assertFalse("imza sayılmamalı", "val=\"right\"" in parcalar(wordBelgesi("BAŞLIK\n\nmetin\n\nson satır", false)).getValue("word/document.xml"))
     }
 
     @Test fun profil_bos_yerleri_doldurur() {
